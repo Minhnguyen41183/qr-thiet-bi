@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quét QR thiết bị</title>
+<script src="config.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--y:#ffc20e;--yd:#e0a800;--k:#16161a;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#16161a,#f2f2f0);--mut:light-dark(#5b5b63,#a9a9b2);--line:light-dark(#e4e4e8,#2c2c33);--card:light-dark(#f6f6f4,#1c1c21);--red:light-dark(#d62d20,#ff6b5e);--grn:light-dark(#18864b,#4cd68a);--amb:light-dark(#b86e00,#ffb547);--blu:light-dark(#1d5fd6,#7aa8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"Barlow Condensed","Be Vietnam Pro",sans-serif;line-height:1.05;margin:0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--blu);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px}
+.hide{display:none!important}
+.btn{min-height:48px;border:0;border-radius:10px;padding:10px 18px;font-weight:700;background:light-dark(#16161a,#f2f2f0);color:light-dark(#fff,#16161a);display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.y{background:var(--y);color:#16161a}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn:disabled{opacity:.5;cursor:default}
+.pill{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600;white-space:nowrap}
+.p-ok{background:light-dark(#dff5e8,#143524);color:var(--grn)}.p-warn{background:light-dark(#fff1d1,#3a2a08);color:var(--amb)}.p-bad{background:light-dark(#fde2df,#3d1613);color:var(--red)}.p-info{background:light-dark(#e2ebfd,#172645);color:var(--blu)}.p-mut{background:var(--card);color:var(--mut)}
+.note{font-size:13px;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--k);color:#fff;position:sticky;top:0;z-index:5}
+.top .wrap{display:flex;align-items:center;gap:12px;min-height:56px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:22px;letter-spacing:.2px;margin-right:auto}
+.logo i{width:28px;height:28px;border-radius:6px;background:repeating-linear-gradient(135deg,var(--y) 0 7px,#16161a 7px 14px);display:block;border:2px solid var(--y)}
+.nav{display:flex;gap:4px}
+.nav a{color:#d8d8dc;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:600;font-size:15px}
+.nav a[aria-current]{background:var(--y);color:#16161a}
+.dbst{font-size:12px;color:#b5b5bd;width:100%;padding-bottom:6px;margin-top:-6px}
+@media(min-width:700px){.dbst{width:auto;padding:0;margin:0}}
+</style>
+<header class="top"><div class="wrap">
+  <a class="logo" href="#"><i></i>Thiết bị thi công</a>
+  <nav class="nav">
+    <a href="#" data-nav="home">Máy</a>
+    <a href="#quan-ly" data-nav="quan-ly">Quản lý <span id="badge"></span></a>
+    <a href="#tem-qr" data-nav="tem-qr">In tem QR</a>
+  </nav>
+  <div class="dbst" id="dbst">Đang tải dữ liệu…</div>
+</div></header>
+<div id="demo" class="hide" style="background:#16161a;color:var(--y);text-align:center;padding:8px 16px;font-size:14px;font-weight:600;border-top:1px solid #333">Chế độ xem thử: chưa nối Google Sheet (dán link Apps Script vào config.js). Phiếu gửi lúc này không được lưu.</div>
+<div id="queue" class="hide" style="background:var(--y);color:#16161a;text-align:center;padding:8px 16px;font-size:14px;font-weight:600"></div>
+
+<!-- HOME -->
+<style>
+.hero{background:var(--y);color:#16161a}
+.hero .wrap{padding-top:28px;padding-bottom:28px;display:grid;gap:18px}
+.hero h1{font-size:clamp(34px,7vw,52px);font-weight:800}
+.hero p{margin:0;max-width:60ch}
+.find{display:flex;gap:8px;flex-wrap:wrap}
+.find input{flex:1 1 220px;min-height:56px;border:3px solid #16161a;border-radius:12px;padding:0 16px;font-size:20px;font-weight:700;background:#fff;color:#16161a;text-transform:uppercase}
+.find .btn{min-height:56px;background:#16161a;color:#fff}
+.stats{display:flex;gap:10px;flex-wrap:wrap}
+.stat{background:#16161a;color:#fff;border-radius:12px;padding:10px 14px;min-width:120px}
+.stat b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1}
+.stat span{font-size:13px;color:#d0d0d6}
+.list{padding:22px 0 40px}
+.grp h2{font-size:26px;margin:22px 0 8px;display:flex;align-items:baseline;gap:10px}
+.grp h2 small{font:500 14px "Be Vietnam Pro",sans-serif;color:var(--mut)}
+.rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:8px}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;text-decoration:none;background:var(--bg)}
+.row:hover{border-color:var(--y)}
+.row .cd{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:24px;grid-row:span 2}
+.row .md{font-weight:600;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .ct{font-size:13px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .pill{grid-row:span 2}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:1px}
+</style>
+<section id="v-home">
+  <div class="hero"><div class="wrap">
+    <h1>Quét mã trên máy, hoặc nhập mã để mở</h1>
+    <p>Mỗi máy có một tem QR. Thợ quét bằng camera điện thoại là vào thẳng trang của máy đó: xem hạn bảo dưỡng, báo hỏng và ghi giờ máy.</p>
+    <form class="find" id="find"><input id="q" placeholder="VD: MX-01" autocomplete="off" aria-label="Mã máy"><button class="btn">Mở máy</button></form>
+    <div class="stats" id="stats"></div>
+  </div></div>
+  <div class="wrap list" id="list"></div>
+</section>
+
+<!-- MACHINE -->
+<style>
+.mhead{background:var(--y);color:#16161a;border-bottom:6px solid #16161a}
+.mhead .wrap{padding-top:22px;padding-bottom:22px;display:grid;gap:6px}
+.mhead .bk{font-size:14px;font-weight:600;text-decoration:none}
+.mhead h1{font-size:clamp(52px,14vw,84px);font-weight:800;letter-spacing:.5px}
+.mhead .sub{font-size:18px;font-weight:600}
+.mbody{display:grid;gap:18px;padding:20px 16px 48px}
+@media(min-width:860px){.mbody{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fact{background:var(--card);border-radius:12px;padding:12px 14px}
+.fact span{display:block;font-size:13px;color:var(--mut)}
+.fact b{font-size:17px}
+.gauge{grid-column:1/-1;background:var(--card);border-radius:12px;padding:14px}
+.gauge .top2{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.gauge .big{font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:800;line-height:1}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;border-radius:99px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.acts .btn{min-height:64px;font-size:18px}
+.panel{border:2px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:14px}
+.panel h2{font-size:28px}
+label.f{display:grid;gap:6px;font-weight:600;font-size:15px}
+.f input,.f textarea{border:2px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);min-height:48px}
+.f textarea{min-height:90px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;border:2px solid var(--line);background:var(--bg);border-radius:99px;padding:6px 14px;font-weight:600;font-size:15px}
+.chip[aria-pressed=true]{border-color:#16161a;background:var(--y);color:#16161a}
+.chip.sev1[aria-pressed=true]{background:light-dark(#dff5e8,#1f5a3a);color:light-dark(#0f5c33,#fff);border-color:var(--grn)}
+.chip.sev3[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--red)}
+.ok{background:light-dark(#dff5e8,#143524);border-radius:14px;padding:16px}
+.ok b.cond{font-size:30px;display:block}
+.err{color:var(--red);font-weight:600;font-size:15px}
+.hist h2{font-size:26px;margin-bottom:8px}
+.hi{border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px}
+.hi .dt{font-size:13px;color:var(--mut);white-space:nowrap}
+.hi .k{font-weight:700;white-space:nowrap}
+.hi .tx{grid-column:2/-1}
+</style>
+<section id="v-may" class="hide">
+  <div class="mhead"><div class="wrap">
+    <a class="bk" href="#">← Danh sách máy</a>
+    <h1 id="m-code"></h1>
+    <div class="sub" id="m-sub"></div>
+    <div id="m-st"></div>
+  </div></div>
+  <div class="wrap mbody">
+    <div style="display:grid;gap:14px">
+      <div class="facts" id="m-facts"></div>
+      <div class="acts">
+        <button class="btn y" id="b-bh">Báo hỏng</button>
+        <button class="btn" id="b-gm">Ghi giờ máy</button>
+      </div>
+      <form class="panel hide" id="f-bh" novalidate>
+        <h2>Báo hỏng</h2>
+        <label class="f">Người báo<input id="bh-who" required autocomplete="name" placeholder="Họ tên"></label>
+        <div class="f"><b style="font-size:15px">Mức độ</b>
+          <div class="chips" id="bh-sev">
+            <button type="button" class="chip sev1" data-v="Nhẹ" aria-pressed="false">Nhẹ – vẫn chạy được</button>
+            <button type="button" class="chip" data-v="Trung bình" aria-pressed="true">Trung bình</button>
+            <button type="button" class="chip sev3" data-v="Nghiêm trọng" aria-pressed="false">Nghiêm trọng – phải dừng</button>
+          </div></div>
+        <div class="f"><b style="font-size:15px">Sự cố thường gặp</b><div class="chips" id="bh-iss"></div></div>
+        <label class="f">Mô tả thêm<textarea id="bh-desc" placeholder="Vị trí, tiếng kêu, đèn báo…"></textarea></label>
+        <label class="f">Giờ máy lúc báo (nếu xem được)<input id="bh-h" inputmode="numeric" placeholder="VD: 27680"></label>
+        <div class="err" id="bh-err"></div>
+        <button class="btn y" id="bh-go">Gửi phiếu báo hỏng</button>
+      </form>
+      <form class="panel hide" id="f-gm" novalidate>
+        <h2>Ghi giờ máy</h2>
+        <label class="f">Người ghi<input id="gm-who" autocomplete="name" placeholder="Họ tên"></label>
+        <label class="f">Đồng hồ giờ máy hiện tại<input id="gm-h" inputmode="numeric" placeholder=""></label>
+        <div class="err" id="gm-err"></div>
+        <button class="btn" id="gm-go">Lưu giờ máy</button>
+      </form>
+      <div id="m-done"></div>
+    </div>
+    <div class="hist">
+      <h2>Lịch sử gần đây</h2>
+            <div id="m-hist"></div>
+      <p class="note" id="m-asof"></p>
+    </div>
+  </div>
+</section>
+
+<!-- MANAGER -->
+<style>
+.mg{padding:24px 16px 48px;display:grid;gap:18px}
+.mg h1{font-size:clamp(34px,6vw,48px);font-weight:800}
+.kp{display:flex;gap:10px;flex-wrap:wrap}
+.kp .stat{background:var(--card);color:var(--ink)}
+.kp .stat span{color:var(--mut)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:10px}
+.tk{border:2px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:8px;background:var(--bg)}
+.tk.new{border-color:var(--y)}
+.tk .h{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.tk .h a{font-family:"Barlow Condensed",sans-serif;font-weight:800;font-size:26px;text-decoration:none}
+.tk select{min-height:44px;border:2px solid var(--line);border-radius:10px;padding:0 10px;background:var(--bg)}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:28px;text-align:center;color:var(--mut)}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:600}
+</style>
+<section id="v-ql" class="hide"><div class="wrap mg">
+  <div><h1>Phiếu báo hỏng từ công trường</h1><p class="note" style="margin:6px 0 0">Tất cả phiếu chưa xong trong trang "Báo hỏng" của Google Sheet, kể cả phiếu thợ gửi qua QR. Nhập mã PIN quản lý để đổi trạng thái; trang tự tải lại mỗi phút.</p></div>
+  <div class="kp" id="ql-kp"></div>
+  <div class="tools">
+    <div class="chips" id="ql-f">
+      <button class="chip" data-f="open" aria-pressed="true">Chưa xong</button>
+      <button class="chip" data-f="all" aria-pressed="false">Tất cả</button>
+    </div>
+    <span style="flex:1"></span>
+    <label class="f" style="flex-direction:row;display:flex;align-items:center;gap:8px">Mã PIN<input id="ql-pin" type="password" inputmode="numeric" style="width:110px" autocomplete="off"></label>
+    <button class="btn ghost" id="ql-ref">Tải lại</button>
+  </div>
+  <div class="note" id="ql-msg" aria-live="polite"></div>
+  <div class="cards" id="ql-list"></div>
+  <div><h2 style="font-size:28px;margin-bottom:8px">Giờ máy vừa ghi</h2><div class="scroll"><table class="stack"><thead><tr><th>Lúc</th><th>Máy</th><th>Giờ máy</th><th>Người ghi</th></tr></thead><tbody id="ql-gm"></tbody></table></div></div>
+</div></section>
+
+<!-- QR LABELS -->
+<style>
+.qp{padding:24px 16px 48px;display:grid;gap:16px}
+.qp h1{font-size:clamp(34px,6vw,48px);font-weight:800}
+.labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.lb{border:3px solid #16161a;border-radius:12px;overflow:hidden;background:#fff;color:#16161a;text-align:center;text-decoration:none}
+.lb .t{background:var(--y);font:800 15px "Barlow Condensed",sans-serif;padding:6px;letter-spacing:.3px}
+.lb svg{width:100%;height:auto;display:block;padding:8px 12px 0}
+.lb b{display:block;font:800 30px/1 "Barlow Condensed",sans-serif;padding:4px 0 0}
+.lb small{display:block;font-size:12px;padding:0 6px 8px;color:#444}
+</style>
+<section id="v-qr" class="hide"><div class="wrap qp">
+  <div><h1>Tem QR dán lên máy</h1><p class="note" style="margin:6px 0 0">Mỗi tem mở thẳng trang của máy đó trên trang web này. Tải bản in khổ A4 (12 tem một trang), in trên giấy decal chống nước rồi dán vào cabin hoặc cạnh bảng điều khiển.</p></div>
+  <div class="tools"><div class="chips" id="qr-f"></div><span style="flex:1"></span><button class="btn y" id="qr-dl">Tải bản in A4 (PNG)</button></div>
+  <div class="note" id="qr-msg" aria-live="polite"></div>
+  <div class="labels" id="qr-list"></div>
+</div></section>
+
+<footer class="wrap" style="padding:0 16px 32px"><p class="note" id="foot">Dữ liệu cập nhật ngày <span id="asof"></span>.</p></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const ISSUES = {"Máy xúc": ["Rò rỉ dầu thủy lực ở xi lanh gầu", "Gầu mòn răng, cần thay", "Động cơ nóng bất thường", "Xích di chuyển bị chùng", "Đèn cảnh báo áp suất dầu sáng"], "Máy ủi": ["Lưỡi ủi nứt mép", "Hộp số kêu lạ khi chuyển số", "Rò rỉ dầu ở bánh dẫn hướng", "Điều hòa cabin hỏng"], "Máy lu": ["Hệ rung không hoạt động", "Rò rỉ nước làm mát", "Phanh tay yếu", "Lốp/bánh thép mòn không đều"], "Cẩu bánh xích": ["Cáp tời có sợi đứt", "Còi cảnh báo quá tải không kêu", "Phanh tời trượt", "Rò dầu thủy lực ở mô tơ quay toa"], "Máy khoan cọc nhồi": ["Cần Kelly mòn khớp nối", "Gầu khoan gãy răng", "Áp suất thủy lực đầu khoan giảm", "Rò rỉ dầu ở mô tơ đầu khoan"]};
+const CFG = window.APP_CONFIG || {};
+const API = /^https:\/\/script\.google\.com\/.+\/exec$/.test(CFG.SCRIPT_URL || '') ? CFG.SCRIPT_URL : null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pd = s => { if (!s) return null; const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
+const today = new Date(); today.setHours(0,0,0,0);
+const fd = d => d ? d.toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'}) : '—';
+const ft = s => { const d = new Date(s); return isNaN(d) ? String(s || '') : d.toLocaleString('vi-VN', {hour:'2-digit', minute:'2-digit', day:'2-digit', month:'2-digit'}); };
+const n0 = x => Number(x || 0).toLocaleString('vi-VN');
+const ymd = d => d.getFullYear() + String(d.getMonth()+1).padStart(2,'0') + String(d.getDate()).padStart(2,'0');
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch(e){ return ''; } }, set(k,v){ try { localStorage.setItem(k, v); } catch(e){} } };
+const rid = p => p + '-' + ymd(new Date()) + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+if (CFG.TEN_CONG_TY) document.querySelector('.logo').lastChild.textContent = CFG.TEN_CONG_TY;
+
+let D = { machines: [], open: [], hours: [] }, byCode = {}, loaded = false;
+const M = () => D.machines;
+
+/* ---------- DATA ---------- */
+async function load(quiet) {
+  if (!quiet) $('dbst').textContent = 'Đang tải dữ liệu…';
+  try {
+    if (API) {
+      const r = await fetch(API + '?action=data', { cache: 'no-store' });
+      const j = await r.json();
+      if (!j.ok) throw new Error(j.error || 'Lỗi máy chủ');
+      D = j;
+      $('dbst').textContent = 'Đã nối Google Sheet · ' + new Date().toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'});
+    } else {
+      const j = await (await fetch('data/demo.json', { cache: 'no-store' })).json();
+      D = { asOf: j.asOf, machines: j.machines, hours: [], open: j.machines.flatMap(m => m.r.filter(t => t.st !== 'Đã xong').map(t => ({ id: t.id, d: t.d, c: m.c, t: m.t, ct: m.ct, who: '', x: t.x, v: t.v, st: t.st }))) };
+      $('dbst').textContent = 'Xem thử – dữ liệu mẫu';
+      $('demo').classList.remove('hide');
+    }
+    byCode = Object.fromEntries(D.machines.map(m => [m.c, m]));
+    loaded = true;
+    $('asof').textContent = fd(pd(D.asOf));
+  } catch (e) {
+    $('dbst').textContent = 'Không tải được dữ liệu – kiểm tra mạng';
+    if (!loaded) $('list').innerHTML = '<div class="empty">Chưa tải được danh sách máy. Kiểm tra kết nối mạng rồi mở lại trang.</div>';
+  }
+}
+
+/* ---------- SEND (with offline queue) ---------- */
+const Q_KEY = 'qr-hang-doi';
+const queue = () => { try { return JSON.parse(store.get(Q_KEY) || '[]'); } catch (e) { return []; } };
+const setQueue = q => { store.set(Q_KEY, JSON.stringify(q)); showQueue(); };
+function showQueue() { const n = queue().length; $('queue').classList.toggle('hide', !n); $('queue').textContent = n ? `${n} phiếu đang chờ gửi (mất sóng) – sẽ tự gửi khi có mạng` : ''; }
+async function post(body) {
+  const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+async function send(body) {
+  if (!API) return { ok: true, demo: true };
+  try { return await post(body); }
+  catch (e) { const q = queue(); q.push(body); setQueue(q); return { ok: true, queued: true }; }
+}
+async function flush() {
+  if (!API) return;
+  const q = queue(); if (!q.length) return;
+  const rest = [];
+  for (const b of q) { try { const j = await post(b); if (!j.ok && /mạng|timeout/i.test(j.error || '')) rest.push(b); } catch (e) { rest.push(b); } }
+  setQueue(rest);
+  if (rest.length < q.length) { await load(true); refresh(); }
+}
+window.addEventListener('online', flush);
+
+/* ---------- HEALTH ---------- */
+function health(m) {
+  const left = m.bh + m.iv - m.h;
+  const kd = pd(m.kd), kdDays = kd ? Math.round((kd - today) / 864e5) : 999;
+  const lvl = (left <= 0 || kdDays < 0) ? 'bad' : (left <= 50 || kdDays <= 30) ? 'warn' : 'ok';
+  return { left, kdDays, lvl };
+}
+const ST = {'Đang hoạt động':'p-ok','Sẵn sàng (rảnh)':'p-info','Đang sửa chữa':'p-bad','Đang vận chuyển':'p-warn'};
+const LV = {ok:['p-ok','Bình thường'], warn:['p-warn','Sắp đến hạn'], bad:['p-bad','Quá hạn']};
+const SEV = {'Nhẹ':'p-ok','Trung bình':'p-warn','Nghiêm trọng':'p-bad'};
+const TS = {'Mới':'p-warn','Đang xử lý':'p-info','Đã xong':'p-ok'};
+
+/* ---------- HOME ---------- */
+function renderHome() {
+  if (!loaded) return;
+  const hs = M().map(health);
+  const st = [[M().length, 'máy đang quản lý'], [hs.filter(h => h.lvl === 'bad').length, 'quá hạn BD / kiểm định'], [hs.filter(h => h.lvl === 'warn').length, 'sắp đến hạn'], [D.open.length, 'phiếu hỏng chưa xong']];
+  $('stats').innerHTML = st.map(([b, s]) => `<div class="stat"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const types = [...new Set(M().map(m => m.t))];
+  const dot = {'p-ok':'grn','p-info':'blu','p-bad':'red','p-warn':'amb'};
+  $('list').innerHTML = types.map(t => {
+    const ms = M().filter(m => m.t === t);
+    return `<div class="grp"><h2>${esc(t)} <small>${ms.length} máy</small></h2><div class="rows">${ms.map(m => {
+      const [pc, pl] = LV[health(m).lvl];
+      return `<a class="row" href="#${esc(m.c)}"><span class="cd">${esc(m.c)}</span><span class="md">${esc(m.m)}</span><span class="pill ${pc}">${pl}</span><span class="ct"><span class="dot" style="background:var(--${dot[ST[m.s]] || 'mut'})"></span>${esc(m.s)} · ${esc(m.ct)}</span></a>`;
+    }).join('')}</div></div>`;
+  }).join('');
+}
+$('find').addEventListener('submit', e => {
+  e.preventDefault();
+  let v = $('q').value.trim().toUpperCase().replace(/\s+/g, '');
+  const mm = v.match(/^([A-Z]{2})-?(\d{1,2})$/);
+  if (mm) v = mm[1] + '-' + mm[2].padStart(2, '0');
+  if (byCode[v]) location.hash = v; else { $('q').setCustomValidity('Không có máy này'); $('q').reportValidity(); setTimeout(() => $('q').setCustomValidity(''), 1500); }
+});
+
+/* ---------- MACHINE ---------- */
+let cur = null, sev = 'Trung bình', iss = new Set();
+function renderMachine(c) {
+  const m = byCode[c]; if (!m) return; cur = m;
+  const h = health(m), [pc, pl] = LV[h.lvl];
+  $('m-code').textContent = m.c;
+  $('m-sub').textContent = `${m.t} · ${m.m} · ${m.y}`;
+  $('m-st').innerHTML = `<span class="pill ${ST[m.s] || 'p-mut'}" style="font-size:15px">${esc(m.s)}</span>`;
+  const pct = Math.max(0, Math.min(100, (1 - h.left / m.iv) * 100));
+  const col = h.lvl === 'bad' ? 'var(--red)' : h.lvl === 'warn' ? 'var(--amb)' : 'var(--grn)';
+  const leftTxt = h.left > 0 ? `Còn ${n0(h.left)} giờ` : `Quá ${n0(-h.left)} giờ`;
+  const kdTxt = h.kdDays >= 0 ? `còn ${h.kdDays} ngày` : `quá hạn ${-h.kdDays} ngày`;
+  $('m-facts').innerHTML = `
+    <div class="gauge"><div class="top2"><span class="big" style="color:${col}">${leftTxt}</span><span class="pill ${pc}">${pl}</span></div>
+      <div class="bar"><i style="width:${pct}%;background:${col}"></i></div>
+      <span class="note">đến lần bảo dưỡng tiếp theo (chu kỳ ${esc(m.iv)} giờ). Lần gần nhất: ${esc(m.bl || '')} lúc ${n0(m.bh)} giờ, ngày ${fd(pd(m.bd))}.</span></div>
+    <div class="fact"><span>Giờ máy</span><b>${n0(m.h)}</b></div>
+    <div class="fact"><span>Hạn kiểm định</span><b style="color:${h.kdDays < 0 ? 'var(--red)' : h.kdDays <= 30 ? 'var(--amb)' : 'inherit'}">${fd(pd(m.kd))}</b><span>${kdTxt}</span></div>
+    <div class="fact"><span>Công trường</span><b>${esc(m.ct)}</b></div>
+    <div class="fact"><span>Người phụ trách</span><b>${esc(m.p)}</b></div>`;
+  $('m-hist').innerHTML = m.r.length ? m.r.map(r => `<div class="hi"><span class="dt">${fd(pd(r.d))}</span><span class="tx" style="grid-column:2;font-weight:600">${esc(r.x)}</span><span class="k">${r.k ? n0(r.k) + ' tr' : ''}</span><span></span><span class="tx"><span class="pill ${SEV[r.v] || 'p-mut'}">${esc(r.v)}</span> <span class="pill ${TS[r.st] || 'p-mut'}">${esc(r.st)}</span> <span class="note">${esc(r.id)}</span></span></div>`).join('') : '<p class="note">Chưa có lần sửa nào.</p>';
+  $('m-asof').textContent = 'Lấy từ trang "Báo hỏng" của bảng tính. Phụ tùng đã thay xem ở trang "Lịch sử sửa chữa".';
+  $('bh-iss').innerHTML = (ISSUES[m.t] || []).map(x => `<button type="button" class="chip" aria-pressed="${iss.has(x)}" data-v="${esc(x)}">${esc(x)}</button>`).join('');
+  $('gm-h').placeholder = 'Lớn hơn ' + n0(m.h);
+}
+function showForm(which) {
+  $('m-done').innerHTML = '';
+  $('f-bh').classList.toggle('hide', which !== 'bh');
+  $('f-gm').classList.toggle('hide', which !== 'gm');
+  const who = store.get('qr-who');
+  if (which === 'bh') { if (!$('bh-who').value) $('bh-who').value = who; $('bh-who').value ? $('bh-desc').focus() : $('bh-who').focus(); }
+  if (which === 'gm') { if (!$('gm-who').value) $('gm-who').value = who; $('gm-h').focus(); }
+}
+$('b-bh').addEventListener('click', () => showForm('bh'));
+$('b-gm').addEventListener('click', () => showForm('gm'));
+$('bh-sev').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sev = b.dataset.v; for (const x of $('bh-sev').children) x.setAttribute('aria-pressed', x === b); });
+$('bh-iss').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const v = b.dataset.v; iss.has(v) ? iss.delete(v) : iss.add(v); b.setAttribute('aria-pressed', iss.has(v)); });
+const doneMsg = (j, title, body) => `<div class="ok"><b class="cond">${title}</b>${j.queued ? '<b>Đang mất sóng:</b> phiếu đã lưu trên điện thoại và sẽ tự gửi khi có mạng. ' : j.demo ? '<b>Xem thử:</b> phiếu chưa được lưu vì trang chưa nối Google Sheet. ' : ''}${body}</div>`;
+
+$('f-bh').addEventListener('submit', async e => {
+  e.preventDefault();
+  const who = $('bh-who').value.trim(), extra = $('bh-desc').value.trim(), hh = parseInt($('bh-h').value.replace(/\D/g, ''), 10);
+  const moTa = [...iss, extra].filter(Boolean).join('; ');
+  $('bh-err').textContent = '';
+  if (!who) { $('bh-err').textContent = 'Nhập tên người báo.'; $('bh-who').focus(); return; }
+  if (!moTa) { $('bh-err').textContent = 'Chọn sự cố hoặc mô tả thêm.'; $('bh-desc').focus(); return; }
+  const m = cur, id = rid('QR');
+  if (Number.isFinite(hh) && (hh <= m.h || hh - m.h > 2000)) { $('bh-err').textContent = `Giờ máy lúc báo phải lớn hơn ${n0(m.h)} – để trống nếu không chắc.`; $('bh-h').focus(); return; }
+  const body = { action: 'report', id, code: m.c, who, mucDo: sev, moTa, gioMay: Number.isFinite(hh) ? hh : null };
+  $('bh-go').disabled = true;
+  const j = await send(body);
+  $('bh-go').disabled = false;
+  if (!j.ok) { $('bh-err').textContent = j.error || 'Chưa gửi được.'; return; }
+  store.set('qr-who', who);
+  iss.clear(); $('bh-desc').value = ''; $('bh-h').value = '';
+  $('f-bh').classList.add('hide');
+  m.r.unshift({ d: new Date().toISOString().slice(0, 10), x: moTa, v: sev, st: 'Mới', k: 0, id });
+  if (!D.open.some(o => o.id === id)) D.open.unshift({ id, d: new Date().toISOString().slice(0, 10), c: m.c, t: m.t, ct: m.ct, who, x: moTa, v: sev, st: 'Mới' });
+  renderMachine(m.c);
+  $('m-done').innerHTML = doneMsg(j, 'Đã gửi phiếu ' + esc(id), sev === 'Nghiêm trọng' ? '<b>Dừng máy, không vận hành tiếp</b> cho đến khi tổ sửa chữa kiểm tra.' : 'Theo dõi máy và báo thêm nếu nặng hơn.');
+});
+$('f-gm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const who = $('gm-who').value.trim(), g = parseInt($('gm-h').value.replace(/\D/g, ''), 10), m = cur;
+  $('gm-err').textContent = '';
+  if (!who) { $('gm-err').textContent = 'Nhập tên người ghi.'; $('gm-who').focus(); return; }
+  if (!Number.isFinite(g) || g <= m.h) { $('gm-err').textContent = `Giờ máy phải lớn hơn ${n0(m.h)}.`; $('gm-h').focus(); return; }
+  if (g - m.h > 400 && !$('gm-h').dataset.ok) { $('gm-h').dataset.ok = 1; $('gm-err').textContent = `Tăng ${n0(g - m.h)} giờ so với lần trước – kiểm tra lại số trên đồng hồ, đúng thì bấm Lưu lần nữa.`; return; }
+  $('gm-go').disabled = true;
+  const j = await send({ action: 'hours', id: rid('GM'), code: m.c, gio: g, who });
+  $('gm-go').disabled = false;
+  if (!j.ok) { $('gm-err').textContent = j.error || 'Chưa lưu được.'; return; }
+  store.set('qr-who', who); $('gm-h').value = ''; delete $('gm-h').dataset.ok;
+  $('f-gm').classList.add('hide');
+  m.h = g; renderMachine(m.c);
+  const left = m.bh + m.iv - g;
+  $('m-done').innerHTML = doneMsg(j, `Đã lưu ${n0(g)} giờ`, left <= 0 ? '<b>Máy đã đến hạn bảo dưỡng</b> – báo tổ bảo dưỡng.' : `Còn ${n0(left)} giờ đến lần bảo dưỡng tiếp theo.`);
+});
+
+/* ---------- MANAGER ---------- */
+let qf = 'open';
+$('ql-f').innerHTML = '<button class="chip" data-f="open" aria-pressed="true">Chưa xong</button><button class="chip" data-f="new" aria-pressed="false">Chỉ phiếu mới</button>';
+$('ql-pin').value = store.get('qr-pin');
+function renderQL() {
+  if (!loaded) { $('ql-list').innerHTML = '<div class="empty">Đang tải phiếu…</div>'; return; }
+  const o = D.open;
+  const k = [[o.filter(r => r.st === 'Mới').length, 'phiếu mới'], [o.filter(r => r.st === 'Đang xử lý').length, 'đang xử lý'], [o.filter(r => r.v === 'Nghiêm trọng').length, 'nghiêm trọng chưa xong'], [o.filter(r => String(r.id).startsWith('QR-')).length, 'gửi từ QR']];
+  $('ql-kp').innerHTML = k.map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+  const rows = qf === 'new' ? o.filter(r => r.st === 'Mới') : o;
+  $('ql-list').innerHTML = rows.length ? rows.map(r => `<div class="tk ${r.st === 'Mới' ? 'new' : ''}">
+    <div class="h"><a href="#${esc(r.c)}">${esc(r.c)}</a><span class="note">${fd(pd(r.d))} · ${esc(r.id)}</span></div>
+    <div><span class="pill ${SEV[r.v] || 'p-mut'}">${esc(r.v)}</span> <span class="note">${esc(r.t)} · ${esc(r.ct)}</span></div>
+    <div style="font-weight:600">${esc(r.x)}</div>
+    ${r.who ? `<div class="note">Người báo: ${esc(r.who)}</div>` : ''}
+    <select data-id="${esc(r.id)}" aria-label="Trạng thái phiếu ${esc(r.id)}">${['Mới', 'Đang xử lý', 'Đã xong'].map(s => `<option ${s === r.st ? 'selected' : ''}>${s}</option>`).join('')}</select>
+  </div>`).join('') : '<div class="empty">Không có phiếu nào đang chờ.</div>';
+  $('ql-gm').innerHTML = (D.hours || []).slice(0, 15).map(g => `<tr><td>${esc(ft(g.luc))}</td><td><a href="#${esc(g.c)}">${esc(g.c)}</a></td><td>${n0(g.g)}</td><td>${esc(g.who)}</td></tr>`).join('') || '<tr><td colspan="4" class="note">Chưa có lần ghi nào qua QR.</td></tr>';
+}
+$('ql-f').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; qf = b.dataset.f; for (const x of $('ql-f').children) x.setAttribute('aria-pressed', x === b); renderQL(); });
+$('ql-ref').addEventListener('click', async () => { await load(); refresh(); });
+$('ql-list').addEventListener('change', async e => {
+  const s = e.target.closest('select'); if (!s) return;
+  const pin = $('ql-pin').value.trim(), t = D.open.find(o => o.id === s.dataset.id);
+  if (!pin) { $('ql-msg').textContent = 'Nhập mã PIN quản lý trước khi đổi trạng thái.'; s.value = t ? t.st : 'Mới'; $('ql-pin').focus(); return; }
+  if (!API) { $('ql-msg').textContent = 'Xem thử: chưa nối Google Sheet nên không lưu thay đổi.'; return; }
+  s.disabled = true;
+  try {
+    const j = await post({ action: 'status', id: s.dataset.id, status: s.value, pin });
+    if (!j.ok) { $('ql-msg').textContent = j.error || 'Chưa đổi được.'; if (t) s.value = t.st; }
+    else { store.set('qr-pin', pin); $('ql-msg').textContent = `Đã cập nhật ${s.dataset.id}: ${s.value}.`; if (t) t.st = s.value; if (s.value === 'Đã xong') D.open = D.open.filter(o => o.id !== s.dataset.id); renderQL(); }
+  } catch (err) { $('ql-msg').textContent = 'Mất mạng, chưa đổi được.'; if (t) s.value = t.st; }
+  s.disabled = false;
+});
+
+/* ---------- QR LABELS ---------- */
+const siteUrl = () => location.href.split('#')[0].split('?')[0];
+const urlOf = c => siteUrl() + '#' + c;
+function qrMatrix(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); const n = q.getModuleCount(); return { n, dark: (r, c) => q.isDark(r, c) }; }
+function qrSvg(text) {
+  const { n, dark } = qrMatrix(text); let p = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (dark(r, c)) p += `M${c + 2} ${r + 2}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 4} ${n + 4}" role="img" aria-label="Mã QR"><rect width="100%" height="100%" fill="#fff"/><path d="${p}" fill="#000"/></svg>`;
+}
+let qt = 'Tất cả';
+function renderQR() {
+  if (!loaded) return;
+  const types = ['Tất cả', ...new Set(M().map(m => m.t))];
+  $('qr-f').innerHTML = types.map(t => `<button class="chip" data-t="${esc(t)}" aria-pressed="${t === qt}">${esc(t)}</button>`).join('');
+  if (typeof qrcode !== 'function') { $('qr-list').innerHTML = '<div class="empty">Không tải được thư viện tạo mã QR. Mở lại trang sau.</div>'; return; }
+  if (/^(file:|http:\/\/localhost)/.test(location.href)) $('qr-msg').textContent = 'Lưu ý: bạn đang mở trang trên máy tính. Hãy in tem từ địa chỉ GitHub Pages để mã QR trỏ đúng trang web.';
+  const ms = M().filter(m => qt === 'Tất cả' || m.t === qt);
+  $('qr-list').innerHTML = ms.map(m => `<a class="lb" href="#${esc(m.c)}"><div class="t">QUÉT ĐỂ BÁO HỎNG</div>${qrSvg(urlOf(m.c))}<b>${esc(m.c)}</b><small>${esc(m.m)}</small></a>`).join('');
+}
+$('qr-f').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; qt = b.dataset.t; renderQR(); });
+$('qr-dl').addEventListener('click', async () => {
+  const ms = M().filter(m => qt === 'Tất cả' || m.t === qt);
+  try { await document.fonts.load('800 40px "Barlow Condensed"'); await document.fonts.load('600 20px "Be Vietnam Pro"'); } catch (e) {}
+  const W = 2480, H = 3508, cols = 3, rowsN = 4, per = cols * rowsN, mx = 120, my = 140, gw = (W - 2 * mx) / cols, gh = (H - 2 * my) / rowsN;
+  const pages = Math.ceil(ms.length / per);
+  for (let p = 0; p < pages; p++) {
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const x = cv.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    ms.slice(p * per, p * per + per).forEach((m, i) => {
+      const cx = mx + (i % cols) * gw + 20, cy = my + Math.floor(i / cols) * gh + 20, w = gw - 40, h = gh - 40;
+      x.fillStyle = '#16161a'; x.fillRect(cx, cy, w, h);
+      x.fillStyle = '#fff'; x.fillRect(cx + 10, cy + 10, w - 20, h - 20);
+      x.fillStyle = '#ffc20e'; x.fillRect(cx + 10, cy + 10, w - 20, 100);
+      x.fillStyle = '#16161a'; x.textAlign = 'center'; x.font = '800 46px "Barlow Condensed", sans-serif';
+      x.fillText('QUÉT ĐỂ BÁO HỎNG', cx + w / 2, cy + 76);
+      const { n, dark } = qrMatrix(urlOf(m.c)), size = Math.min(w - 120, h - 300), cell = Math.floor(size / (n + 4)), qs = cell * (n + 4), qx = cx + (w - qs) / 2, qy = cy + 130;
+      x.fillStyle = '#000';
+      for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (dark(r, c)) x.fillRect(qx + (c + 2) * cell, qy + (r + 2) * cell, cell, cell);
+      x.font = '800 120px "Barlow Condensed", sans-serif'; x.fillText(m.c, cx + w / 2, qy + qs + 110);
+      x.font = '600 34px "Be Vietnam Pro", sans-serif'; x.fillStyle = '#333'; x.fillText(m.m, cx + w / 2, qy + qs + 160);
+    });
+    x.font = '500 30px "Be Vietnam Pro", sans-serif'; x.fillStyle = '#777'; x.textAlign = 'left';
+    x.fillText(`Tem QR thiết bị · trang ${p + 1}/${pages} · cắt theo viền đen`, mx, H - 60);
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = `tem-QR-${qt === 'Tất cả' ? 'tat-ca' : qt.replace(/\s+/g, '-')}-trang-${p + 1}.png`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    await new Promise(r => setTimeout(r, 400));
+  }
+  $('qr-msg').textContent = `Đã tải ${pages} trang tem.`;
+});
+
+/* ---------- ROUTER ---------- */
+const views = { home: 'v-home', may: 'v-may', ql: 'v-ql', qr: 'v-qr' };
+let lastView = '';
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  let v = 'home';
+  if (byCode[h] || (!loaded && /^[A-Z]{2}-\d{2}$/.test(h))) v = 'may'; else if (h === 'quan-ly') v = 'ql'; else if (h === 'tem-qr') v = 'qr';
+  for (const k in views) $(views[k]).classList.toggle('hide', k !== v);
+  for (const a of document.querySelectorAll('[data-nav]')) a.toggleAttribute('aria-current', a.dataset.nav === ({home: 'home', may: 'home', ql: 'quan-ly', qr: 'tem-qr'})[v]);
+  if (v === 'may') { if (!cur || cur.c !== h) { iss.clear(); $('f-bh').classList.add('hide'); $('f-gm').classList.add('hide'); $('m-done').innerHTML = ''; } if (loaded) renderMachine(h); else $('m-code').textContent = h; }
+  else { cur = null; if (v === 'home') renderHome(); else if (v === 'ql') renderQL(); else renderQR(); }
+  if (lastView !== v + h) window.scrollTo(0, 0);
+  lastView = v + h;
+}
+function refresh() {
+  const n = D.open.filter(r => r.st === 'Mới').length;
+  $('badge').textContent = n ? `(${n})` : '';
+  route();
+}
+window.addEventListener('hashchange', route);
+showQueue();
+route();
+load().then(() => { refresh(); flush(); });
+setInterval(() => { if (!document.hidden && !$('v-ql').classList.contains('hide')) load(true).then(renderQL); flush(); }, 60000);
+}
+</script>
+</body>
+</html>
