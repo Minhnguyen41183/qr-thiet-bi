@@ -59,22 +59,22 @@ async function loadCore() {
 
 // ---------- tính cảnh báo ----------
 // cấp lần tới: cấp L đến hạn khi từ lần bảo dưỡng cấp ≥ L gần nhất đã đủ (L − nửa chu kỳ) giờ;
-// máy chưa có lịch sử cấp đó thì suy theo mốc giờ làm tròn 250
-function tier(next, s = {}, iv = 250) {
-  for (const L of [2000, 1000, 500]) { const last = s['last_' + L]; if (last != null ? next - last >= L - iv / 2 : (Math.round(next / iv) * iv) % L === 0) return L; }
+// máy chưa có lịch sử cấp đó thì tính từ giờ đồng hồ lúc đưa vào hệ thống (base)
+function tier(next, s = {}, iv = 250, base = 0) {
+  for (const L of [2000, 1000, 500]) { const last = s['last_' + L] ?? base; if (next - last >= L - iv / 2) return L; }
   return 250;
 }
 // danh mục việc theo nhóm máy
 const TKEYS = { chung: 'Chung (động cơ, mọi máy)', 'đào': 'Máy đào', lu: 'Máy lu', khoan: 'Máy khoan cọc nhồi', 'cẩu': 'Cẩu bánh xích' };
 const tkey = g => { const x = ' ' + String(g || '').toLowerCase() + ' '; return x.includes('khoan') ? 'khoan' : x.includes('cẩu') ? 'cẩu' : x.includes('đào') ? 'đào' : / lu /.test(x) ? 'lu' : ''; };
-const tasksFor = e => (S.tasks || []).filter(t => t.grp_key === 'chung' || t.grp_key === tkey(e?.grp));
+const tasksFor = e => (S.tasks || []).filter(t => t.grp_key === 'chung' || t.grp_key === tkey(e?.grp)).sort((a, b) => a.interval_h - b.interval_h || (a.grp_key === 'chung') - (b.grp_key === 'chung') || a.sort - b.sort);
 function info(e) {
   const c = cfg(), s = S.st[e.id] || {}, t = today();
   const cur = +s.cur_meter || +e.meter0 || 0;
   const lastPM = s.last_pm_meter != null ? +s.last_pm_meter : (+e.pm0 || +e.meter0 || 0);
   const iv = +e.pm_interval || 250, next = lastPM + iv, remain = next - cur, avg = +s.avg_per_day || 0;
   const eta = avg > 0 && remain > 0 ? addD(t, Math.ceil(remain / avg)) : null;
-  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
+  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv, +(e.pm0 ?? e.meter0) || 0) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
   const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'amb', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
   const active = e.status === 'Hoạt động';
   return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && (!s.last_log_date || diff(s.last_log_date, t) > 3) };
@@ -509,7 +509,7 @@ async function openMaint(eqId, id) {
     const pre = usePre ? new Set(m.done_tasks || []) : null;
     const by = {}; T.forEach(t => (by[t.interval_h] = by[t.interval_h] || []).push(t));
     $('#pm-list').innerHTML = T.length ? Object.keys(by).sort((a, b) => a - b).map(h => `<fieldset><legend>Mỗi ${nf(h)} giờ</legend>${by[h].map(t => { const ld = lastDone(t);
-      return `<label class="chk"><input type="checkbox" value="${t.id}" ${(pre ? pre.has(t.id) : due(t)) ? 'checked' : ''}><span>${esc(t.task)}<small class="note">${ld != null ? 'Lần trước ' + nf(ld) + ' h' : 'Chưa có lần ghi trước'}${t.note ? ' · ' + esc(t.note) : ''}</small></span></label>`; }).join('')}</fieldset>`).join('') : '<p class="note">Chưa có danh mục cho loại máy này. Quản lý thêm ở Bảo trì, Danh mục bảo dưỡng.</p>';
+      return `<label class="chk"><input type="checkbox" value="${t.id}" aria-label="${esc(t.task)}" ${(pre ? pre.has(t.id) : due(t)) ? 'checked' : ''}><span>${esc(t.task)}<small class="note">${ld != null ? 'Lần trước ' + nf(ld) + ' h' : 'Chưa có lần ghi trước'}${t.note ? ' · ' + esc(t.note) : ''}</small></span></label>`; }).join('')}</fieldset>`).join('') : '<p class="note">Chưa có danh mục cho loại máy này. Quản lý thêm ở Bảo trì, Danh mục bảo dưỡng.</p>';
     cnt();
   };
   const cnt = () => { const n = $$('#pm-list input:checked').length; $('#pm-cnt').textContent = `(${n} việc được chọn)`; };
