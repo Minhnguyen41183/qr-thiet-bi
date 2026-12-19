@@ -540,17 +540,26 @@ async function saveDay() {
 }
 
 // ---------- điều hướng và vẽ trang ----------
+// nhóm trang: menu chính gọn, các trang cùng nhóm hiện thành thẻ con
+const GRP = { tb: 'thiet-bi', 'tem-qr': 'thiet-bi', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
+const SUB = {
+  'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['tem-qr', 'Tem QR']],
+  'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm']],
+  'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
+};
 function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] ? h : 'tong-quan']; }
 let seq = 0;
 async function render(full) {
   if (!S.prof) return;
   const [r, arg] = route(), v = VIEWS[r], my = ++seq;
-  $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + r || (r === 'tb' && a.getAttribute('href') === '#thiet-bi')));
+  const g = GRP[r] || r;
+  $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.g === g));
   const main = $('#main');
   if (full && v.load) { if (!main.dataset.r || main.dataset.r !== location.hash) main.innerHTML = '<p class="note pad">Đang tải…</p>'; try { await v.load(arg); } catch (e) { if (my === seq) main.innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; } }
   if (my !== seq) return;
   const a = document.activeElement, aid = main.contains(a) ? a.id : null, ss = a?.selectionStart, se = a?.selectionEnd;
-  main.innerHTML = v.draw(arg); main.dataset.r = location.hash;
+  const subs = (SUB[g] || []).filter(x => !x[2] || mgr());
+  main.innerHTML = (subs.length > 1 ? `<div class="subnav scroll no-print">${subs.map(([h, t]) => `<a href="#${h}" ${h === r ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>` : '') + v.draw(arg); main.dataset.r = location.hash;
   if (aid) { const el = document.getElementById(aid); if (el) { el.focus(); try { el.setSelectionRange(ss, se); } catch { } } }
 }
 async function refresh() { await render(true); }
