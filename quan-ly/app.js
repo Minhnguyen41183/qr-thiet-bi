@@ -547,23 +547,35 @@ document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && M) close
 addEventListener('hashchange', () => { if (!M) render(true); });
 
 // ---------- đăng nhập ----------
+let recovering = false;
 function loginView(mode = 'in', note = '') {
   $('#nav').hidden = true; $('#who').innerHTML = '';
-  $('#main').innerHTML = `<form class="login" id="lf"><h1>${mode === 'in' ? 'Đăng nhập' : 'Đăng ký tài khoản'}</h1>
+  const T = { in: 'Đăng nhập', up: 'Đăng ký tài khoản', forgot: 'Quên mật khẩu', reset: 'Đặt mật khẩu mới' }[mode];
+  $('#main').innerHTML = `<form class="login" id="lf"><h1>${T}</h1>
     ${mode === 'up' ? '<label>Họ tên<input id="l-name" required autocomplete="name"></label>' : ''}
-    <label>Email<input type="email" id="l-email" required autocomplete="email"></label>
-    <label>Mật khẩu<input type="password" id="l-pass" required minlength="6" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}"></label>
-    <p class="err" id="lerr">${esc(note)}</p><button class="btn y">${mode === 'in' ? 'Đăng nhập' : 'Đăng ký'}</button>
-    <button type="button" class="btn ghost" id="lswap">${mode === 'in' ? 'Chưa có tài khoản? Đăng ký' : 'Đã có tài khoản? Đăng nhập'}</button>
-    <p class="note">${mode === 'up' ? 'Sau khi đăng ký, quản lý cần duyệt tài khoản thì bạn mới xem được dữ liệu.' : 'Quét tem QR trên máy sẽ mở thẳng hồ sơ máy sau khi đăng nhập.'}</p></form>`;
-  $('#lswap').onclick = () => loginView(mode === 'in' ? 'up' : 'in');
-  $('#lf').onsubmit = async ev => { ev.preventDefault(); const email = $('#l-email').value.trim(), password = $('#l-pass').value;
-    const r = mode === 'in' ? await sb.auth.signInWithPassword({ email, password }) : await sb.auth.signUp({ email, password, options: { data: { full_name: $('#l-name').value.trim() }, emailRedirectTo: BASE } });
+    ${mode !== 'reset' ? '<label>Email<input type="email" id="l-email" required autocomplete="email"></label>' : ''}
+    ${mode !== 'forgot' ? `<label>${mode === 'reset' ? 'Mật khẩu mới' : 'Mật khẩu'}<input type="password" id="l-pass" required minlength="6" autocomplete="${mode === 'in' ? 'current-password' : 'new-password'}"></label>` : ''}
+    <p class="err" id="lerr">${esc(note)}</p><button class="btn y">${{ in: 'Đăng nhập', up: 'Đăng ký', forgot: 'Gửi email đặt lại mật khẩu', reset: 'Lưu mật khẩu mới' }[mode]}</button>
+    ${mode === 'in' ? '<button type="button" class="btn ghost" data-m="forgot">Quên mật khẩu?</button>' : ''}
+    ${mode !== 'reset' ? `<button type="button" class="btn ghost" data-m="${mode === 'in' ? 'up' : 'in'}">${mode === 'in' ? 'Chưa có tài khoản? Đăng ký' : 'Quay lại đăng nhập'}</button>` : ''}
+    <p class="note">${{ up: 'Sau khi đăng ký, quản lý cần duyệt tài khoản thì bạn mới xem được dữ liệu.', in: 'Quét tem QR trên máy sẽ mở thẳng hồ sơ máy sau khi đăng nhập.', forgot: 'Mở email, bấm vào link trong thư rồi đặt mật khẩu mới. Nếu không thấy thư, xem trong mục Thư rác.', reset: 'Mật khẩu ít nhất 6 ký tự.' }[mode]}</p></form>`;
+  $$('#lf [data-m]').forEach(b => b.onclick = () => loginView(b.dataset.m));
+  $('#lf').onsubmit = async ev => { ev.preventDefault(); const btn = $('#lf .btn.y'); btn.disabled = true;
+    const email = $('#l-email')?.value.trim(), password = $('#l-pass')?.value;
+    let r;
+    if (mode === 'in') r = await sb.auth.signInWithPassword({ email, password });
+    else if (mode === 'up') r = await sb.auth.signUp({ email, password, options: { data: { full_name: $('#l-name').value.trim() }, emailRedirectTo: BASE } });
+    else if (mode === 'forgot') r = await sb.auth.resetPasswordForEmail(email, { redirectTo: BASE });
+    else r = await sb.auth.updateUser({ password });
+    btn.disabled = false;
     if (r.error) { $('#lerr').textContent = r.error.message === 'Invalid login credentials' ? 'Sai email hoặc mật khẩu' : r.error.message; return; }
+    if (mode === 'forgot') { $('#lerr').textContent = ''; $('#lf .note').textContent = 'Đã gửi email đặt lại mật khẩu tới ' + email + '. Mở email, bấm vào link trong thư rồi đặt mật khẩu mới.'; return; }
     if (mode === 'up' && !r.data.session) { loginView('in', 'Đã gửi email xác nhận. Mở email, bấm vào link xác nhận rồi đăng nhập.'); return; }
+    if (mode === 'reset') { recovering = false; toast('Đã đổi mật khẩu'); start((await sb.auth.getSession()).data.session); return; }
     start(r.data.session); };
 }
 async function start(session) {
+  if (recovering) return;
   if (!session) { S.prof = null; loginView(); return; }
   S.user = session.user;
   try { S.prof = await q(sb.from('tb_members').select('*').eq('id', S.user.id).maybeSingle()); } catch (e) { $('#main').innerHTML = `<p class="err pad">${esc(msg(e))}</p>`; return; }
@@ -576,5 +588,6 @@ async function start(session) {
 }
 if (!CFG.SUPABASE_KEY) $('#main').innerHTML = '<p class="err pad">Chưa cấu hình khóa Supabase trong config.js.</p>';
 else sb.auth.getSession().then(({ data }) => start(data.session));
-sb.auth.onAuthStateChange((ev, s) => { if (ev === 'SIGNED_OUT') { S.prof = null; loginView(); } });
+sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; S.prof = null; setTimeout(() => loginView('reset')); } else if (ev === 'SIGNED_OUT') { S.prof = null; loginView(); } });
+if (/type=recovery/.test(location.hash)) { recovering = true; loginView('reset'); }
 }
