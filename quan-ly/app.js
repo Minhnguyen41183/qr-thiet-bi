@@ -188,7 +188,7 @@ VIEWS.tb = {
       <h2>Giờ đã nhập gần đây</h2>
       ${tbl('stack', ['Ngày', '#Đồng hồ (h)', '#Giờ chạy', 'Tình trạng', 'Ghi chú'], logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td>${esc(l.note)}</td></tr>`; }))}
       <h2>Ảnh, chứng từ</h2><div class="bar"><label class="btn ghost" style="cursor:pointer">Thêm ảnh, file<input type="file" id="up-eq" data-eq="${e.id}" accept="image/*,application/pdf" multiple hidden></label><span class="note" id="up-msg">Ảnh được thu nhỏ tự động trước khi tải lên.</span></div>
-      <div class="files">${fl.map(x => `<a href="${esc(/^https:/.test(x.url || '') ? x.url : '#')}" target="_blank" rel="noopener">${/^image/.test(x.mime || '') && x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<i>PDF</i>'}<span>${esc(x.name)}</span><span class="note">${fd(x.created_at.slice(0, 10))}${x.ref_table === 'tb_repairs' ? ' · phiếu sửa chữa' : ''}</span></a>`).join('') || '<p class="note">Chưa có tệp nào.</p>'}</div>
+      <div class="files">${fl.map(x => `<div class="file"><a href="${esc(/^https:/.test(x.url || '') ? x.url : '#')}" target="_blank" rel="noopener">${/^image/.test(x.mime || '') && x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<i>PDF</i>'}<span>${esc(x.name)}</span><span class="note">${fd(x.created_at.slice(0, 10))}${x.ref_table === 'tb_repairs' ? ' · phiếu sửa chữa' : ''}</span></a>${mgr() || x.created_by === S.user.id ? `<button class="btn sm del" data-act="del-file" data-id="${x.id}" aria-label="Xóa tệp">×</button>` : ''}</div>`).join('') || '<p class="note">Chưa có tệp nào.</p>'}</div>
       <h2>Mã QR của máy</h2><div class="labels" style="max-width:260px">${label(e)}</div>`;
   }
 };
@@ -602,6 +602,7 @@ document.addEventListener('click', async ev => {
       case 'add-rep': openRep(id); break;
       case 'report': openRep(id, null, { status: 'cho' }); break;
       case 'edit-rep': openRep(null, id); break;
+      case 'del-file': confirmBox('Xóa tệp này? Không hoàn tác được.', async () => { const { data } = await sb.from('tb_files').select('path').eq('id', id).single(); if (data) await sb.storage.from('tb-files').remove([data.path]); await q(sb.from('tb_files').delete().eq('id', id)); render(true); }); break;
       case 'del-row': confirmBox('Xóa dòng này? Không hoàn tác được.', async () => { await q(sb.from(b.dataset.t).delete().eq('id', id)); await loadCore(); }); break;
       case 'add-line': RL.push({ qty: 1 }); drawLines(); $(`[data-l="${RL.length - 1}|part_name"]`).focus(); break;
       case 'rm-line': RL.splice(+k, 1); drawLines(); break;
