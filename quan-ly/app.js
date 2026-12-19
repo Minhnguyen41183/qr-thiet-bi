@@ -36,7 +36,7 @@ async function all(table, sel = '*', f = x => x) { // đọc hết các dòng (v
 
 // ---------- trạng thái ----------
 const S = { user: null, prof: null, set: {}, eq: [], byId: {}, byCode: {}, st: {} };
-const F = { rs: '', q: '', g: '', date: today(), eq: '', from: addD(today(), -365), to: today(), rq: '', ef: '', et: '' };
+const F = { rs: '', q: '', g: '', date: today(), eq: '', from: addD(today(), -365), to: today(), rq: '', ef: '', et: '', tk: '' };
 let V = {};   // dữ liệu tạm của trang đang xem
 let D = {};   // giờ đang nhập dở trên bảng ngày
 const mgr = () => S.prof?.role === 'quan_ly';
@@ -44,27 +44,37 @@ const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26,
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
 async function loadCore() {
-  const [eq, st, set, op] = await Promise.all([
+  const [eq, st, set, op, tk] = await Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
     q(sb.from('tb_repairs').select('id,equipment_id,repair_date,title,status,reported_by').neq('status', 'xong').order('repair_date')),
+    q(sb.from('tb_pm_tasks').select('*').order('interval_h').order('sort')),
   ]);
-  S.open = op; S.eq = eq; S.byId = {}; S.byCode = {}; S.st = {}; S.set = set || {};
+  S.open = op; S.tasks = tk || []; S.eq = eq; S.byId = {}; S.byCode = {}; S.st = {}; S.set = set || {};
   eq.forEach(e => { S.byId[e.id] = e; S.byCode[e.code] = e; });
   st.forEach(s => S.st[s.equipment_id] = s);
   $('#company').textContent = cfg().company || 'Thiết bị thi công';
 }
 
 // ---------- tính cảnh báo ----------
-function tier(next) { return next % 2000 === 0 ? 2000 : next % 1000 === 0 ? 1000 : next % 500 === 0 ? 500 : 250; }
+// cấp lần tới: cấp L đến hạn khi từ lần bảo dưỡng cấp ≥ L gần nhất đã đủ (L − nửa chu kỳ) giờ;
+// máy chưa có lịch sử cấp đó thì suy theo mốc giờ làm tròn 250
+function tier(next, s = {}, iv = 250) {
+  for (const L of [2000, 1000, 500]) { const last = s['last_' + L]; if (last != null ? next - last >= L - iv / 2 : (Math.round(next / iv) * iv) % L === 0) return L; }
+  return 250;
+}
+// danh mục việc theo nhóm máy
+const TKEYS = { chung: 'Chung (động cơ, mọi máy)', 'đào': 'Máy đào', lu: 'Máy lu', khoan: 'Máy khoan cọc nhồi', 'cẩu': 'Cẩu bánh xích' };
+const tkey = g => { const x = ' ' + String(g || '').toLowerCase() + ' '; return x.includes('khoan') ? 'khoan' : x.includes('cẩu') ? 'cẩu' : x.includes('đào') ? 'đào' : / lu /.test(x) ? 'lu' : ''; };
+const tasksFor = e => (S.tasks || []).filter(t => t.grp_key === 'chung' || t.grp_key === tkey(e?.grp));
 function info(e) {
   const c = cfg(), s = S.st[e.id] || {}, t = today();
   const cur = +s.cur_meter || +e.meter0 || 0;
   const lastPM = s.last_pm_meter != null ? +s.last_pm_meter : (+e.pm0 || +e.meter0 || 0);
   const iv = +e.pm_interval || 250, next = lastPM + iv, remain = next - cur, avg = +s.avg_per_day || 0;
   const eta = avg > 0 && remain > 0 ? addD(t, Math.ceil(remain / avg)) : null;
-  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
+  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
   const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'amb', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
   const active = e.status === 'Hoạt động';
   return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && (!s.last_log_date || diff(s.last_log_date, t) > 3) };
@@ -200,7 +210,7 @@ function repTable(rp, showEq) {
     <td class="n">${r.meter != null ? nf(r.meter) : ''}</td>${mgr() ? `<td class="n"><b>${vnd(rTotal(r))}</b></td>` : ''}<td><button class="btn sm ghost" data-act="edit-rep" data-id="${r.id}">Sửa</button>${mgr() ? ` <button class="btn sm del" data-act="del-row" data-t="tb_repairs" data-id="${r.id}">Xóa</button>` : ''}</td></tr>`));
 }
 function maintTable(mt, showEq) {
-  return tbl('stack', ['Ngày', ...(showEq ? ['Thiết bị'] : []), '#Đồng hồ', 'Cấp', 'Nội dung', ...(mgr() ? ['#Chi phí'] : []), ''], mt.map(m => `<tr><td>${fd(m.done_date)}</td>${showEq ? `<td>${eqName(m.equipment_id)}</td>` : ''}<td class="n">${nf(m.meter)}</td><td>${m.level} h</td><td>${esc(m.items)}${m.done_by ? `<div class="note">${esc(m.done_by)}</div>` : ''}</td>${mgr() ? `<td class="n">${vnd(m.cost)}</td>` : ''}<td><button class="btn sm ghost" data-act="edit-maint" data-id="${m.id}">Sửa</button>${mgr() ? ` <button class="btn sm del" data-act="del-row" data-t="tb_maintenance" data-id="${m.id}">Xóa</button>` : ''}</td></tr>`));
+  return tbl('stack', ['Ngày', ...(showEq ? ['Thiết bị'] : []), '#Đồng hồ', 'Cấp', 'Nội dung', ...(mgr() ? ['#Chi phí'] : []), ''], mt.map(m => `<tr><td>${fd(m.done_date)}</td>${showEq ? `<td>${eqName(m.equipment_id)}</td>` : ''}<td class="n">${nf(m.meter)}</td><td>${m.level} h</td><td>${(m.done_tasks || []).length ? `<details><summary>${m.done_tasks.length} việc theo danh mục${m.note ? ' · ' + esc(m.note) : ''}</summary>${esc(m.items)}</details>` : esc(m.items)}${m.done_by ? `<div class="note">${esc(m.done_by)}</div>` : ''}</td>${mgr() ? `<td class="n">${vnd(m.cost)}</td>` : ''}<td><button class="btn sm ghost" data-act="edit-maint" data-id="${m.id}">Sửa</button>${mgr() ? ` <button class="btn sm del" data-act="del-row" data-t="tb_maintenance" data-id="${m.id}">Xóa</button>` : ''}</td></tr>`));
 }
 function certTable(ct, showEq) {
   return tbl('stack', ['Loại', ...(showEq ? ['Thiết bị'] : []), 'Số giấy', 'Đơn vị cấp', 'Ngày cấp', 'Hết hạn', ...(mgr() ? ['#Chi phí'] : []), ''], ct.map(c => `<tr><td>${c.kind === 'KD' ? 'Kiểm định' : 'Bảo hiểm'}</td>${showEq ? `<td>${eqName(c.equipment_id)}</td>` : ''}<td>${esc(c.number)}</td><td>${esc(c.issuer)}</td><td>${fd(c.issue_date)}</td><td>${fd(c.expiry_date)}</td>${mgr() ? `<td class="n">${vnd(c.cost)}</td>` : ''}<td>${mgr() ? `<button class="btn sm ghost" data-act="edit-cert" data-id="${c.id}">Sửa</button> <button class="btn sm del" data-act="del-row" data-t="tb_certificates" data-id="${c.id}">Xóa</button>` : ''}</td></tr>`));
@@ -233,6 +243,25 @@ VIEWS['bao-duong'] = {
       ${maintTable(mt, true)}<p class="note">${mgr() ? `Tổng chi phí: <b>${vnd(sum(mt, m => m.cost))}</b> · ` : ''}${mt.length} lần</p>`;
   }
 };
+
+VIEWS['danh-muc'] = {
+  draw() {
+    const k = F.tk || '', T = (S.tasks || []).filter(t => !k || t.grp_key === k), m = mgr();
+    const by = {}; T.forEach(t => { const x = t.grp_key + '|' + t.interval_h; (by[x] = by[x] || []).push(t); });
+    const keys = Object.keys(TKEYS).filter(g => !k || g === k);
+    return `<h1 class="pad">Danh mục bảo dưỡng</h1>
+      <p class="note">Công việc cho từng cấp, tổng hợp từ sổ tay vận hành bảo dưỡng của Komatsu, Caterpillar, Sakai, Bauer và các hãng cẩu bánh xích. Cấp lớn gồm cả việc của cấp nhỏ: phiếu 1000 giờ có việc 250, 500 và 1000 giờ. Việc chung áp dụng cho mọi máy; máy được nhận loại theo tên nhóm (có chữ đào, lu, khoan, cẩu). Nếu sổ tay đúng đời máy của bạn ghi khác, hãy sửa lại cho khớp.</p>
+      <div class="bar"><label>Loại máy<select id="f-tk" data-f="tk"><option value="">Tất cả</option>${Object.entries(TKEYS).map(([a, b]) => `<option value="${esc(a)}" ${a === k ? 'selected' : ''}>${b}</option>`).join('')}</select></label>${m ? '<button class="btn y" data-act="add-task">Thêm công việc</button>' : ''}</div>
+      ${keys.map(g => { const hs = [...new Set(T.filter(t => t.grp_key === g).map(t => t.interval_h))].sort((a, b) => a - b); if (!hs.length) return '';
+        return `<h2>${TKEYS[g]}</h2>${hs.map(h => `<h3>Mỗi ${nf(h)} giờ</h3>${tbl('stack', ['Công việc', 'Căn cứ, ghi chú', ''], by[g + '|' + h].map(t => `<tr><td>${esc(t.task)}</td><td class="note">${esc(t.note)}</td><td>${m ? `<button class="btn sm ghost" data-act="edit-task" data-id="${t.id}">Sửa</button> <button class="btn sm del" data-act="del-task" data-id="${t.id}">Xóa</button>` : ''}</td></tr>`))}`).join('')}`; }).join('')}`;
+  }
+};
+function openTask(id) {
+  const t = id ? S.tasks.find(x => x.id === id) : { grp_key: F.tk || 'chung', interval_h: 250, sort: 99 };
+  modal(id ? 'Sửa công việc bảo dưỡng' : 'Thêm công việc bảo dưỡng', `<div class="grid2">${sel('grp_key', 'Loại máy', Object.entries(TKEYS), t.grp_key)}${sel('interval_h', 'Chu kỳ', [250, 500, 1000, 2000, 3000, 4000, 5000, 6000].map(h => [h, 'Mỗi ' + nf(h) + ' giờ']), t.interval_h)}</div>${fld('task', 'Công việc *', t.task, 'text', 'required')}${fld('note', 'Căn cứ, ghi chú (VD: Komatsu 1000 h)', t.note)}${fld('sort', 'Thứ tự', t.sort, 'number')}`,
+    async v => { const o = { ...v, interval_h: +v.interval_h, sort: +v.sort || 0, note: v.note || null };
+      if (id) await q(sb.from('tb_pm_tasks').update(o).eq('id', id)); else await q(sb.from('tb_pm_tasks').insert(o)); await loadCore(); });
+}
 
 VIEWS['giay-to'] = {
   async load() { V = { ct: await q(sb.from('tb_certificates').select('*').order('expiry_date', { ascending: false }).limit(1000)) }; },
@@ -458,14 +487,37 @@ async function openEq(id) {
       await loadCore(); if (!id || e.code !== o.code) location.hash = 'tb-' + encodeURIComponent(o.code); });
 }
 async function openMaint(eqId, id) {
-  const m = id ? await q(sb.from('tb_maintenance').select('*').eq('id', id).single()) : { equipment_id: eqId || F.eq || S.eq[0]?.id, done_date: today() };
+  const m = id ? await q(sb.from('tb_maintenance').select('*').eq('id', id).single()) : { equipment_id: eqId || F.eq || S.eq[0]?.id, done_date: today(), done_tasks: [] };
   if (!id && m.equipment_id) { const f = info(S.byId[m.equipment_id]); m.meter = Math.round(f.cur); m.level = f.pm.tier; }
-  modal(id ? 'Sửa bảo dưỡng' : 'Ghi bảo dưỡng định kỳ', `<div class="grid2">${eqSel(m.equipment_id)}${fld('done_date', 'Ngày thực hiện', m.done_date, 'date', 'required')}${fld('meter', 'Giờ đồng hồ lúc bảo dưỡng *', m.meter, 'number', 'required')}${sel('level', 'Cấp bảo dưỡng', [[250, '250 giờ'], [500, '500 giờ'], [1000, '1000 giờ'], [2000, '2000 giờ']], m.level)}${fld('cost', 'Chi phí (đ)', m.cost, 'number')}${fld('done_by', 'Người thực hiện', m.done_by)}</div>
-    <label>Nội dung<textarea name="items" placeholder="Thay dầu động cơ, lọc dầu, lọc gió…">${esc(m.items)}</textarea></label>`,
-    async v => { const o = { ...v, meter: +v.meter, level: +v.level, cost: nn(v.cost) || 0 };
+  // ghi chú thêm: phiếu cũ (chưa có danh mục) thì lấy nội dung cũ
+  const extra = m.note ?? (id && !(m.done_tasks || []).length ? m.items : '');
+  modal(id ? 'Sửa bảo dưỡng' : 'Ghi bảo dưỡng định kỳ', `<div class="grid2">${eqSel(m.equipment_id)}${fld('done_date', 'Ngày thực hiện', m.done_date, 'date', 'required')}${fld('meter', 'Giờ đồng hồ lúc bảo dưỡng *', m.meter, 'number', 'required')}${sel('level', 'Cấp bảo dưỡng', [[250, '250 giờ'], [500, '500 giờ'], [1000, '1000 giờ'], [2000, '2000 giờ']], m.level)}${mgr() ? fld('cost', 'Chi phí (đ)', m.cost, 'number') : ''}${fld('done_by', 'Người thực hiện', m.done_by)}</div>
+    <h3 style="margin:14px 0 4px">Công việc cần làm <span class="note" id="pm-cnt"></span></h3><p class="note">Đã tự đánh dấu các việc đến hạn theo cấp và theo lần làm trước. Bỏ tích việc nào không làm.</p><div id="pm-list" class="pmlist"></div>
+    <label>Ghi chú thêm, phụ tùng đã thay, việc phát sinh<textarea name="note" placeholder="VD: thay thêm lọc gió do bụi nhiều">${esc(extra)}</textarea></label>`,
+    async v => { const done = $$('#pm-list input:checked').map(x => x.value), names = (S.tasks || []).filter(t => done.includes(t.id)).map(t => t.task);
+      const o = { equipment_id: v.equipment_id, done_date: v.done_date, meter: +v.meter, level: +v.level, done_by: v.done_by, note: v.note || null, done_tasks: done, items: [...names, v.note].filter(Boolean).join('; ') };
+      if (mgr()) o.cost = nn(v.cost) || 0;
       if (id) await q(sb.from('tb_maintenance').update(o).eq('id', id)); else await q(sb.from('tb_maintenance').insert(o));
       await q(sb.from('tb_hour_logs').upsert({ equipment_id: o.equipment_id, log_date: o.done_date, meter: o.meter, state: 'B', note: 'Bảo dưỡng ' + o.level + ' h' }, { onConflict: 'equipment_id,log_date', ignoreDuplicates: true }));
       await loadCore(); });
+  let hist = [], usePre = !!id;
+  const draw = async (reload) => {
+    const eid = $('#mf-equipment_id').value, e = S.byId[eid], meter = +$('#mf-meter').value || 0, L = +$('#mf-level').value;
+    if (reload) hist = await q(sb.from('tb_maintenance').select('id,meter,done_tasks').eq('equipment_id', eid).order('meter', { ascending: false }).limit(200));
+    const T = tasksFor(e), lastDone = t => { const h = hist.find(h => h.id !== id && (h.done_tasks || []).includes(t.id) && h.meter <= meter); return h ? +h.meter : null; };
+    const due = t => { const ld = lastDone(t); return ld != null ? meter - ld >= t.interval_h - 125 : t.interval_h <= L && L % t.interval_h === 0; };
+    const pre = usePre ? new Set(m.done_tasks || []) : null;
+    const by = {}; T.forEach(t => (by[t.interval_h] = by[t.interval_h] || []).push(t));
+    $('#pm-list').innerHTML = T.length ? Object.keys(by).sort((a, b) => a - b).map(h => `<fieldset><legend>Mỗi ${nf(h)} giờ</legend>${by[h].map(t => { const ld = lastDone(t);
+      return `<label class="chk"><input type="checkbox" value="${t.id}" ${(pre ? pre.has(t.id) : due(t)) ? 'checked' : ''}><span>${esc(t.task)}<small class="note">${ld != null ? 'Lần trước ' + nf(ld) + ' h' : 'Chưa có lần ghi trước'}${t.note ? ' · ' + esc(t.note) : ''}</small></span></label>`; }).join('')}</fieldset>`).join('') : '<p class="note">Chưa có danh mục cho loại máy này. Quản lý thêm ở Bảo trì, Danh mục bảo dưỡng.</p>';
+    cnt();
+  };
+  const cnt = () => { const n = $$('#pm-list input:checked').length; $('#pm-cnt').textContent = `(${n} việc được chọn)`; };
+  $('#pm-list').addEventListener('change', cnt);
+  $('#mf-level').addEventListener('change', () => { usePre = false; draw(false); });
+  $('#mf-meter').addEventListener('change', () => draw(false));
+  $('#mf-equipment_id').addEventListener('change', () => { const f = info(S.byId[$('#mf-equipment_id').value]); if (!id) { $('#mf-meter').value = Math.round(f.cur); $('#mf-level').value = f.pm.tier; } usePre = false; draw(true); });
+  await draw(true).catch(e => $('#merr').textContent = msg(e));
 }
 async function openCert(eqId, kind, id) {
   const c = id ? await q(sb.from('tb_certificates').select('*').eq('id', id).single()) : { equipment_id: eqId || F.eq || S.eq[0]?.id, kind: kind || 'KD', issue_date: today() };
@@ -541,10 +593,10 @@ async function saveDay() {
 
 // ---------- điều hướng và vẽ trang ----------
 // nhóm trang: menu chính gọn, các trang cùng nhóm hiện thành thẻ con
-const GRP = { tb: 'thiet-bi', 'tem-qr': 'thiet-bi', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
+const GRP = { tb: 'thiet-bi', 'tem-qr': 'thiet-bi', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
 const SUB = {
   'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['tem-qr', 'Tem QR']],
-  'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm']],
+  'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
 };
 function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] ? h : 'tong-quan']; }
@@ -602,6 +654,9 @@ document.addEventListener('click', async ev => {
       case 'add-rep': openRep(id); break;
       case 'report': openRep(id, null, { status: 'cho' }); break;
       case 'edit-rep': openRep(null, id); break;
+      case 'add-task': openTask(); break;
+      case 'edit-task': openTask(id); break;
+      case 'del-task': confirmBox('Xóa công việc này khỏi danh mục?', async () => { await q(sb.from('tb_pm_tasks').delete().eq('id', id)); await loadCore(); }); break;
       case 'del-file': confirmBox('Xóa tệp này? Không hoàn tác được.', async () => { const { data } = await sb.from('tb_files').select('path').eq('id', id).single(); if (data) await sb.storage.from('tb-files').remove([data.path]); await q(sb.from('tb_files').delete().eq('id', id)); render(true); }); break;
       case 'del-row': confirmBox('Xóa dòng này? Không hoàn tác được.', async () => { await q(sb.from(b.dataset.t).delete().eq('id', id)); await loadCore(); }); break;
       case 'add-line': RL.push({ qty: 1 }); drawLines(); $(`[data-l="${RL.length - 1}|part_name"]`).focus(); break;

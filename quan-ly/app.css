@@ -101,3 +101,9 @@ details summary{cursor:pointer;color:var(--blu);font-size:14px}
 .subnav{overflow-y:hidden;display:flex;gap:6px;padding:14px 0 0;border-bottom:2px solid var(--line)}
 .subnav a{flex:none;text-decoration:none;padding:10px 14px;font-weight:600;font-size:15px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .subnav a[aria-current]{color:var(--ink);border-color:var(--y)}
+
+.pmlist fieldset{border:1px solid var(--line);border-radius:10px;margin:8px 0;padding:6px 12px}
+.pmlist legend{font-weight:700;padding:0 6px}
+.pmlist .chk{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.pmlist .chk input{margin-top:3px;width:18px;height:18px;flex:none}
+.pmlist small{display:block;font-size:12px}
