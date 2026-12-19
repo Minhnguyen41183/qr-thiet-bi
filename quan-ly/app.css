@@ -97,6 +97,6 @@ details summary{cursor:pointer;color:var(--blu);font-size:14px}
 .files img,.files i{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:6px;background:var(--line);display:grid;place-items:center;font-style:normal;font-weight:700}
 .files span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pm .t i+i{border-left:1px solid var(--bg)}
-.subnav{display:flex;gap:6px;padding:14px 0 0;border-bottom:2px solid var(--line)}
+.subnav{overflow-y:hidden;display:flex;gap:6px;padding:14px 0 0;border-bottom:2px solid var(--line)}
 .subnav a{flex:none;text-decoration:none;padding:10px 14px;font-weight:600;font-size:15px;color:var(--mut);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
 .subnav a[aria-current]{color:var(--ink);border-color:var(--y)}
