@@ -67,7 +67,9 @@ function tier(next, s = {}, iv = 250, base = 0) {
 // danh mục việc theo nhóm máy
 const TKEYS = { chung: 'Chung (động cơ, mọi máy)', 'đào': 'Máy đào', lu: 'Máy lu', khoan: 'Máy khoan cọc nhồi', 'cẩu': 'Cẩu bánh xích' };
 const tkey = g => { const x = ' ' + String(g || '').toLowerCase() + ' '; return x.includes('khoan') ? 'khoan' : x.includes('cẩu') ? 'cẩu' : x.includes('đào') ? 'đào' : / lu /.test(x) ? 'lu' : ''; };
-const tasksFor = e => (S.tasks || []).filter(t => t.grp_key === 'chung' || t.grp_key === tkey(e?.grp)).sort((a, b) => a.interval_h - b.interval_h || (a.grp_key === 'chung') - (b.grp_key === 'chung') || a.sort - b.sort);
+// brands: 'Sany,XCMG' chỉ áp dụng cho các hãng này; '!Sany,XCMG' áp dụng cho mọi hãng trừ các hãng này
+const brandOk = (t, e) => { const b = String(t.brands || '').trim(); if (!b) return true; const neg = b[0] === '!', L = b.replace(/^!/, '').split(',').map(x => norm(x)).filter(Boolean), hit = L.some(x => norm(e?.brand).includes(x)); return neg ? !hit : hit; };
+const tasksFor = e => (S.tasks || []).filter(t => (t.grp_key === 'chung' || t.grp_key === tkey(e?.grp)) && brandOk(t, e)).sort((a, b) => a.interval_h - b.interval_h || (a.grp_key === 'chung') - (b.grp_key === 'chung') || a.sort - b.sort);
 function info(e) {
   const c = cfg(), s = S.st[e.id] || {}, t = today();
   const cur = +s.cur_meter || +e.meter0 || 0;
@@ -250,16 +252,16 @@ VIEWS['danh-muc'] = {
     const by = {}; T.forEach(t => { const x = t.grp_key + '|' + t.interval_h; (by[x] = by[x] || []).push(t); });
     const keys = Object.keys(TKEYS).filter(g => !k || g === k);
     return `<h1 class="pad">Danh mục bảo dưỡng</h1>
-      <p class="note">Công việc cho từng cấp, tổng hợp từ sổ tay vận hành bảo dưỡng của Komatsu, Caterpillar, Sakai, Bauer và các hãng cẩu bánh xích. Cấp lớn gồm cả việc của cấp nhỏ: phiếu 1000 giờ có việc 250, 500 và 1000 giờ. Việc chung áp dụng cho mọi máy; máy được nhận loại theo tên nhóm (có chữ đào, lu, khoan, cẩu). Nếu sổ tay đúng đời máy của bạn ghi khác, hãy sửa lại cho khớp.</p>
+      <p class="note">Công việc cho từng cấp, tổng hợp từ sổ tay vận hành bảo dưỡng của Komatsu, Caterpillar, Sakai, Bauer và các hãng cẩu bánh xích. Cấp lớn gồm cả việc của cấp nhỏ: phiếu 1000 giờ có việc 250, 500 và 1000 giờ. Việc chung áp dụng cho mọi máy; máy được nhận loại theo tên nhóm (có chữ đào, lu, khoan, cẩu). Một số việc chỉ áp dụng cho một số hãng (theo cột Hãng của máy), ví dụ máy đào Sany, XCMG, LiuGong thay dầu thủy lực 2000 h còn Komatsu 5000 h. Nếu sổ tay đúng đời máy của bạn ghi khác, hãy sửa lại cho khớp.</p>
       <div class="bar"><label>Loại máy<select id="f-tk" data-f="tk"><option value="">Tất cả</option>${Object.entries(TKEYS).map(([a, b]) => `<option value="${esc(a)}" ${a === k ? 'selected' : ''}>${b}</option>`).join('')}</select></label>${m ? '<button class="btn y" data-act="add-task">Thêm công việc</button>' : ''}</div>
       ${keys.map(g => { const hs = [...new Set(T.filter(t => t.grp_key === g).map(t => t.interval_h))].sort((a, b) => a - b); if (!hs.length) return '';
-        return `<h2>${TKEYS[g]}</h2>${hs.map(h => `<h3>Mỗi ${nf(h)} giờ</h3>${tbl('stack', ['Công việc', 'Căn cứ, ghi chú', ''], by[g + '|' + h].map(t => `<tr><td>${esc(t.task)}</td><td class="note">${esc(t.note)}</td><td>${m ? `<button class="btn sm ghost" data-act="edit-task" data-id="${t.id}">Sửa</button> <button class="btn sm del" data-act="del-task" data-id="${t.id}">Xóa</button>` : ''}</td></tr>`))}`).join('')}`; }).join('')}`;
+        return `<h2>${TKEYS[g]}</h2>${hs.map(h => `<h3>Mỗi ${nf(h)} giờ</h3>${tbl('stack', ['Công việc', 'Căn cứ, ghi chú', ''], by[g + '|' + h].map(t => `<tr><td>${esc(t.task)}${t.brands ? `<div class="note">${t.brands[0] === '!' ? 'Trừ máy ' + esc(t.brands.slice(1)) : 'Chỉ máy ' + esc(t.brands)}</div>` : ''}</td><td class="note">${esc(t.note)}</td><td>${m ? `<button class="btn sm ghost" data-act="edit-task" data-id="${t.id}">Sửa</button> <button class="btn sm del" data-act="del-task" data-id="${t.id}">Xóa</button>` : ''}</td></tr>`))}`).join('')}`; }).join('')}`;
   }
 };
 function openTask(id) {
   const t = id ? S.tasks.find(x => x.id === id) : { grp_key: F.tk || 'chung', interval_h: 250, sort: 99 };
-  modal(id ? 'Sửa công việc bảo dưỡng' : 'Thêm công việc bảo dưỡng', `<div class="grid2">${sel('grp_key', 'Loại máy', Object.entries(TKEYS), t.grp_key)}${sel('interval_h', 'Chu kỳ', [250, 500, 1000, 2000, 3000, 4000, 5000, 6000].map(h => [h, 'Mỗi ' + nf(h) + ' giờ']), t.interval_h)}</div>${fld('task', 'Công việc *', t.task, 'text', 'required')}${fld('note', 'Căn cứ, ghi chú (VD: Komatsu 1000 h)', t.note)}${fld('sort', 'Thứ tự', t.sort, 'number')}`,
-    async v => { const o = { ...v, interval_h: +v.interval_h, sort: +v.sort || 0, note: v.note || null };
+  modal(id ? 'Sửa công việc bảo dưỡng' : 'Thêm công việc bảo dưỡng', `<div class="grid2">${sel('grp_key', 'Loại máy', Object.entries(TKEYS), t.grp_key)}${sel('interval_h', 'Chu kỳ', [250, 500, 1000, 2000, 3000, 4000, 5000, 6000].map(h => [h, 'Mỗi ' + nf(h) + ' giờ']), t.interval_h)}</div>${fld('task', 'Công việc *', t.task, 'text', 'required')}${fld('note', 'Căn cứ, ghi chú (VD: Komatsu 1000 h)', t.note)}${fld('brands', 'Chỉ áp dụng cho hãng (để trống là mọi hãng; VD: Sany,XCMG; thêm ! ở đầu để loại trừ)', t.brands)}${fld('sort', 'Thứ tự', t.sort, 'number')}`,
+    async v => { const o = { ...v, interval_h: +v.interval_h, sort: +v.sort || 0, note: v.note || null, brands: v.brands || null };
       if (id) await q(sb.from('tb_pm_tasks').update(o).eq('id', id)); else await q(sb.from('tb_pm_tasks').insert(o)); await loadCore(); });
 }
 

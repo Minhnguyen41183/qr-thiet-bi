@@ -133,3 +133,7 @@ select * from (values
  ('cẩu',2000,32,'Kiểm tra kết cấu cần, đoạn cần, giằng, chốt: vết nứt, cong vênh',null)
 ) v(grp_key, interval_h, sort, task, note)
 where not exists (select 1 from public.tb_pm_tasks);
+
+-- Bổ sung: lọc theo hãng (Sany, XCMG, LiuGong khác Komatsu ở dầu thủy lực, lọc hồi, dầu di chuyển)
+alter table public.tb_pm_tasks add column if not exists brands text;
+-- (dữ liệu hãng được cập nhật trực tiếp trên Supabase ngày 19/12/2026, xem lịch sử migration tb_pm_tasks_brands)
