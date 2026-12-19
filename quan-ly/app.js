@@ -143,8 +143,8 @@ VIEWS.tb = {
       <form class="quick" id="quick"><label>Ngày<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ giờ cuối ngày<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Ghi chú<input id="qk-n"></label><button class="btn">Lưu giờ</button></form>
       <div class="cards">
         <div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo, cấp ${f.pm.tier} h</div><b>${nf(f.pm.next)} h</b>${esc(pmTxt(f.pm))}<div class="note">Lần trước: ${nf(f.pm.lastPM)} h</div><p><button class="btn sm" data-act="add-maint" data-id="${e.id}">Ghi bảo dưỡng</button></p></div>
-        <div class="card ${f.kd.lvl === 'na' ? '' : f.kd.lvl}"><div class="note">Kiểm định</div><b>${f.kd.exp ? fd(f.kd.exp) : '—'}</b>${esc(certTxt(f.kd))}${mgr() ? `<p><button class="btn sm" data-act="add-cert" data-id="${e.id}" data-k="KD">Thêm kiểm định</button></p>` : ''}</div>
-        <div class="card ${f.bh.lvl === 'na' ? '' : f.bh.lvl}"><div class="note">Bảo hiểm</div><b>${f.bh.exp ? fd(f.bh.exp) : '—'}</b>${esc(certTxt(f.bh))}${mgr() ? `<p><button class="btn sm" data-act="add-cert" data-id="${e.id}" data-k="BH">Thêm bảo hiểm</button></p>` : ''}</div>
+        <div class="card ${f.kd.lvl === 'na' ? '' : f.kd.lvl}"><div class="note">Kiểm định</div><b>${f.kd.exp ? fd(f.kd.exp) : '—'}</b>${esc(certTxt(f.kd))}${mgr() && e.need_kd ? `<p><button class="btn sm" data-act="add-cert" data-id="${e.id}" data-k="KD">Thêm kiểm định</button></p>` : ''}</div>
+        <div class="card ${f.bh.lvl === 'na' ? '' : f.bh.lvl}"><div class="note">Bảo hiểm</div><b>${f.bh.exp ? fd(f.bh.exp) : '—'}</b>${esc(certTxt(f.bh))}${mgr() && e.need_bh ? `<p><button class="btn sm" data-act="add-cert" data-id="${e.id}" data-k="BH">Thêm bảo hiểm</button></p>` : ''}</div>
       </div>
       <div class="bar"><button class="btn y" data-act="add-rep" data-id="${e.id}">Ghi sửa chữa</button>${mgr() ? `<button class="btn ghost" data-act="edit-eq" data-id="${e.id}">Sửa thông tin máy</button><button class="btn del" data-act="del-eq" data-id="${e.id}">Xóa máy</button>` : ''}</div>
       <h2>Giờ chạy 12 tháng gần nhất</h2>
@@ -436,6 +436,8 @@ async function openCert(eqId, kind, id) {
   modal(id ? 'Sửa giấy tờ' : (c.kind === 'BH' ? 'Thêm bảo hiểm' : 'Thêm kiểm định'), `<div class="grid2">${eqSel(c.equipment_id)}${sel('kind', 'Loại', [['KD', 'Kiểm định'], ['BH', 'Bảo hiểm']], c.kind)}${fld('number', 'Số giấy, số hợp đồng', c.number)}${fld('issuer', 'Đơn vị cấp', c.issuer)}${fld('issue_date', 'Ngày cấp', c.issue_date, 'date')}${fld('expiry_date', 'Ngày hết hạn *', c.expiry_date, 'date', 'required')}${fld('cost', 'Chi phí (đ)', c.cost, 'number')}</div><label>Ghi chú<textarea name="note">${esc(c.note)}</textarea></label>`,
     async v => { const o = { ...v, issue_date: v.issue_date || null, cost: nn(v.cost) || 0 };
       if (id) await q(sb.from('tb_certificates').update(o).eq('id', id)); else await q(sb.from('tb_certificates').insert(o)); await loadCore(); });
+  const yr = () => { const i = $('#mf-issue_date').value, x = $('#mf-expiry_date'); if (i && !x.dataset.touched) { const d = pd(i); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); x.value = ymd(d); } };
+  $('#mf-expiry_date').addEventListener('input', e => e.target.dataset.touched = 1); $('#mf-issue_date').addEventListener('change', yr); if (!id) yr();
 }
 function drawLines() {
   $('#lines tbody').innerHTML = RL.map((l, i) => `<tr><td><input data-l="${i}|part_name" value="${esc(l.part_name)}" placeholder="Tên phụ tùng"></td><td><input data-l="${i}|part_code" value="${esc(l.part_code)}"></td><td><input type="number" step="any" data-l="${i}|qty" value="${esc(l.qty)}"></td><td><input data-l="${i}|unit" value="${esc(l.unit)}"></td><td><input type="number" step="any" data-l="${i}|unit_price" value="${esc(l.unit_price)}"></td><td class="n" id="lt-${i}">${vnd((+l.qty || 0) * (+l.unit_price || 0))}</td><td><button type="button" class="btn sm del" data-act="rm-line" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
@@ -469,7 +471,7 @@ async function saveDay() {
     if (mv != null && r.prev_meter != null && mv < +r.prev_meter) bad.push(S.byId[id]?.code);
     rows.push({ equipment_id: id, log_date: F.date, meter: mv, state: d.s ?? r.state ?? 'L', note: (d.n ?? r.note) || null, updated_at: new Date().toISOString() });
   }
-  if (bad.length) { $('#day-msg').innerHTML = `<span class="err">Số đồng hồ nhỏ hơn lần trước: ${esc(bad.join(', '))}. Kiểm tra lại rồi lưu.</span>`; return; }
+  if (bad.length) { toast('Số đồng hồ nhỏ hơn lần trước: ' + bad.join(', ')); $('#day-msg').innerHTML = `<span class="err">Số đồng hồ nhỏ hơn lần trước: ${esc(bad.join(', '))}. Kiểm tra lại rồi lưu.</span>`; return; }
   if (!rows.length) { toast('Chưa có gì thay đổi'); return; }
   await q(sb.from('tb_hour_logs').upsert(rows, { onConflict: 'equipment_id,log_date' }));
   D = {}; toast(`Đã lưu ${rows.length} máy`); await loadCore(); await render(true);
