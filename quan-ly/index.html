@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý thiết bị thi công</title>
+<meta name="description" content="Web quản lý thiết bị thi công: theo dõi bảo dưỡng định kỳ 250 giờ, kiểm định, bảo hiểm, chi phí sửa chữa, khai báo giờ máy hàng ngày, đánh giá hiệu quả và tem QR cho từng máy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top no-print"><div class="wrap">
+  <a class="logo" href="#tong-quan"><i></i><span id="company">Thiết bị thi công</span></a>
+  <span class="who" id="who"></span>
+</div>
+<nav class="nav scroll wrap" id="nav" hidden>
+  <a href="#tong-quan">Tổng quan</a>
+  <a href="#thiet-bi">Thiết bị</a>
+  <a href="#gio">Giờ hàng ngày</a>
+  <a href="#bao-duong">Bảo dưỡng</a>
+  <a href="#giay-to">Kiểm định, bảo hiểm</a>
+  <a href="#sua-chua">Sửa chữa</a>
+  <a href="#hieu-qua">Hiệu quả</a>
+  <a href="#tem-qr">Tem QR</a>
+  <a href="#excel" data-mgr>Excel</a>
+  <a href="#nguoi-dung" data-mgr>Người dùng, cài đặt</a>
+</nav>
+</header>
+<main id="main" class="wrap"><p class="note pad">Đang tải…</p></main>
+<div id="ov" class="ov" hidden></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="vendor/qrcode-1.4.4.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
