@@ -76,8 +76,7 @@ async function loadCore() {
   S.allEq = eq; S.eq = eq.filter(e => inCo(e.id));
   S.low = (stk || []).filter(x => +x.on_hand <= +x.min_qty && coOk(x.company_id)); S.ops = (ops || []).filter(o => coOk(o.company_id));
   st.forEach(s => S.st[s.equipment_id] = s);
-  const cn = F.co && S.cos.find(c => c.id === F.co)?.name;
-  $('#company').textContent = cn || cfg().company || 'Thiết bị thi công';
+  $('#company').textContent = cfg().company || 'Thiết bị thi công'; document.title = cfg().company || 'Quản lý thiết bị thi công';
   const cs = $('#cosel'); if (cs) { cs.hidden = S.cos.length < 2; cs.innerHTML = (S.cos.length > 1 ? `<option value="">Tất cả công ty</option>` : '') + S.cos.map(c => `<option value="${c.id}" ${c.id === F.co ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); }
 }
 
