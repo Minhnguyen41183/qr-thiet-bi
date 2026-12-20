@@ -40,28 +40,45 @@ const F = { rs: '', q: '', g: '', date: today(), eq: '', from: addD(today(), -36
 let V = {};   // dữ liệu tạm của trang đang xem
 let D = {};   // giờ đang nhập dở trên bảng ngày
 const mgr = () => S.prof?.role === 'quan_ly';
+// lọc theo công ty đang chọn (F.co trống = tất cả công ty được xem)
+const coOk = c => !F.co || !c || c === F.co;
+const inCo = id => { const e = S.byId[id]; return !!e && coOk(e.company_id); };
+const defCo = () => F.co || S.cos?.[0]?.id || null;
+const coName = id => S.cos?.find(c => c.id === id)?.name || '';
+const coSel = v => S.cos?.length > 1 ? sel('company_id', 'Công ty', S.cos.map(c => [c.id, c.name]), v || defCo()) : '';
 const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26, fuel_price: 20000, ...S.set });
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
 async function loadCore() {
-  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12] = await Promise.all([
+  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos] = await Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
     q(sb.from('tb_repairs').select('id,equipment_id,repair_date,title,status,reported_by').neq('status', 'xong').order('repair_date')),
     q(sb.from('tb_pm_tasks').select('*').order('interval_h').order('sort')),
-    q(sb.from('tb_v_stock').select('id,code,name,unit,on_hand,min_qty').gt('min_qty', 0)).catch(() => []),
+    q(sb.from('tb_v_stock').select('id,code,name,unit,on_hand,min_qty,company_id').gt('min_qty', 0)).catch(() => []),
     q(sb.from('tb_hour_logs').select('equipment_id,log_date,meter').gte('log_date', addD(today(), -10)).not('meter', 'is', null).order('log_date')).catch(() => []),
     q(sb.from('tb_checks').select('*').gte('check_date', addD(today(), -1)).order('created_at')).catch(() => []),
     q(sb.from('tb_operators').select('*').order('full_name')).catch(() => []),
     mgr() ? q(sb.from('tb_repairs').select('id,equipment_id,repair_date,title,labor_cost,repair_items:tb_repair_items(qty,unit_price)').eq('approval', 'cho').order('repair_date')).catch(() => []) : [],
     mgr() ? q(sb.rpc('tb_efficiency', { p_from: addD(today(), -364), p_to: today() })).catch(() => []) : [],
+    q(sb.from('tb_companies').select('*').order('sort').order('created_at')).catch(() => []),
   ]);
   [S.rl, S.ck, S.ops, S.pend, S.y12] = [rl, ck, ops, pend, y12];
-  S.open = op; S.tasks = tk || []; S.low = (stk || []).filter(x => +x.on_hand <= +x.min_qty); S.eq = eq; S.byId = {}; S.byCode = {}; S.st = {}; S.set = set || {};
+  S.open = op; S.tasks = tk || []; S.set = set || {}; S.byId = {}; S.byCode = {}; S.st = {};
+  // công ty: người dùng chỉ thấy công ty được giao (máy chủ đã lọc); ô chọn lọc thêm trên giao diện
+  const myCos = S.prof?.companies?.length ? S.prof.companies : null;
+  S.cos = (cos || []).filter(c => !myCos || myCos.includes(c.id));
+  if (F.co === undefined) F.co = localStorage.getItem('tb_co') || '';
+  if (F.co && !S.cos.some(c => c.id === F.co)) F.co = '';
+  if (!F.co && S.cos.length === 1) F.co = S.cos[0].id;
   eq.forEach(e => { S.byId[e.id] = e; S.byCode[e.code] = e; });
+  S.allEq = eq; S.eq = eq.filter(e => inCo(e.id));
+  S.low = (stk || []).filter(x => +x.on_hand <= +x.min_qty && coOk(x.company_id)); S.ops = (ops || []).filter(o => coOk(o.company_id));
   st.forEach(s => S.st[s.equipment_id] = s);
-  $('#company').textContent = cfg().company || 'Thiết bị thi công';
+  const cn = F.co && S.cos.find(c => c.id === F.co)?.name;
+  $('#company').textContent = cn || cfg().company || 'Thiết bị thi công';
+  const cs = $('#cosel'); if (cs) { cs.hidden = S.cos.length < 2; cs.innerHTML = (S.cos.length > 1 ? `<option value="">Tất cả công ty</option>` : '') + S.cos.map(c => `<option value="${c.id}" ${c.id === F.co ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); }
 }
 
 // ---------- tính cảnh báo ----------
@@ -94,7 +111,7 @@ const certTxt = x => x.lvl === 'na' ? 'Không áp dụng' : x.miss ? 'Chưa có 
 const pmTxt = p => p.remain <= 0 ? `Quá ${nf(-p.remain)} giờ, mốc ${nf(p.next)} h` : `Còn ${nf(p.remain)} giờ, mốc ${nf(p.next)} h` + (p.eta ? `, dự kiến ${fd(p.eta)}` : '');
 function warns(extra = []) {
   const out = [...extra];
-  for (const r of S.open || []) { const e = S.byId[r.equipment_id]; if (!e) continue; const d = diff(r.repair_date, today());
+  for (const r of S.open || []) { const e = S.byId[r.equipment_id]; if (!e || !inCo(e.id)) continue; const d = diff(r.repair_date, today());
     out.push({ e, lvl: r.status === 'cho' ? 'red' : 'amb', k: r.status === 'cho' ? 'Báo hỏng, chờ sửa' : 'Đang sửa chữa', pl: r.status === 'cho' ? 'Chờ sửa' : 'Đang sửa', t: `${r.title} · ${d ? d + ' ngày' : 'hôm nay'}${r.reported_by ? ' · ' + r.reported_by : ''}`, act: 'edit-rep', rid: r.id, o: -d - 1e4 }); }
   for (const e of S.eq) {
     if (e.status === 'Dừng sử dụng') continue;
@@ -105,7 +122,7 @@ function warns(extra = []) {
   }
   // đồng hồ giờ tăng bất thường (quá 24 giờ mỗi ngày) trong 10 ngày gần đây
   const byE = {}; (S.rl || []).forEach(l => (byE[l.equipment_id] ??= []).push(l));
-  for (const [eid, a] of Object.entries(byE)) { const e = S.byId[eid]; if (!e) continue;
+  for (const [eid, a] of Object.entries(byE)) { const e = S.byId[eid]; if (!e || !inCo(eid)) continue;
     for (let i = 1; i < a.length; i++) { const d = Math.max(1, diff(a[i - 1].log_date, a[i].log_date)), h = a[i].meter - a[i - 1].meter;
       if (h > 24 * d) { out.push({ e, lvl: 'red', k: 'Đồng hồ giờ bất thường', t: `Tăng ${nf(h, 1)} giờ trong ${d} ngày (${fd(a[i - 1].log_date)} đến ${fd(a[i].log_date)}). Kiểm tra lại số nhập.`, href: '#tb-' + encodeURIComponent(e.code), hl: 'Xem máy', o: -h }); break; } } }
   // kiểm tra trước ca
@@ -118,9 +135,9 @@ function warns(extra = []) {
   (S.ops || []).forEach(o => { if (!o.cert_expiry) return; const d = diff(today(), o.cert_expiry); if (d > c0.warn_days) return;
     out.push({ e: S.byId[o.equipment_id], where: o.full_name, lvl: d < 0 ? 'red' : 'amb', k: 'Chứng chỉ vận hành', t: `${o.full_name}${o.cert_type ? ' · ' + o.cert_type : ''}: ${d < 0 ? 'hết hạn ' + -d + ' ngày' : 'còn ' + d + ' ngày'} (${fd(o.cert_expiry)})`, href: '#tho-vh', hl: 'Thợ vận hành', o: d * 10 }); });
   // chi phí sửa chữa chờ duyệt
-  (S.pend || []).forEach(r => { const e = S.byId[r.equipment_id], c = rTotal(r); if (!e || !c) return; out.push({ e, lvl: 'amb', k: 'Chờ duyệt chi phí sửa chữa', t: `${r.title} · ${fd(r.repair_date)} · ${vnd(c)}`, act: 'approve', rid: r.id, bl: 'Duyệt', pl: 'Chờ duyệt', o: -c / 1e6 }); });
+  (S.pend || []).forEach(r => { const e = S.byId[r.equipment_id], c = rTotal(r); if (!e || !c || !inCo(e.id)) return; out.push({ e, lvl: 'amb', k: 'Chờ duyệt chi phí sửa chữa', t: `${r.title} · ${fd(r.repair_date)} · ${vnd(c)}`, act: 'approve', rid: r.id, bl: 'Duyệt', pl: 'Chờ duyệt', o: -c / 1e6 }); });
   // nên đại tu hoặc thanh lý: chi phí sửa chữa 12 tháng vượt ngưỡng so với giá trị còn lại
-  (S.y12 || []).forEach(x => { const e = S.byId[x.equipment_id]; if (!e || e.status === 'Dừng sử dụng') return; const v = worth(e); if (!v) return; const r12 = +x.repair_cost || 0, lim = (+c0.replace_pct || 35) / 100;
+  (S.y12 || []).forEach(x => { const e = S.byId[x.equipment_id]; if (!e || !inCo(e.id) || e.status === 'Dừng sử dụng') return; const v = worth(e); if (!v) return; const r12 = +x.repair_cost || 0, lim = (+c0.replace_pct || 35) / 100;
     if (r12 > v.rest * lim) out.push({ e, lvl: 'amb', k: 'Cân nhắc đại tu, thanh lý', t: `Sửa chữa 12 tháng ${trd(r12)}, bằng ${pct(v.rest ? r12 / v.rest : 1)} giá trị còn lại (${trd(v.rest)})`, href: '#tb-' + encodeURIComponent(e.code), hl: 'Xem máy', o: 5e3 }); });
   (S.low || []).forEach(x => out.push({ lvl: +x.on_hand <= 0 ? 'red' : 'amb', k: 'Phụ tùng sắp hết', t: `${x.code ? x.code + ' · ' : ''}${x.name}: còn ${nf(x.on_hand, 1)} ${x.unit}, tối thiểu ${nf(x.min_qty, 1)}`, href: '#kho', o: 0 }));
   const r = { red: 0, amb: 1, info: 2 };
@@ -137,7 +154,7 @@ const tbl = (cls, heads, rows) => `<div class="tw ${cls.includes('scroll') ? 'sc
 const VIEWS = {};
 
 function fuelRows(rows) { // tiêu hao nhiên liệu so với định mức
-  return (rows || []).map(x => { const e = S.byId[x.equipment_id]; if (!e) return null; const H = +x.hours || 0, L = +x.fuel || 0, n = +e.fuel_norm || 0, r = H ? L / H : null;
+  return (rows || []).map(x => { const e = S.byId[x.equipment_id]; if (!e || !inCo(e.id)) return null; const H = +x.hours || 0, L = +x.fuel || 0, n = +e.fuel_norm || 0, r = H ? L / H : null;
     const lvl = !n || r == null || H < 10 ? 'na' : r > n * 1.3 ? 'red' : r > n * 1.15 ? 'amb' : 'ok'; return { e, H, L, r, n, lvl }; }).filter(Boolean);
 }
 const chg = (a, b) => b ? `<span class="note">${a >= b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b)} so với cùng kỳ tháng trước</span>` : '';
@@ -173,9 +190,9 @@ VIEWS['tong-quan'] = {
     if (!S.eq.length) return `<section class="hero"><h1>Chưa có thiết bị nào</h1><p>Bắt đầu bằng cách thêm thiết bị${mgr() ? ' hoặc nhập danh sách từ file Excel' : ''}.</p>${mgr() ? `<div class="bar"><button class="btn" data-act="add-eq">Thêm thiết bị</button><a class="btn ghost" href="#excel">Nhập từ Excel</a></div>` : ''}</section>`;
     const M = mgr(), FR = fuelRows(V.m), fp = cfg().fuel_price;
     const W = warns(FR.filter(x => x.lvl === 'red' || x.lvl === 'amb').map(x => ({ e: x.e, lvl: x.lvl, k: 'Nhiên liệu vượt định mức', t: `${nf(x.r, 1)} lít/giờ, định mức ${nf(x.n, 1)} (vượt ${pct(x.r / x.n - 1)})`, o: -x.r / x.n }))), red = W.filter(w => w.lvl === 'red').length, amb = W.filter(w => w.lvl === 'amb').length;
-    const ag = a => ({ R: sum(a || [], x => x.repair_cost), M: sum(a || [], x => x.maint_cost), L: sum(a || [], x => x.fuel), H: sum(a || [], x => x.hours) });
+    const ag = a0 => { const a = (a0 || []).filter(x => inCo(x.equipment_id)); return { R: sum(a, x => x.repair_cost), M: sum(a, x => x.maint_cost), L: sum(a, x => x.fuel), H: sum(a, x => x.hours) }; };
     const cm = ag(V.m), cp = ag(V.p), cy = ag(V.y), tot = c => c.R + c.M + c.L * fp;
-    const act = S.eq.filter(e => e.status === 'Hoạt động').length, pend = (S.pend || []).filter(r => rTotal(r));
+    const act = S.eq.filter(e => e.status === 'Hoạt động').length, pend = (S.pend || []).filter(r => rTotal(r) && inCo(r.equipment_id));
     const title = red ? `${red} việc quá hạn` : amb ? `Không có việc quá hạn` : 'Mọi thiết bị đều trong hạn';
     // tình trạng đội máy
     const STC = { 'Hoạt động': '--grn', 'Chờ việc': '--blu', 'Đang sửa chữa': '--red', 'Dừng sử dụng': '--mut' };
@@ -192,7 +209,7 @@ VIEWS['tong-quan'] = {
     const fu = FR.filter(x => x.n && x.r != null && x.H >= 10).sort((a, b) => b.r / b.n - a.r / a.n);
     const fmax = Math.max(1.5, ...fu.map(x => x.r / x.n));
     const fuRow = x => ({ h: `<a href="#tb-${encodeURIComponent(x.e.code)}">${esc(x.e.code)}</a>`, v: x.r / x.n, max: fmax, lvl: x.lvl === 'ok' ? 'ok' : x.lvl, lab: (x.r > x.n ? '+' : '') + pct(x.r / x.n - 1), tip: `${x.e.code}: ${nf(x.r, 1)} lít/giờ, định mức ${nf(x.n, 1)}` });
-    const top = (V.y || []).map(x => ({ e: S.byId[x.equipment_id], R: +x.repair_cost, Mt: +x.maint_cost, F: x.fuel * fp })).filter(x => x.e && x.R + x.Mt + x.F > 0).sort((a, b) => (b.R + b.Mt + b.F) - (a.R + a.Mt + a.F)).slice(0, 5);
+    const top = (V.y || []).filter(x => inCo(x.equipment_id)).map(x => ({ e: S.byId[x.equipment_id], R: +x.repair_cost, Mt: +x.maint_cost, F: x.fuel * fp })).filter(x => x.e && x.R + x.Mt + x.F > 0).sort((a, b) => (b.R + b.Mt + b.F) - (a.R + a.Mt + a.F)).slice(0, 5);
     const KEYS = [{ c: '--s1', t: 'Sửa chữa' }, { c: '--s2', t: 'Bảo dưỡng' }, { c: '--s3', t: 'Nhiên liệu' }];
     return `<section class="hero"><h1>${esc(title)}</h1>
       <div class="figs">${tile(`${act}<small>/${S.eq.length}</small>`, 'máy đang hoạt động')}${tile(red, 'quá hạn', red ? 'f-red' : '')}${tile(amb, 'sắp đến hạn', amb ? 'f-amb' : '')}${M ? tile(pend.length, 'phiếu chờ duyệt chi phí', pend.length ? 'f-amb' : '', '#sua-chua" data-act="pend-list') : tile(W.filter(w => w.lvl === 'info').length, 'việc cần nhập')}</div></section>
@@ -254,7 +271,7 @@ VIEWS.tb = {
     const l30 = logs.filter(l => l.fuel != null && l.log_date >= addD(today(), -30)), fuel30 = sum(l30, l => l.fuel);
     const mx = Math.max(1, ...mh.map(m => +m.hours));
     const repCost = sum(rp, rTotal);
-    return `<section class="hero"><div class="kicker">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><h1>${esc(e.code)} · ${esc(e.name)}</h1>
+    return `<section class="hero"><div class="kicker">${S.cos?.length > 1 && e.company_id ? esc(coName(e.company_id)) + ' · ' : ''}${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><h1>${esc(e.code)} · ${esc(e.name)}</h1>
       <p>${esc([e.brand, e.model, e.year && 'SX ' + e.year, e.serial && 'Số ' + e.serial].filter(Boolean).join(' · '))}${e.operator ? ' · Vận hành: ' + esc(e.operator) : ''} · ${esc(e.status)}</p>
       <div class="figs"><div><b>${nf(f.cur)}</b><span>giờ đồng hồ hiện tại</span></div><div><b>${nf(f.avg, 1)}</b><span>giờ chạy TB/ngày (30 ngày)</span></div>${mgr() ? `<div><b>${trd(repCost)}</b><span>chi phí sửa chữa đã ghi</span></div>` : ''}<div><b>${fuel30 && f.avg ? nf(fuel30 / (f.avg * 30), 1) : '—'}</b><span>lít/giờ (30 ngày)${e.fuel_norm ? ', định mức ' + nf(e.fuel_norm, 1) : ''}</span></div></div></section>
       <form class="quick" id="quick"><label>Ngày<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ giờ cuối ngày<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Nhiên liệu cấp (lít)<input type="number" step="1" inputmode="decimal" id="qk-f"></label><label>Ghi chú<input id="qk-n"></label><button class="btn">Lưu giờ</button><button type="button" class="btn del" style="background:#fff" data-act="report" data-id="${e.id}">Báo hỏng</button></form>
@@ -313,7 +330,7 @@ VIEWS['bao-duong'] = {
   async load() { V = { mt: await q(sb.from('tb_maintenance').select('*').order('done_date', { ascending: false }).limit(1000)) }; },
   draw() {
     const L = filtEq().filter(e => e.status !== 'Dừng sử dụng').map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
-    const mt = (V.mt || []).filter(m => !F.eq || m.equipment_id === F.eq);
+    const mt = (V.mt || []).filter(m => inCo(m.equipment_id) && (!F.eq || m.equipment_id === F.eq));
     return `<h1 class="pad">Bảo dưỡng định kỳ</h1>
       <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="add-maint">Ghi bảo dưỡng</button></div>
       <h2>Lịch bảo dưỡng</h2>
@@ -436,8 +453,8 @@ VIEWS['tho-vh'] = {
 };
 function openOp(id) {
   const o = id ? S.ops.find(x => x.id === id) : {};
-  modal(id ? 'Sửa thợ vận hành' : 'Thêm thợ vận hành', `<div class="grid2">${fld('full_name', 'Họ tên *', o.full_name, 'text', 'required')}${fld('phone', 'Điện thoại', o.phone)}${fld('cert_type', 'Loại chứng chỉ (VD: Vận hành cẩu ≤ 50 tấn)', o.cert_type)}${fld('cert_no', 'Số chứng chỉ', o.cert_no)}${fld('issuer', 'Nơi cấp', o.issuer)}${fld('cert_expiry', 'Ngày hết hạn', o.cert_expiry, 'date')}${sel('equipment_id', 'Máy phụ trách', [['', 'Không gắn máy'], ...S.eq.map(e => [e.id, e.code + ' · ' + e.name])], o.equipment_id || '')}</div><label>Ghi chú<textarea name="note">${esc(o.note)}</textarea></label>`,
-    async v => { const r = { ...v, cert_expiry: v.cert_expiry || null, equipment_id: v.equipment_id || null };
+  modal(id ? 'Sửa thợ vận hành' : 'Thêm thợ vận hành', `<div class="grid2">${coSel(o.company_id)}${fld('full_name', 'Họ tên *', o.full_name, 'text', 'required')}${fld('phone', 'Điện thoại', o.phone)}${fld('cert_type', 'Loại chứng chỉ (VD: Vận hành cẩu ≤ 50 tấn)', o.cert_type)}${fld('cert_no', 'Số chứng chỉ', o.cert_no)}${fld('issuer', 'Nơi cấp', o.issuer)}${fld('cert_expiry', 'Ngày hết hạn', o.cert_expiry, 'date')}${sel('equipment_id', 'Máy phụ trách', [['', 'Không gắn máy'], ...S.eq.map(e => [e.id, e.code + ' · ' + e.name])], o.equipment_id || '')}</div><label>Ghi chú<textarea name="note">${esc(o.note)}</textarea></label>`,
+    async v => { const r = { ...v, cert_expiry: v.cert_expiry || null, equipment_id: v.equipment_id || null, company_id: v.company_id || o.company_id || defCo() };
       if (id) await q(sb.from('tb_operators').update(r).eq('id', id)); else await q(sb.from('tb_operators').insert(r)); await loadCore(); });
 }
 
@@ -464,9 +481,9 @@ const APR = { cho: ['amb', 'Chờ duyệt'], duyet: ['ok', 'Đã duyệt'], tu_c
 
 // ---------- kho phụ tùng, vật tư ----------
 VIEWS['kho'] = {
-  async load() { const [p, mv, docs] = await Promise.all([q(sb.from('tb_v_stock').select('*').order('name')), q(sb.from('tb_stock_moves').select('*').order('move_date', { ascending: false }).order('created_at', { ascending: false }).limit(100)), q(sb.from('tb_stock_docs').select('*').order('doc_date', { ascending: false }).order('created_at', { ascending: false }).limit(50))]); V = { p, mv, docs }; },
+  async load() { const [p, mv0, docs0] = await Promise.all([q(sb.from('tb_v_stock').select('*').order('name')), q(sb.from('tb_stock_moves').select('*').order('move_date', { ascending: false }).order('created_at', { ascending: false }).limit(100)), q(sb.from('tb_stock_docs').select('*').order('doc_date', { ascending: false }).order('created_at', { ascending: false }).limit(50))]); const pc = Object.fromEntries(p.map(x => [x.id, x.company_id])); V = { p, mv: mv0.filter(x => coOk(pc[x.part_id])), docs: docs0.filter(d => coOk(d.company_id)) }; },
   draw() {
-    const m = mgr(), P = (V.p || []).filter(x => (!F.pc || x.category === F.pc) && (!F.pq || norm(x.code + x.name + x.fits + x.location).includes(norm(F.pq)))), low = P.filter(x => +x.min_qty > 0 && +x.on_hand <= +x.min_qty), byP = Object.fromEntries((V.p || []).map(x => [x.id, x]));
+    const m = mgr(), P = (V.p || []).filter(x => coOk(x.company_id) && (!F.pc || x.category === F.pc) && (!F.pq || norm(x.code + x.name + x.fits + x.location).includes(norm(F.pq)))), low = P.filter(x => +x.min_qty > 0 && +x.on_hand <= +x.min_qty), byP = Object.fromEntries((V.p || []).map(x => [x.id, x]));
     return `<h1 class="pad">Kho phụ tùng, vật tư</h1>
       <div class="cards"><div class="card"><div class="note">Mã hàng</div><b>${nf(P.length)}</b></div><div class="card ${low.length ? 'amb' : 'ok'}"><div class="note">Dưới mức tối thiểu</div><b>${nf(low.length)}</b></div>${m ? `<div class="card"><div class="note">Giá trị tồn kho</div><b>${trd(sum(P, x => Math.max(0, x.on_hand) * x.unit_price))}</b></div>` : ''}</div>
       <div class="bar"><button class="btn y" data-act="move-in">Phiếu nhập kho</button><button class="btn y" data-act="move-out">Phiếu xuất kho</button>${m ? '<button class="btn ghost" data-act="add-part">Thêm mã hàng</button>' : ''}</div>
@@ -484,8 +501,8 @@ VIEWS['kho'] = {
 };
 function openPart(id) {
   const x = id ? (V.p || []).find(p => p.id === id) : { unit: 'cái', min_qty: 0 };
-  modal(id ? 'Sửa mã hàng' : 'Thêm mã hàng', `<div class="grid2">${fld('code', 'Mã phụ tùng', x.code)}${fld('name', 'Tên hàng *', x.name, 'text', 'required')}${fld('unit', 'Đơn vị tính', x.unit)}${fld('min_qty', 'Tồn tối thiểu (báo sắp hết)', x.min_qty, 'number')}${fld('unit_price', 'Đơn giá (đ)', x.unit_price, 'number')}${fld('location', 'Vị trí trong kho', x.location)}</div>${sel('category', 'Loại', CATS, x.category || CATS[0])}${fld('fits', 'Dùng cho máy (VD: PC300-8, SV521)', x.fits)}<label>Ghi chú<textarea name="note">${esc(x.note)}</textarea></label>${id ? '<p><button type="button" class="btn sm del" data-act="del-part" data-id="' + id + '">Xóa mã hàng này</button></p>' : ''}`,
-    async v => { const o = { code: v.code || null, name: v.name, unit: v.unit || 'cái', min_qty: nn(v.min_qty) || 0, unit_price: nn(v.unit_price) || 0, location: v.location || null, fits: v.fits || null, note: v.note || null, category: v.category || CATS[0] };
+  modal(id ? 'Sửa mã hàng' : 'Thêm mã hàng', `<div class="grid2">${coSel(x.company_id)}${fld('code', 'Mã phụ tùng', x.code)}${fld('name', 'Tên hàng *', x.name, 'text', 'required')}${fld('unit', 'Đơn vị tính', x.unit)}${fld('min_qty', 'Tồn tối thiểu (báo sắp hết)', x.min_qty, 'number')}${fld('unit_price', 'Đơn giá (đ)', x.unit_price, 'number')}${fld('location', 'Vị trí trong kho', x.location)}</div>${sel('category', 'Loại', CATS, x.category || CATS[0])}${fld('fits', 'Dùng cho máy (VD: PC300-8, SV521)', x.fits)}<label>Ghi chú<textarea name="note">${esc(x.note)}</textarea></label>${id ? '<p><button type="button" class="btn sm del" data-act="del-part" data-id="' + id + '">Xóa mã hàng này</button></p>' : ''}`,
+    async v => { const o = { code: v.code || null, name: v.name, unit: v.unit || 'cái', min_qty: nn(v.min_qty) || 0, unit_price: nn(v.unit_price) || 0, location: v.location || null, fits: v.fits || null, note: v.note || null, category: v.category || CATS[0], company_id: v.company_id || x.company_id || defCo() };
       if (id) await q(sb.from('tb_parts').update(o).eq('id', id)); else await q(sb.from('tb_parts').insert(o)); await loadCore(); });
 }
 // Tự nhận loại hàng theo tên (biên bản giao nhận dầu mỡ, vật tư, đồ dùng chung)
@@ -499,7 +516,7 @@ function guessCat(n) { const x = ' ' + String(n ?? '').normalize('NFD').replace(
 const CATS = ['Phụ tùng', 'Dầu mỡ', 'Vật tư tiêu hao', 'Đồ dùng chung, dụng cụ'];
 let DL = [];   // các dòng của phiếu kho đang nhập
 async function openMove(dir, partId, eqId) {
-  const P = await q(sb.from('tb_v_stock').select('*').order('name')), out = dir === 'out', m = mgr();
+  const P = (await q(sb.from('tb_v_stock').select('*').order('name'))).filter(x => coOk(x.company_id)), out = dir === 'out', m = mgr();
   if (out && !P.length) { toast('Kho chưa có hàng nào để xuất.'); return; }
   const pre = P.find(x => x.id === partId);
   DL = [{ name: pre ? (pre.code ? pre.code + ' · ' : '') + pre.name : '', qty: '', eq: eqId || '' }];
@@ -520,9 +537,9 @@ async function openMove(dir, partId, eqId) {
       const fs = [...($('#dl-files')?.files || [])], files = [];
       for (const [i, f0] of fs.entries()) { $('#merr').textContent = `Đang tải ảnh ${i + 1}/${fs.length}…`; const f = await shrink(f0), ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin', path = `kho/${today()}-${Date.now()}-${i}.${ext}`;
         const { error } = await sb.storage.from('tb-files').upload(path, f, { contentType: f.type || 'application/octet-stream' }); if (error) throw error; files.push({ path, name: f0.name, mime: f.type }); }
-      const doc = await q(sb.from('tb_stock_docs').insert({ doc_no: v.doc_no || null, doc_date: v.doc_date || today(), kind: out ? 'xuat' : 'nhap', partner: v.partner || null, site: v.site || null, note: v.note || null, files }).select().single());
+      const doc = await q(sb.from('tb_stock_docs').insert({ company_id: defCo(), doc_no: v.doc_no || null, doc_date: v.doc_date || today(), kind: out ? 'xuat' : 'nhap', partner: v.partner || null, site: v.site || null, note: v.note || null, files }).select().single());
       for (const l of lines) {
-        if (!l.part) { const nm = String(l.name).trim(), mm = nm.match(/^(\S+)\s·\s(.+)$/); l.part = await q(sb.from('tb_parts').insert({ code: mm ? mm[1] : null, name: mm ? mm[2] : nm, unit: l.unit || 'cái', category: l.cat || CATS[0], unit_price: nn(l.price) || 0 }).select().single()); }
+        if (!l.part) { const nm = String(l.name).trim(), mm = nm.match(/^(\S+)\s·\s(.+)$/); l.part = await q(sb.from('tb_parts').insert({ company_id: defCo(), code: mm ? mm[1] : null, name: mm ? mm[2] : nm, unit: l.unit || 'cái', category: l.cat || CATS[0], unit_price: nn(l.price) || 0 }).select().single()); }
         await q(sb.from('tb_stock_moves').insert({ part_id: l.part.id, doc_id: doc.id, qty: out ? -l.qty : +l.qty, kind: out ? 'xuat' : 'nhap', move_date: doc.doc_date, equipment_id: out ? l.eq || null : null, unit_price: nn(l.price), receiver: out ? v.partner || null : null, note: v.note || null }));
         if (!out && m && nn(l.price)) await q(sb.from('tb_parts').update({ unit_price: +l.price }).eq('id', l.part.id));
       }
@@ -540,7 +557,7 @@ VIEWS['giay-to'] = {
   async load() { V = { ct: await q(sb.from('tb_certificates').select('*').order('expiry_date', { ascending: false }).limit(1000)) }; },
   draw() {
     const L = filtEq().map(e => ({ e, f: info(e) }));
-    const ct = (V.ct || []).filter(c => !F.eq || c.equipment_id === F.eq);
+    const ct = (V.ct || []).filter(c => inCo(c.equipment_id) && (!F.eq || c.equipment_id === F.eq));
     return `<h1 class="pad">Kiểm định và bảo hiểm</h1>
       <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label>${mgr() ? '<button class="btn y" data-act="add-cert" data-k="KD">Thêm kiểm định</button><button class="btn y" data-act="add-cert" data-k="BH">Thêm bảo hiểm</button>' : ''}</div>
       ${tbl('stack', ['Thiết bị', 'Kiểm định', 'Bảo hiểm'], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${pill(f.kd.lvl, certTxt(f.kd))}</td><td>${pill(f.bh.lvl, certTxt(f.bh))}</td></tr>`))}
@@ -552,9 +569,9 @@ VIEWS['sua-chua'] = {
   async load() { V = { rp: await all('tb_repairs', '*, repair_items:tb_repair_items(*)', x => x.gte('repair_date', F.from).lte('repair_date', F.to).order('repair_date', { ascending: false })), from: F.from, to: F.to }; },
   draw() {
     const qq = norm(F.rq);
-    const rp = (V.rp || []).filter(r => (!F.eq || r.equipment_id === F.eq) && (!F.rs || (F.rs === 'open' ? r.status !== 'xong' : F.rs === 'appr' ? r.approval !== 'duyet' && rTotal(r) > 0 : r.status === F.rs)) && (!qq || norm(r.title + r.workshop + r.note + (r.repair_items || []).map(i => i.part_name + i.part_code).join()).includes(qq)));
+    const rp = (V.rp || []).filter(r => inCo(r.equipment_id) && (!F.eq || r.equipment_id === F.eq) && (!F.rs || (F.rs === 'open' ? r.status !== 'xong' : F.rs === 'appr' ? r.approval !== 'duyet' && rTotal(r) > 0 : r.status === F.rs)) && (!qq || norm(r.title + r.workshop + r.note + (r.repair_items || []).map(i => i.part_name + i.part_code).join()).includes(qq)));
     // lịch sử thay thế: từng phụ tùng, kèm khoảng giờ và ngày từ lần thay trước cùng máy, cùng phụ tùng
-    const items = []; for (const r of [...(V.rp || [])].reverse()) for (const i of r.repair_items || []) items.push({ ...i, r });
+    const items = []; for (const r of [...(V.rp || [])].filter(r => inCo(r.equipment_id)).reverse()) for (const i of r.repair_items || []) items.push({ ...i, r });
     const lastBy = {}; for (const it of items) { const k = it.r.equipment_id + '|' + norm(it.part_name); const p = lastBy[k]; if (p) { it.dh = it.r.meter != null && p.r.meter != null ? it.r.meter - p.r.meter : null; it.dd = diff(p.r.repair_date, it.r.repair_date); } lastBy[k] = it; }
     const shown = items.filter(it => (!F.eq || it.r.equipment_id === F.eq) && (!qq || norm(it.part_name + it.part_code).includes(qq))).reverse().slice(0, 500);
     return `<h1 class="pad">Sửa chữa và chi phí</h1>
@@ -614,15 +631,15 @@ VIEWS['cong-trinh'] = {
   draw() {
     if (!mgr()) return '<p class="pad">Chỉ quản lý xem được trang này.</p>';
     const c = cfg(), { logs = [], rp = [], mt = [], a, b } = V, by = {}, E = {};
-    logs.forEach(l => (E[l.equipment_id] ??= []).push(l));
+    logs.filter(l => inCo(l.equipment_id)).forEach(l => (E[l.equipment_id] ??= []).push(l));
     const cell = (site, eid) => { const k = site || 'Chưa ghi công trường', x = by[k] ??= { site: k, eq: {}, H: 0, L: 0, R: 0, M: 0, I: 0 }; return [x, x.eq[eid] ??= { H: 0, L: 0, R: 0, M: 0, I: 0 }]; };
     const siteAt = (eid, d) => { const a2 = E[eid] || []; let s = null; for (const l of a2) { if (l.log_date > d) break; s = l.site; } return s ?? S.byId[eid]?.site; };
     for (const [eid, a2] of Object.entries(E)) { const e = S.byId[eid]; if (!e) continue; let prev = null;
       for (const l of a2) { if (l.log_date >= a) { const [x, y] = cell(l.site, eid); const h = prev != null && l.meter != null && l.meter >= prev && l.meter - prev <= 24 * 31 ? l.meter - prev : 0;
           const L = +l.fuel || 0; x.H += h; y.H += h; x.L += L; y.L += L; const i = h * (+e.rate_hour || 0); x.I += i; y.I += i; }
         if (l.meter != null) prev = +l.meter; } }
-    rp.forEach(r => { const [x, y] = cell(siteAt(r.equipment_id, r.repair_date), r.equipment_id), v = rTotal(r); x.R += v; y.R += v; });
-    mt.forEach(m => { const [x, y] = cell(siteAt(m.equipment_id, m.done_date), m.equipment_id), v = +m.cost || 0; x.M += v; y.M += v; });
+    rp.filter(r => inCo(r.equipment_id)).forEach(r => { const [x, y] = cell(siteAt(r.equipment_id, r.repair_date), r.equipment_id), v = rTotal(r); x.R += v; y.R += v; });
+    mt.filter(m => inCo(m.equipment_id)).forEach(m => { const [x, y] = cell(siteAt(m.equipment_id, m.done_date), m.equipment_id), v = +m.cost || 0; x.M += v; y.M += v; });
     const fp = c.fuel_price, rows = Object.values(by).sort((p, q2) => (q2.R + q2.M + q2.L * fp) - (p.R + p.M + p.L * fp));
     const tot = k => sum(rows, x => x[k]);
     const pre = [['Tháng này', today().slice(0, 8) + '01', today()], ['Tháng trước', ymd(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 0))], ['Quý này', ymd(new Date(new Date().getFullYear(), Math.floor(new Date().getMonth() / 3) * 3, 1)), today()], ['Năm nay', today().slice(0, 4) + '-01-01', today()]];
@@ -644,7 +661,7 @@ VIEWS['tem-qr'] = {
 
 // ---------- Excel ----------
 const XS = {
-  ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['value', 'Nguyên giá (đ)'], ['buy_date', 'Ngày đưa vào sử dụng'], ['life_years', 'Thời gian khấu hao (năm)'], ['rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)'], ['note', 'Ghi chú']],
+  ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['value', 'Nguyên giá (đ)'], ['buy_date', 'Ngày đưa vào sử dụng'], ['life_years', 'Thời gian khấu hao (năm)'], ['rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)'], ['company', 'Công ty'], ['note', 'Ghi chú']],
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
   BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (giờ)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
@@ -652,7 +669,7 @@ const XS = {
   NhapXuatKho: [['code', 'Số phiếu'], ['doc_date', 'Ngày'], ['kind', 'Loại (N/X)'], ['partner', 'Bên giao, người nhận'], ['site', 'Công trường'], ['part_code', 'Mã hàng'], ['part_name', 'Tên hàng'], ['category', 'Loại hàng'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['unit_price', 'Đơn giá'], ['eq', 'Mã TB nhận (khi xuất)'], ['note', 'Ghi chú']],
 };
 const EX = {
-  ThietBi: [['DX-01', 'Máy đào bánh xích', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, '']],
+  ThietBi: [['DX-01', 'Máy đào bánh xích', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, '', '']],
   GioHoatDong: [['DX-01', '19/12/2026', 12508, 'L', 140, '']],
   BaoDuong: [['DX-01', '15/12/2026', 12250, 250, 'Thay dầu động cơ, lọc dầu, lọc nhiên liệu', 3500000, 'Tổ sửa chữa']],
   KiemDinh_BaoHiem: [['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000]],
@@ -687,9 +704,10 @@ async function exportAll(from, to) {
   from = from || today().slice(0, 8) + '01'; to = to || today();
   toast('Đang lập báo cáo…'); await exjLib();
   const mons = Array.from({ length: 12 }, (_, i) => { const d = new Date(+to.slice(0, 4), +to.slice(5, 7) - 1 - (11 - i), 1); const a = ymd(d), z = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); return [a, z > to ? to : z]; });
-  const [h, m, c, r, ef, stock, kmv, ...mo] = await Promise.all([all('tb_hour_logs', '*', x => x.order('log_date')), all('tb_maintenance', '*', x => x.order('done_date')), all('tb_certificates', '*', x => x.order('expiry_date')), all('tb_repairs', '*, repair_items:tb_repair_items(*)', x => x.order('repair_date')),
+  let [h, m, c, r, ef, stock, kmv, ...mo] = await Promise.all([all('tb_hour_logs', '*', x => x.order('log_date')), all('tb_maintenance', '*', x => x.order('done_date')), all('tb_certificates', '*', x => x.order('expiry_date')), all('tb_repairs', '*, repair_items:tb_repair_items(*)', x => x.order('repair_date')),
     q(sb.rpc('tb_efficiency', { p_from: from, p_to: to })), q(sb.from('tb_v_stock').select('*').order('name')).catch(() => []), all('tb_stock_moves', '*, doc:tb_stock_docs(*)', x => x.order('move_date')).catch(() => []), ...mons.map(([a, b]) => q(sb.rpc('tb_efficiency', { p_from: a, p_to: b })))]);
   const C = cfg(), code = id => S.byId[id]?.code || '', dt = v => v ? pd(v) : null;
+  [h, m, c, r] = [h, m, c, r].map(a => a.filter(x => inCo(x.equipment_id))); stock = (stock || []).filter(x => coOk(x.company_id)); { const ok = new Set(stock.map(x => x.id)); kmv = (kmv || []).filter(x => ok.has(x.part_id)); }
   const rows = effRows(Object.fromEntries(ef.map(x => [x.equipment_id, x])), from, to, S.eq.filter(e => e.status !== 'Dừng sử dụng'));
   const W = warns(), act = S.eq.filter(e => e.status === 'Hoạt động').length;
   const tH = sum(rows, x => x.H), tR = sum(rows, x => x.R), tM = sum(rows, x => x.M), tL = sum(rows, x => x.L), tF = tL * C.fuel_price;
@@ -763,7 +781,7 @@ async function exportAll(from, to) {
 
   // ===== sheet dữ liệu =====
   const data = {
-    ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.value == null ? null : +e.value, dt(e.buy_date), e.life_years == null ? null : +e.life_years, e.rate_hour == null ? null : +e.rate_hour, e.note]),
+    ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.value == null ? null : +e.value, dt(e.buy_date), e.life_years == null ? null : +e.life_years, e.rate_hour == null ? null : +e.rate_hour, coName(e.company_id), e.note]),
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
     BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.level, x.items, +x.cost, x.done_by]),
     KiemDinh_BaoHiem: c.map(x => [code(x.equipment_id), x.kind, x.number, x.issuer, dt(x.issue_date), dt(x.expiry_date), +x.cost]),
@@ -793,7 +811,7 @@ async function parseImport(file) {
   const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), sc = readSheet(wb, 'SuaChua'), kx = readSheet(wb, 'NhapXuatKho');
   const codes = new Set([...S.eq.map(e => e.code), ...tb.map(r => String(r.code).trim())]);
   const err = [], ok = r => { const c = String(r.code).trim(); if (!codes.has(c)) { err.push(`Mã TB "${c}" chưa có trong danh sách thiết bị`); return false; } return true; };
-  const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm', 'value', 'life_years', 'rate_hour'].includes(k) ? xnum(v) : k === 'buy_date' ? xdate(v) || null : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
+  const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; if (k === 'company') { const cc = S.cos.find(x => norm(x.name) === norm(r.company)); if (cc) o.company_id = cc.id; else if (String(r.company || '').trim()) err.push(`Máy ${o.code}: không có công ty "${r.company}" (xem tên ở Quản trị, Người dùng và cài đặt)`); continue; } const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm', 'value', 'life_years', 'rate_hour'].includes(k) ? xnum(v) : k === 'buy_date' ? xdate(v) || null : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
   const hours = gio.filter(ok).map(r => ({ code: String(r.code).trim(), log_date: xdate(r.log_date), meter: xnum(r.meter), state: /^[LCHB]$/i.test(String(r.state).trim()) ? String(r.state).trim().toUpperCase() : 'L', fuel: xnum(r.fuel), note: String(r.note || '') || null })).filter(r => r.log_date || err.push(`Giờ hoạt động của ${r.code}: ngày không hợp lệ`) && false);
   const maint = bd.filter(ok).map(r => ({ code: String(r.code).trim(), done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: xnum(r.level) || 250, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null })).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
   const certs = gt.filter(ok).map(r => ({ code: String(r.code).trim(), kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
@@ -822,7 +840,7 @@ async function parseImport(file) {
 async function runImport(say) {
   const P = XP; let n = 0;
   say('Đang nhập thiết bị…');
-  for (const o of P.eq) { await q(sb.from('tb_equipment').upsert(o, { onConflict: 'code' })); n++; }
+  for (const o of P.eq) { if (!o.company_id && !S.byCode[o.code]) o.company_id = defCo(); await q(sb.from('tb_equipment').upsert(o, { onConflict: 'code' })); n++; }
   await loadCore();
   const id = c => S.byCode[c]?.id;
   const chunks = (a, k = 400) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
@@ -843,17 +861,17 @@ async function runImport(say) {
     for (const ic of chunks(items, 500)) await q(sb.from('tb_repair_items').insert(ic));
   }
   if (P.docs.length) { say('Đang nhập phiếu kho…');
-    const parts = await q(sb.from('tb_parts').select('id, code, name, unit_price'));
+    const parts = (await q(sb.from('tb_parts').select('id, code, name, unit_price, company_id'))).filter(x => coOk(x.company_id));
     const find = l => parts.find(p => l.code && p.code && norm(p.code) === norm(l.code)) || parts.find(p => norm(p.name) === norm(l.name));
     for (const g of P.docs) {
       const old = await q(sb.from('tb_stock_docs').select('id').eq('doc_no', g.doc_no).eq('doc_date', g.doc_date).eq('kind', g.kind));
       if (old.length) { await q(sb.from('tb_stock_moves').delete().in('doc_id', old.map(o => o.id))); await q(sb.from('tb_stock_docs').delete().in('id', old.map(o => o.id))); }
       const { lines, ...h } = g, out = g.kind === 'xuat';
-      const doc = await q(sb.from('tb_stock_docs').insert({ ...h, files: [] }).select().single());
+      const doc = await q(sb.from('tb_stock_docs').insert({ ...h, files: [], company_id: defCo() }).select().single());
       const mv = [];
       for (const l of lines) {
         let p = find(l);
-        if (!p) { p = await q(sb.from('tb_parts').insert({ code: l.code, name: l.name, unit: l.unit, category: l.category, unit_price: l.unit_price || 0 }).select('id, code, name, unit_price').single()); parts.push(p); }
+        if (!p) { p = await q(sb.from('tb_parts').insert({ company_id: defCo(), code: l.code, name: l.name, unit: l.unit, category: l.category, unit_price: l.unit_price || 0 }).select('id, code, name, unit_price').single()); parts.push(p); }
         else if (!out && l.unit_price) await q(sb.from('tb_parts').update({ unit_price: l.unit_price }).eq('id', p.id));
         mv.push({ part_id: p.id, doc_id: doc.id, qty: out ? -l.qty : l.qty, kind: g.kind, move_date: g.doc_date, unit_price: l.unit_price, equipment_id: out && l.eq ? id(l.eq) || null : null, receiver: out ? g.partner : null, note: g.note });
       }
@@ -883,13 +901,16 @@ VIEWS.excel = {
 };
 
 VIEWS['nguoi-dung'] = {
-  async load() { V = { pr: await q(sb.from('tb_members').select('*').order('created_at')) }; },
+  async load() { const [pr, cos] = await Promise.all([q(sb.from('tb_members').select('*').order('created_at')), q(sb.from('tb_companies').select('*').order('sort').order('created_at'))]); V = { pr, cos }; },
   draw() {
     if (!mgr()) return '<p class="pad">Chỉ quản lý mới dùng được trang này.</p>';
     const c = cfg();
     return `<h1 class="pad">Người dùng và cài đặt</h1>
       <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Thợ, lái máy</b> xem, nhập giờ, ghi bảo dưỡng và sửa chữa nhưng không xóa được.</p>
-      ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
+      ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ...(V.cos.length > 1 ? ['Công ty được xem'] : []), ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>${V.cos.length > 1 ? `<td>${p.id === S.user.id ? '<span class="note">Tất cả</span>' : V.cos.map(c => `<label class="chk"><input type="checkbox" class="mco-${p.id}" value="${c.id}" ${!(p.companies || []).length || p.companies.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</td>` : ''}<td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
+      <h2>Công ty</h2><p class="note">Mỗi máy, mã hàng kho và thợ vận hành thuộc một công ty. Chọn công ty ở đầu trang để xem riêng, hoặc "Tất cả công ty" để xem gộp. Bỏ tích công ty ở bảng trên để thợ chỉ thấy máy của công ty mình.</p>
+      ${tbl('stack', ['Tên công ty', '#Số máy', ''], V.cos.map(c => `<tr><td><input id="coname-${c.id}" value="${esc(c.name)}" style="min-width:260px"></td><td class="n">${S.allEq.filter(e => e.company_id === c.id).length}</td><td><button class="btn sm" data-act="co-save" data-id="${c.id}">Lưu tên</button></td></tr>`))}
+      <div class="bar"><label>Thêm công ty<input id="co-new" placeholder="Tên công ty mới"></label><button class="btn y" data-act="co-add">Thêm</button></div>
       <h2>Cài đặt cảnh báo và đánh giá</h2>
       <form id="setf" class="grid2" style="max-width:720px">
         <label>Tên hiển thị<input id="s-company" value="${esc(c.company)}"></label>
@@ -921,14 +942,14 @@ function close() { $('#ov').hidden = true; $('#ov').innerHTML = ''; M = null; }
 const nn = v => v === '' || v == null ? null : +v;
 async function openEq(id) {
   const e = id ? S.byId[id] : { status: 'Hoạt động', pm_interval: 250, need_kd: true, need_bh: true };
-  modal(id ? 'Sửa thông tin máy' : 'Thêm thiết bị', `<div class="grid2">${fld('code', 'Mã thiết bị *', e.code, 'text', 'required')}${fld('name', 'Tên thiết bị *', e.name, 'text', 'required')}
+  modal(id ? 'Sửa thông tin máy' : 'Thêm thiết bị', `<div class="grid2">${coSel(e.company_id)}${fld('code', 'Mã thiết bị *', e.code, 'text', 'required')}${fld('name', 'Tên thiết bị *', e.name, 'text', 'required')}
     <label>Nhóm máy<input name="grp" id="mf-grp" list="grps" value="${esc(e.grp)}"><datalist id="grps">${GROUPS.map(g => `<option value="${g}">`).join('')}</datalist></label>
     ${fld('brand', 'Hãng', e.brand)}${fld('model', 'Model', e.model)}${fld('serial', 'Số serial, số khung', e.serial)}${fld('year', 'Năm sản xuất', e.year, 'number')}${fld('site', 'Công trường', e.site)}${fld('operator', 'Người vận hành', e.operator)}${sel('status', 'Trạng thái', EQST, e.status)}
     ${fld('meter0', 'Giờ đồng hồ lúc đưa vào hệ thống', e.meter0, 'number')}${fld('pm0', 'Giờ đồng hồ lần bảo dưỡng gần nhất', e.pm0, 'number')}${fld('pm_interval', 'Chu kỳ bảo dưỡng (giờ)', e.pm_interval, 'number')}${fld('fuel_norm', 'Định mức nhiên liệu (lít/giờ)', e.fuel_norm, 'number')}
     ${mgr() ? `${fld('value', 'Nguyên giá (đ)', e.value, 'number')}${fld('buy_date', 'Ngày đưa vào sử dụng', e.buy_date, 'date')}${fld('life_years', 'Thời gian khấu hao (năm)', e.life_years ?? 10, 'number')}${fld('rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)', e.rate_hour, 'number')}` : ''}</div>
     <label class="chk"><input type="checkbox" name="need_kd" ${e.need_kd ? 'checked' : ''}> Bắt buộc kiểm định (cẩu, máy khoan cọc nhồi…)</label><label class="chk"><input type="checkbox" name="need_bh" ${e.need_bh ? 'checked' : ''}> Có mua bảo hiểm</label>
     <label>Ghi chú<textarea name="note">${esc(e.note)}</textarea></label>`,
-    async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, fuel_norm: nn(v.fuel_norm) };
+    async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, fuel_norm: nn(v.fuel_norm), company_id: v.company_id || e.company_id || defCo() };
       if ('value' in v) Object.assign(o, { value: nn(v.value), buy_date: v.buy_date || null, life_years: nn(v.life_years) || 10, rate_hour: nn(v.rate_hour) });
       if (id) await q(sb.from('tb_equipment').update(o).eq('id', id)); else await q(sb.from('tb_equipment').insert(o));
       await loadCore(); if (!id || e.code !== o.code) location.hash = 'tb-' + encodeURIComponent(o.code); });
@@ -955,7 +976,7 @@ async function openMaint(eqId, id) {
         if (lines.length) await q(sb.from('tb_stock_moves').insert(lines.map(l => { const p = MLP.find(x => x.id === l.part); return { part_id: l.part, qty: -l.qty, kind: 'xuat', move_date: o.done_date, equipment_id: o.equipment_id, unit_price: +p?.unit_price || null, maint_id: mid, receiver: o.done_by || null, note: 'Bảo dưỡng ' + o.level + ' h' }; }))); }
       await q(sb.from('tb_hour_logs').upsert({ equipment_id: o.equipment_id, log_date: o.done_date, meter: o.meter, state: 'B', note: 'Bảo dưỡng ' + o.level + ' h' }, { onConflict: 'equipment_id,log_date', ignoreDuplicates: true }));
       await loadCore(); });
-  MLP = await q(sb.from('tb_v_stock').select('*').order('name')).catch(() => []); ML = [];
+  MLP = (await q(sb.from('tb_v_stock').select('*').order('name')).catch(() => [])).filter(x => coOk(x.company_id) && (!F.co || true)); ML = [];
   if (id) { ML = (await q(sb.from('tb_stock_moves').select('part_id,qty').eq('maint_id', id)).catch(() => [])).map(x => ({ part: x.part_id, qty: -x.qty, had: -x.qty })); if (!mgr() && ML.length) $('#ml-hint').textContent = 'Chỉ quản lý sửa được vật tư đã xuất kho của phiếu cũ.'; }
   drawML();
   let hist = [], usePre = !!id;
@@ -1098,6 +1119,7 @@ document.addEventListener('change', async ev => {
   if (t.dataset.f && t.dataset.load) { if (!t.value) return; if (t.dataset.f === 'date' && Object.keys(D).length && !await askDiscard()) { t.value = F.date; return; } F[t.dataset.f] = t.value; if (t.dataset.f === 'date') D = {}; render(true); }
   if (t.dataset.f && t.tagName === 'SELECT') { F[t.dataset.f] = t.value; render(false); }
   if (t.id === 'up-eq' && t.files.length) { const say = m => { const el = $('#up-msg'); if (el) el.textContent = m; }; try { await upload([...t.files], t.dataset.eq, null, null, say); toast('Đã tải lên'); await render(true); } catch (e) { say('Lỗi tải lên: ' + msg(e)); } }
+  if (t.id === 'cosel') { F.co = t.value; localStorage.setItem('tb_co', t.value); F.eq = ''; F.teq = ''; await loadCore(); render(true); return; }
   if (t.id === 'xfile' && t.files[0]) { try { await parseImport(t.files[0]); render(false); } catch (e) { toast('Không đọc được file: ' + msg(e)); } }
 });
 function askDiscard() { return new Promise(res => { confirmBox('Các số giờ đang nhập của ngày này chưa được lưu. Bỏ qua và chuyển ngày?', async () => res(true)); $('#ov [data-act=close]').addEventListener('click', () => res(false), { once: true }); }); }
@@ -1160,7 +1182,10 @@ document.addEventListener('click', async ev => {
       case 'cancel-import': XP = null; render(false); break;
       case 'do-import': { b.disabled = true; const say = t => { $('#imsg').textContent = t; }; try { const r = await runImport(say); XP = null; toast('Đã nhập xong'); await render(false); $('#main').insertAdjacentHTML('afterbegin', `<p class="pill ok" style="margin-top:16px">${esc(r)}</p>`); } catch (e) { say(''); $('#imsg').innerHTML = `<span class="err">Lỗi khi nhập: ${esc(msg(e))}. Phần đã nhập trước lỗi vẫn được giữ; sửa file rồi nhập lại.</span>`; b.disabled = false; } break; }
       case 'unseed': confirmBox('Xóa tất cả máy mẫu và dữ liệu đi kèm?', async () => { await q(sb.from('tb_equipment').delete().eq('is_sample', true)); await q(sb.from('tb_parts').delete().eq('note', 'Dữ liệu mẫu')); await loadCore(); }); break;
-      case 'set-role': await q(sb.from('tb_members').update({ role: $('#role-' + id).value }).eq('id', id)); toast('Đã cập nhật vai trò'); break;
+      case 'set-role': { const o = { role: $('#role-' + id).value }, boxes = $$('.mco-' + id); if (boxes.length) { const on = boxes.filter(x => x.checked).map(x => x.value); if (!on.length) { toast('Chọn ít nhất một công ty'); break; } o.companies = on.length === boxes.length ? null : on; }
+        await q(sb.from('tb_members').update(o).eq('id', id)); toast('Đã cập nhật'); break; }
+      case 'co-save': await q(sb.from('tb_companies').update({ name: $('#coname-' + id).value.trim() }).eq('id', id)); await loadCore(); toast('Đã lưu tên công ty'); break;
+      case 'co-add': { const n = $('#co-new').value.trim(); if (!n) { toast('Nhập tên công ty'); break; } await q(sb.from('tb_companies').insert({ name: n, sort: (V.cos?.length || 0) + 1 })); await loadCore(); render(true); break; }
       case 'logout': await sb.auth.signOut(); location.reload(); break;
     }
   } catch (e) { toast(msg(e)); }

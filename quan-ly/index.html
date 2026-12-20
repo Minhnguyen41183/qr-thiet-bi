@@ -7,11 +7,12 @@
 <meta name="description" content="Web quản lý thiết bị thi công: theo dõi bảo dưỡng định kỳ 250 giờ, kiểm định, bảo hiểm, chi phí sửa chữa, khai báo giờ máy hàng ngày, đánh giá hiệu quả và tem QR cho từng máy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20">
+<link rel="stylesheet" href="app.css?v=21">
 </head>
 <body>
 <header class="top no-print"><div class="wrap">
   <a class="logo" href="#tong-quan"><i></i><span id="company">Thiết bị thi công</span></a>
+  <select id="cosel" class="cosel" aria-label="Chọn công ty" hidden></select>
   <span class="who" id="who"></span>
 </div>
 <nav class="nav scroll wrap" id="nav" hidden>
@@ -31,6 +32,6 @@
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.1.js"></script>
 <script src="vendor/qrcode-1.4.4.js"></script>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 </body>
 </html>
