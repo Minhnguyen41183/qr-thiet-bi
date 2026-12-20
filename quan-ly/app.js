@@ -644,7 +644,7 @@ VIEWS['tem-qr'] = {
 
 // ---------- Excel ----------
 const XS = {
-  ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['note', 'Ghi chú']],
+  ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['value', 'Nguyên giá (đ)'], ['buy_date', 'Ngày đưa vào sử dụng'], ['life_years', 'Thời gian khấu hao (năm)'], ['rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)'], ['note', 'Ghi chú']],
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
   BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (giờ)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
@@ -652,7 +652,7 @@ const XS = {
   NhapXuatKho: [['code', 'Số phiếu'], ['doc_date', 'Ngày'], ['kind', 'Loại (N/X)'], ['partner', 'Bên giao, người nhận'], ['site', 'Công trường'], ['part_code', 'Mã hàng'], ['part_name', 'Tên hàng'], ['category', 'Loại hàng'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['unit_price', 'Đơn giá'], ['eq', 'Mã TB nhận (khi xuất)'], ['note', 'Ghi chú']],
 };
 const EX = {
-  ThietBi: [['DX-01', 'Máy đào bánh xích', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, '']],
+  ThietBi: [['DX-01', 'Máy đào bánh xích', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, '']],
   GioHoatDong: [['DX-01', '19/12/2026', 12508, 'L', 140, '']],
   BaoDuong: [['DX-01', '15/12/2026', 12250, 250, 'Thay dầu động cơ, lọc dầu, lọc nhiên liệu', 3500000, 'Tổ sửa chữa']],
   KiemDinh_BaoHiem: [['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000]],
@@ -763,7 +763,7 @@ async function exportAll(from, to) {
 
   // ===== sheet dữ liệu =====
   const data = {
-    ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.note]),
+    ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.value == null ? null : +e.value, dt(e.buy_date), e.life_years == null ? null : +e.life_years, e.rate_hour == null ? null : +e.rate_hour, e.note]),
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
     BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.level, x.items, +x.cost, x.done_by]),
     KiemDinh_BaoHiem: c.map(x => [code(x.equipment_id), x.kind, x.number, x.issuer, dt(x.issue_date), dt(x.expiry_date), +x.cost]),
@@ -777,7 +777,7 @@ async function exportAll(from, to) {
     s.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
     for (let i = 2; i <= rowsD.length + 1; i++) if (i % 2) s.getRow(i).eachCell({ includeEmpty: true }, c => c.fill = fill('FFFAF9F6'));
     return s; };
-  const fmt = t => /^Ngày/.test(t) ? DT : /Chi phí|Đơn giá|Nhân công/.test(t) ? VND : /Đồng hồ|Giờ|Số lượng|Nhiên liệu|Định mức/.test(t) ? '#,##0.##' : null;
+  const fmt = t => /^Ngày/.test(t) ? DT : /Chi phí|Đơn giá|Nhân công|Nguyên giá/.test(t) ? VND : /Đồng hồ|Giờ|Số lượng|Nhiên liệu|Định mức/.test(t) ? '#,##0.##' : null;
   for (const [n, cols] of Object.entries(XS)) sheet(n, cols.map(x => x[1]), data[n], fmt);
   if ((stock || []).length) sheet('KhoPhuTung', ['Mã', 'Tên hàng', 'Loại hàng', 'ĐVT', 'Tồn kho', 'Tồn tối thiểu', 'Đơn giá', 'Giá trị tồn', 'Vị trí', 'Dùng cho máy', 'Trạng thái'],
     stock.map(x => [x.code, x.name, x.category, x.unit, +x.on_hand, +x.min_qty, +x.unit_price, Math.max(0, x.on_hand) * x.unit_price, x.location, x.fits, +x.min_qty > 0 && +x.on_hand <= +x.min_qty ? 'Cần đặt thêm' : 'Đủ']), t => /Tồn/.test(t) ? '#,##0.##' : /Đơn giá|Giá trị/.test(t) ? VND : null);
@@ -793,7 +793,7 @@ async function parseImport(file) {
   const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), sc = readSheet(wb, 'SuaChua'), kx = readSheet(wb, 'NhapXuatKho');
   const codes = new Set([...S.eq.map(e => e.code), ...tb.map(r => String(r.code).trim())]);
   const err = [], ok = r => { const c = String(r.code).trim(); if (!codes.has(c)) { err.push(`Mã TB "${c}" chưa có trong danh sách thiết bị`); return false; } return true; };
-  const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm'].includes(k) ? xnum(v) : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
+  const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm', 'value', 'life_years', 'rate_hour'].includes(k) ? xnum(v) : k === 'buy_date' ? xdate(v) || null : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
   const hours = gio.filter(ok).map(r => ({ code: String(r.code).trim(), log_date: xdate(r.log_date), meter: xnum(r.meter), state: /^[LCHB]$/i.test(String(r.state).trim()) ? String(r.state).trim().toUpperCase() : 'L', fuel: xnum(r.fuel), note: String(r.note || '') || null })).filter(r => r.log_date || err.push(`Giờ hoạt động của ${r.code}: ngày không hợp lệ`) && false);
   const maint = bd.filter(ok).map(r => ({ code: String(r.code).trim(), done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: xnum(r.level) || 250, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null })).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
   const certs = gt.filter(ok).map(r => ({ code: String(r.code).trim(), kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
