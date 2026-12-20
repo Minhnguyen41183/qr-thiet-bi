@@ -271,3 +271,13 @@ table.todo td:nth-child(3) .note{margin-top:2px}
 @media (max-width:700px){table.todo td{padding-inline-start:0!important}table.todo tr{grid-template-columns:auto 1fr;gap:2px 10px}table.todo td:nth-child(3),table.todo td:nth-child(4){grid-column:1/-1}}
 .cosel{background:#ffffff14;color:#fff;border:1px solid #ffffff30;border-radius:10px;padding:6px 10px;font:inherit;font-size:13.5px;max-width:220px;margin-inline:12px auto}.cosel option{color:#111}
 #company{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46vw}
+[data-act="dd"]{cursor:pointer}
+.figs .click{transition:transform .12s,border-color .12s}.figs .click:hover{border-color:var(--y);transform:translateY(-2px)}
+.figs .click::after{content:"›";float:right;margin-top:-28px;opacity:.5;font-size:20px}
+.panel.click:hover{box-shadow:0 0 0 2px var(--y)}
+.lg li[data-act]:hover span{text-decoration:underline}
+.col[data-act]:hover .stk{filter:brightness(1.12)}.col[data-act]{cursor:pointer}
+.hb-r[data-act]:hover .hb-l{text-decoration:underline}
+.detail{max-height:70vh;overflow:auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}
+.kpis div{background:var(--card);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--mut)}.kpis b{display:block;font-size:19px;color:var(--ink)}
