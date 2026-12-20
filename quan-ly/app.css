@@ -223,3 +223,48 @@ details.more{margin-top:10px}details.more summary{padding:6px 0;font-weight:600}
 @media(max-width:700px){.big{grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:132px;padding:16px}.tile b{font-size:18px}.tile span{font-size:12.5px}}
 a.card{text-decoration:none;color:inherit;display:block}a.card:hover{box-shadow:0 0 0 2px var(--y,#f5b800)}
 #ml select{width:100%;min-width:260px}
+/* ---- bảng điều khiển trực quan ---- */
+:root{--s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888)}
+.figs b small{font-size:.55em;opacity:.7;font-weight:600;margin-left:2px}
+.figs a{padding:14px 16px;border-radius:12px;background:#ffffff0d;border:1px solid #ffffff14;color:inherit;text-decoration:none}
+.figs a b{display:block}
+.dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:16px}
+.panel{background:var(--surf);border-radius:var(--r);box-shadow:var(--sh);padding:16px 18px;min-width:0}
+.panel.wide{grid-column:1/-1}
+.panel h3{margin:0 0 12px;font-size:15px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.donut{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.donut svg{width:150px;height:150px;flex:none}
+.donut circle{transition:opacity .15s}.donut svg:hover circle{opacity:.55}.donut svg circle:hover{opacity:1}
+.d-big{font-size:22px;font-weight:800;fill:var(--ink)}.d-sm{font-size:11px;fill:var(--mut)}
+.lg{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px;flex:1;min-width:150px}
+.lg li{display:flex;align-items:center;gap:8px}.lg li b{margin-left:auto;font-variant-numeric:tabular-nums}
+.lg i{width:10px;height:10px;border-radius:3px;flex:none}
+.lg.row{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12.5px;color:var(--mut)}
+.cols{display:flex;align-items:flex-end;gap:10px;height:190px;padding-top:18px;border-bottom:1px solid var(--line)}
+.col{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;position:relative}
+.col em{font-style:normal;font-size:11.5px;color:var(--mut);margin-bottom:4px;white-space:nowrap}
+.col .stk{width:min(46px,80%);display:flex;flex-direction:column-reverse;gap:2px;min-height:2px}
+.col .stk i{display:block;min-height:2px}.col .stk i:last-child{border-radius:4px 4px 0 0}
+.col span{position:absolute;bottom:-20px;font-size:11.5px;color:var(--mut)}
+.cols+.lg{margin-top:28px}
+.col:hover .stk{filter:brightness(1.1)}
+.hb{display:grid;gap:7px}
+.hb-r{display:grid;grid-template-columns:minmax(60px,110px) 1fr 82px;gap:10px;align-items:center;font-size:13.5px}
+.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-l a{font-weight:700}
+.hb-t{position:relative;height:10px;background:var(--card);border-radius:5px;overflow:visible}
+.hb-t i{display:block;height:100%;border-radius:5px;background:var(--grn)}
+.hb-t i.amb{background:var(--amb)}.hb-t i.red{background:var(--red)}.hb-t i.ok{background:var(--grn)}
+.hb-t.st{display:flex;gap:2px;background:none}.hb-t.st i{border-radius:0}.hb-t.st i:first-child{border-radius:5px 0 0 5px}.hb-t.st i:last-child{border-radius:0 5px 5px 0}
+.hb-t b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);opacity:.55}
+.hb-v{text-align:right;font-variant-numeric:tabular-nums;color:var(--mut);font-size:12.5px;white-space:nowrap}
+.hb-r:hover .hb-t i{filter:brightness(1.08)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 12px}
+.chip{border:1px solid var(--line);background:var(--surf);border-radius:999px;padding:6px 12px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}
+.chip b{margin-left:4px;font-variant-numeric:tabular-nums}.chip.r b{color:var(--red)}
+.chip.on{background:var(--k);color:#fff;border-color:var(--k)}.chip.on.r b{color:#ff8a80}
+.chg{font-size:12px;font-weight:700}.chg.up{color:var(--red)}.chg.dn{color:var(--grn)}
+.big-num{font-size:15px;color:var(--mut);line-height:2}.big-num b{font-size:30px;color:var(--ink)}
+table.todo td:nth-child(3) .note{margin-top:2px}
+@media (max-width:700px){.hb-r{grid-template-columns:70px 1fr 70px}.donut svg{width:120px;height:120px}}
+.tred{color:var(--red)!important}
+@media (max-width:700px){table.todo td::before{display:none!important}table.todo td{padding-top:2px!important;padding-bottom:2px!important}table.todo tr{padding:10px 12px!important}}
