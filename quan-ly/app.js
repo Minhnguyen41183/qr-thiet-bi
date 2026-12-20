@@ -25,7 +25,7 @@ const GROUPS = ['Máy lu rung', 'Máy đào bánh xích', 'Máy khoan cọc nh�
 const EQST = ['Hoạt động', 'Chờ việc', 'Đang sửa chữa', 'Dừng sử dụng'];
 const HST = { L: 'Làm việc', C: 'Chờ việc', H: 'Hỏng', B: 'Bảo dưỡng' };
 const LVL = { red: 'Quá hạn', amb: 'Sắp đến hạn', ok: 'Trong hạn', info: 'Cần nhập', na: 'Không áp dụng' };
-const ROLE = { quan_ly: 'Quản lý', tho: 'Thợ, lái máy', cho_duyet: 'Chờ duyệt' };
+const ROLE = { quan_ly: 'Quản lý', lanh_dao: 'Lãnh đạo (chỉ xem)', tho: 'Thợ, lái máy', cho_duyet: 'Chờ duyệt' };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 const msg = e => (e && (e.message || e.error_description)) || String(e);
@@ -39,7 +39,10 @@ const S = { user: null, prof: null, set: {}, eq: [], byId: {}, byCode: {}, st: {
 const F = { rs: '', q: '', g: '', date: today(), eq: '', from: addD(today(), -365), to: today(), rq: '', ef: '', et: '', tk: '', teq: '', pq: '', pc: '' };
 let V = {};   // dữ liệu tạm của trang đang xem
 let D = {};   // giờ đang nhập dở trên bảng ngày
-const mgr = () => S.prof?.role === 'quan_ly';
+// Lãnh đạo xem như quản lý (kể cả chi phí, báo cáo) nhưng không thêm, sửa, xóa
+const ro = () => S.prof?.role === 'lanh_dao';
+const mgr = () => S.prof?.role === 'quan_ly' || ro();
+const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'print', 'export', 'doc-files', 'logout', 'pend-list', 'tpl']);
 // lọc theo công ty đang chọn (F.co trống = tất cả công ty được xem)
 const coOk = c => !F.co || !c || c === F.co;
 const inCo = id => { const e = S.byId[id]; return !!e && coOk(e.company_id); };
@@ -924,10 +927,10 @@ VIEWS.excel = {
 VIEWS['nguoi-dung'] = {
   async load() { const [pr, cos] = await Promise.all([q(sb.from('tb_members').select('*').order('created_at')), q(sb.from('tb_companies').select('*').order('sort').order('created_at'))]); V = { pr, cos }; },
   draw() {
-    if (!mgr()) return '<p class="pad">Chỉ quản lý mới dùng được trang này.</p>';
+    if (!mgr() || ro()) return '<p class="pad">Chỉ quản lý mới dùng được trang này.</p>';
     const c = cfg();
     return `<h1 class="pad">Người dùng và cài đặt</h1>
-      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Thợ, lái máy</b> xem, nhập giờ, ghi bảo dưỡng và sửa chữa nhưng không xóa được.</p>
+      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Lãnh đạo</b> xem được mọi số liệu, chi phí và báo cáo nhưng không sửa được gì. <b>Thợ, lái máy</b> xem, nhập giờ, ghi bảo dưỡng và sửa chữa nhưng không xóa được.</p>
       ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ...(V.cos.length > 1 ? ['Công ty được xem'] : []), ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>${V.cos.length > 1 ? `<td>${p.id === S.user.id ? '<span class="note">Tất cả</span>' : V.cos.map(c => `<label class="chk"><input type="checkbox" class="mco-${p.id}" value="${c.id}" ${!(p.companies || []).length || p.companies.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</td>` : ''}<td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
       <h2>Công ty</h2><p class="note">Mỗi máy, mã hàng kho và thợ vận hành thuộc một công ty. Chọn công ty ở đầu trang để xem riêng, hoặc "Tất cả công ty" để xem gộp. Bỏ tích công ty ở bảng trên để thợ chỉ thấy máy của công ty mình.</p>
       ${tbl('stack', ['Tên công ty', '#Số máy', ''], V.cos.map(c => `<tr><td><input id="coname-${c.id}" value="${esc(c.name)}" style="min-width:260px"></td><td class="n">${S.allEq.filter(e => e.company_id === c.id).length}</td><td><button class="btn sm" data-act="co-save" data-id="${c.id}">Lưu tên</button></td></tr>`))}
@@ -1117,7 +1120,7 @@ async function render(full) {
   if (full && v.load) { if (!main.dataset.r || main.dataset.r !== location.hash) main.innerHTML = '<p class="note pad">Đang tải…</p>'; try { await v.load(arg); } catch (e) { if (my === seq) main.innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; } }
   if (my !== seq) return;
   const a = document.activeElement, aid = main.contains(a) ? a.id : null, ss = a?.selectionStart, se = a?.selectionEnd;
-  const subs = (SUB[g] || []).filter(x => !x[2] || mgr());
+  const subs = (SUB[g] || []).filter(x => !x[2] || mgr() && !(ro() && x[0] === 'nguoi-dung'));
   main.innerHTML = (subs.length > 1 ? `<div class="subnav scroll no-print">${subs.map(([h, t]) => `<a href="#${h}" ${h === r ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>` : '') + v.draw(arg); main.dataset.r = location.hash;
   $$('table.stack', main).forEach(t => { const h = $$('thead th', t).map(x => x.textContent); $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => { if (h[i] && !td.hasAttribute('colspan')) td.dataset.th = h[i]; })); });
   if (aid) { const el = document.getElementById(aid); if (el) { el.focus(); try { el.setSelectionRange(ss, se); } catch { } } }
@@ -1145,6 +1148,7 @@ document.addEventListener('change', async ev => {
 });
 function askDiscard() { return new Promise(res => { confirmBox('Các số giờ đang nhập của ngày này chưa được lưu. Bỏ qua và chuyển ngày?', async () => res(true)); $('#ov [data-act=close]').addEventListener('click', () => res(false), { once: true }); }); }
 document.addEventListener('submit', async ev => {
+  if (ro()) { ev.preventDefault(); toast('Vai trò Lãnh đạo chỉ xem, không sửa được dữ liệu'); return; }
   if (ev.target.id === 'quick') { ev.preventDefault(); const e = S.byCode[route()[1]], m = $('#qk-m').value, d = $('#qk-date').value;
     if (!m && $('#qk-s').value === 'L') { toast('Nhập số đồng hồ giờ'); return; }
     try { await saveOrQueue('tb_hour_logs', { equipment_id: e.id, log_date: d, meter: m === '' ? null : +m, state: $('#qk-s').value, note: $('#qk-n').value || null, fuel: $('#qk-f').value === '' ? null : +$('#qk-f').value, updated_at: new Date().toISOString() }, 'equipment_id,log_date'); if (navigator.onLine) { toast('Đã lưu giờ'); await loadCore(); await render(true); } } catch (er) { toast(msg(er)); } }
@@ -1156,6 +1160,7 @@ document.addEventListener('click', async ev => {
   if (ev.target.closest('#ov a[href^="#"]')) close();
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const { act, id, k } = b.dataset;
+  if (ro() && !RO_OK.has(act)) { ev.preventDefault(); toast('Vai trò Lãnh đạo chỉ xem, không sửa được dữ liệu'); return; }
   try {
     switch (act) {
       case 'close': close(); break;
@@ -1251,6 +1256,7 @@ async function start(session) {
   try { S.prof = await q(sb.from('tb_members').select('*').eq('id', S.user.id).maybeSingle()); } catch (e) { $('#main').innerHTML = `<p class="err pad">${esc(msg(e))}</p>`; return; }
   $('#who').innerHTML = `<span>${esc(S.prof?.full_name || S.user.email)} · ${ROLE[S.prof?.role] || ''}</span><button data-act="logout">Đăng xuất</button>`;
   if (!S.prof || S.prof.role === 'cho_duyet') { S.prof = null; $('#main').innerHTML = '<div class="login"><h1>Tài khoản đang chờ duyệt</h1><p>Nhờ quản lý vào mục Người dùng để cấp quyền cho bạn, sau đó tải lại trang.</p></div>'; return; }
+  document.body.classList.toggle('ro', ro());
   $('#nav').hidden = false; $$('#nav [data-mgr]').forEach(a => a.hidden = !mgr()); $$('#nav [data-tho]').forEach(a => a.hidden = mgr());
   try { await loadCore(); } catch (e) { $('#main').innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; }
   flushQueue();
