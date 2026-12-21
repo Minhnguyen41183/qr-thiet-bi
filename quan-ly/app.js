@@ -472,10 +472,10 @@ function bm02Rows(a, z) {
   }).sort((x, y) => (x.e.site || '').localeCompare(y.e.site || '') || (x.e.code || '').localeCompare(y.e.code || ''));
 }
 async function xlsTT() {
-  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 16, R = bm02Rows(a, z), [yy, mm] = z.split('-');
-  const ws = xlSheet(wb, 'BM02', [5, 9, 10, 26, 9, 14, 20, 30, 13, 9, 9, 13, 20, 13, 18, 28]);
-  xlHead(ws, nc, `BẢNG TỔNG HỢP TÌNH TRẠNG THIẾT BỊ\nTháng ${+mm} Năm ${yy}`, `Mã hiệu: BM.02_FECON-QLMMTB\nTừ ${fd(a)} đến ${fd(z)}`, 2);
-  xlCell(ws, 3, 2, 'Công ty/Đơn vị: ' + (cfg().company || '')); xlCell(ws, 3, 10, 'Ngày cập nhật:'); xlCell(ws, 3, 11, xd(z), { fmt: 'dd/mm/yyyy' });
+  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 16, R = bm02Rows(a, z), [yy, mm] = z.split('-'); await xlLogos(wb);
+  const ws = xlSheet(wb, 'BM02', [5, 12, 11, 26, 9, 14, 20, 30, 13, 9, 9, 13, 20, 13, 18, 28]);
+  xlHead(ws, nc, `BẢNG TỔNG HỢP TÌNH TRẠNG THIẾT BỊ\nTháng ${+mm} Năm ${yy}`, `Mã hiệu: BM.02_FECON-QLMMTB\nTừ ${fd(a)} đến ${fd(z)}`, 2, 'fecon', 32);
+  xlMerge(ws, 3, 2, 3, 8, 'Công ty/Đơn vị: ' + (cfg().company || ''), { b: false }); xlCell(ws, 3, 10, 'Ngày cập nhật:', { b: false }); xlCell(ws, 3, 11, xd(z), { fmt: 'dd/mm/yyyy', b: false }); ws.getRow(3).height = 20;
   const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' };
   ['TT', 'Mã Tài sản', 'Mã thiết bị', 'Tên thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Tình trạng hoạt động', 'Tình trạng kỹ thuật', 'Mức độ tuân thủ Vệ sinh bảo trì Ca\n(theo Nhật trình máy)', null, null, 'Tình trạng sử dụng/ dừng chờ', 'Đề xuất\n(sửa chữa/ cho thuê/ thanh lý…)', 'Chi phí (Dự kiến)', 'Thời gian (Dự kiến)', 'Ghi chú'].forEach((t, i) => { if (t != null) xlMerge(ws, 4, i + 1, 5, i + 1, t, H); });
   xlMerge(ws, 4, 10, 4, 11, 'Hình ảnh', H); xlCell(ws, 5, 10, 'Tổng thể', H); xlCell(ws, 5, 11, 'Chi tiết', H); ws.getRow(4).height = 30; ws.getRow(5).height = 30;
@@ -613,12 +613,33 @@ const xb = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: '
 function xlCell(ws, r, c, v, o = {}) { const x = ws.getCell(r, c); x.value = v ?? null; x.font = { ...XF, ...(o.font || {}) }; x.alignment = { vertical: 'middle', wrapText: true, ...(o.al || {}) }; if (o.b !== false) x.border = xb; if (o.fmt) x.numFmt = o.fmt; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
 function xlMerge(ws, r1, c1, r2, c2, v, o = {}) { if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2); const x = xlCell(ws, r1, c1, v, o); if (o.b !== false) for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) ws.getCell(r, c).border = xb; return x; }
 const xd = s => s ? pd(s) : null;
-// tiêu đề biểu mẫu: ô trái "BIỂU MẪU", giữa tên, phải mã số
-function xlHead(ws, nc, title, code, h = 3) {
-  xlMerge(ws, 1, 1, h, 3, cfg().company || 'FCIC', { font: { bold: true, size: 10 }, al: { horizontal: 'center' } });
+// logo theo đúng biểu mẫu: fecon (FECON - Thấu hiểu lòng đất...), ic (FECON IC lớn, KH BD), ics (FECON IC nhỏ, ĐNVT)
+const LOGO_F = { fecon: ['logo/fecon.png', 'png', 355 / 124], ic: ['logo/fecon-ic.jpg', 'jpeg', 1080 / 583], ics: ['logo/fecon-ic-s.jpg', 'jpeg', 336 / 251] }, LOGO_B64 = {};
+let XL_LOGO = {}, XL_WB = null;
+async function xlLogos(wb) {
+  XL_LOGO = {}; XL_WB = wb;
+  await Promise.all(Object.entries(LOGO_F).map(async ([k, [u, ext]]) => { try {
+    if (!LOGO_B64[k]) { const r = await fetch(u + '?v=1'); if (!r.ok) throw 0; const b = new Uint8Array(await r.arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode.apply(null, b.subarray(i, i + 8192)); LOGO_B64[k] = btoa(t); }
+  } catch (e) { } }));
+}
+// đặt logo vừa khung ô (c1..c2, r1..r2), canh giữa; trả về false nếu chưa có logo
+function xlPic(ws, k, c1, r1, c2, r2, pad = 4) {
+  if (XL_LOGO[k] == null && LOGO_B64[k] && XL_WB) XL_LOGO[k] = XL_WB.addImage({ base64: LOGO_B64[k], extension: LOGO_F[k][1] });
+  if (XL_LOGO[k] == null) return false;
+  const cw = c => (ws.getColumn(c).width || 9) * 7 + 5, rh = r => (ws.getRow(r).height || 15) * 4 / 3;
+  let W = 0, H = 0; for (let c = c1; c <= c2; c++) W += cw(c); for (let r = r1; r <= r2; r++) H += rh(r);
+  const ar = LOGO_F[k][2]; let w = W - 2 * pad, h = w / ar; if (h > H - 2 * pad) { h = H - 2 * pad; w = h * ar; }
+  // đổi vị trí px sang toạ độ ô (số thực) để canh giữa
+  const toCol = x => { let c = c1; while (c <= c2 && x > cw(c)) { x -= cw(c); c++; } return c - 1 + x / cw(c); }, toRow = y => { let r = r1; while (r <= r2 && y > rh(r)) { y -= rh(r); r++; } return r - 1 + y / rh(r); };
+  ws.addImage(XL_LOGO[k], { tl: { col: toCol((W - w) / 2), row: toRow((H - h) / 2) }, ext: { width: w, height: h }, editAs: 'oneCell' });
+  return true;
+}
+// tiêu đề biểu mẫu: ô trái logo, giữa tên, phải mã số
+function xlHead(ws, nc, title, code, h = 3, logo = 'fecon', rh = 22) {
+  for (let r = 1; r <= h; r++) ws.getRow(r).height = rh;
+  xlMerge(ws, 1, 1, h, 3, LOGO_B64[logo] ? null : cfg().company || 'FCIC', { font: { bold: true, size: 10 }, al: { horizontal: 'center' } }); xlPic(ws, logo, 1, 1, 3, h);
   xlMerge(ws, 1, 4, h, nc - 3, title, { font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
   xlMerge(ws, 1, nc - 2, h, nc, code, { font: { size: 9 }, al: { horizontal: 'left' } });
-  for (let r = 1; r <= h; r++) ws.getRow(r).height = 22;
 }
 function xlSign(ws, r, nc, names, date) {
   if (date) xlMerge(ws, r++, Math.max(1, nc - 4), r - 1, nc, date, { b: false, font: { italic: true }, al: { horizontal: 'center' } });
@@ -629,10 +650,10 @@ function xlSign(ws, r, nc, names, date) {
 const vnDate = s => `Hà Nội, ngày ${s.slice(8, 10)} tháng ${s.slice(5, 7)} năm ${s.slice(0, 4)}`;
 
 async function xlsPlan(p) {
-  toast('Đang lập file…'); await exjLib(); const P = planRows(p, F.klive), rows = sortPlan(P.rows), wb = new ExcelJS.Workbook();
+  toast('Đang lập file…'); await exjLib(); const P = planRows(p, F.klive), rows = sortPlan(P.rows), wb = new ExcelJS.Workbook(); await xlLogos(wb);
   // KH BDĐK
   const ws = xlSheet(wb, 'KH BD T' + +p.slice(5, 7), [6, 11, 34, 9, 16, 7, 12, 11, 12, 7, 11, 12, 12, 10, 18, 12]), nc = 16;
-  xlHead(ws, nc, `KẾ HOẠCH BẢO DƯỠNG ĐỊNH KỲ\n${perTxt(p)}`, 'Mã số: BM/QT-QLTB-01-07A\nLần ban hành: 01');
+  xlHead(ws, nc, `KẾ HOẠCH BẢO DƯỠNG ĐỊNH KỲ\n${perTxt(p)}`, 'Mã số: BM/QT-QLTB-01-07A\nLần ban hành: 01', 3, 'ic');
   const h1 = 5, H = ['STT', 'Mã TB', 'Tên máy móc thiết bị', 'Đơn vị sử dụng', 'Vị trí XMTB'];
   H.forEach((t, i) => xlMerge(ws, h1, i + 1, h1 + 1, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
   xlMerge(ws, h1, 6, h1, 8, 'Kỳ bảo dưỡng gần nhất', { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' });
@@ -654,6 +675,7 @@ async function xlsPlan(p) {
     const s = xlSheet(wb, 'ĐNVT ' + site, [5, 14, 30, 11, 7, 34, 12, 8, 10, 10, 10, 22], false), n = 12, pp = ppl[site] || {};
     xlMerge(s, 1, 1, 1, n, 'ĐỀ NGHỊ CUNG CẤP VẬT TƯ PHỤ TÙNG', { b: false, font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
     xlMerge(s, 2, 1, 2, n, 'Số: ………/TB', { b: false, al: { horizontal: 'center' } });
+    s.getRow(1).height = 30; s.getRow(2).height = 24; xlPic(s, 'ics', 1, 1, 2, 2, 2);
     [[`Kính gửi: Tổng giám đốc ${cfg().company || 'công ty'}`], [' * Đơn vị đề nghị: Phòng Quản lý thiết bị'], [` * Người đề nghị: ${pp.name || '……………'}`, `Chức vụ: ${pp.title || '……'}`], [` * Nội dung đề nghị: Cung cấp vật tư bảo dưỡng thiết bị của Dự án ${site}`], [` * Thời gian thực hiện: Tháng ${+p.slice(5, 7)} - ${p.slice(0, 4)}`]].forEach(([a, b], i) => { xlMerge(s, 4 + i, 1, 4 + i, b ? 7 : n, a, { b: false, font: { bold: i === 0 } }); if (b) xlMerge(s, 4 + i, 8, 4 + i, n, b, { b: false }); });
     const hr = 10; ['TT', 'Dự án', 'Tên thiết bị', 'Mã thiết bị', 'Cấp BD', 'Tên vật tư', 'Tương đương', 'Đơn vị', 'SL cần cho đợt này', 'SL tồn đợt trước', 'SL xin nhập đợt này', 'Ghi chú'].forEach((t, i) => xlCell(s, hr, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); s.getRow(hr).height = 45;
     let y = hr + 1;
@@ -672,7 +694,7 @@ async function xlsPlan(p) {
 async function saveXlsx(wb, name) { const b = await wb.xlsx.writeBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Đã xuất ' + name); }
 
 async function xlsD6() {
-  toast('Đang lập file…'); await exjLib(); const E = forecast(6), mons = Array.from({ length: 6 }, (_, i) => perAdd(today().slice(0, 7), i)), wb = new ExcelJS.Workbook();
+  toast('Đang lập file…'); await exjLib(); const E = forecast(6), mons = Array.from({ length: 6 }, (_, i) => perAdd(today().slice(0, 7), i)), wb = new ExcelJS.Workbook(); await xlLogos(wb);
   const ws = xlSheet(wb, 'KH BD 6 tháng', [6, 11, 34, 16, 9, ...mons.map(() => 16)]), nc = 5 + mons.length;
   xlHead(ws, nc, `DỰ BÁO KẾ HOẠCH BẢO DƯỠNG 6 THÁNG\n${perTxt(mons[0])} đến ${perTxt(mons[5]).toLowerCase()}`, `Lập ngày ${fd(today())}\nTheo giờ chạy TB 3 tháng`);
   ['STT', 'Mã TB', 'Tên máy', 'Vị trí', 'Giờ/ngày', ...mons.map(mo => 'Tháng ' + +mo.slice(5) + '/' + mo.slice(0, 4))].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
@@ -691,7 +713,7 @@ async function xlsD6() {
   await saveXlsx(wb, `KH BD 6 thang (${+mons[0].slice(5)}.${mons[0].slice(0, 4)}).xlsx`);
 }
 async function xlsGS(p) {
-  toast('Đang lập file…'); await exjLib(); const R = superRows(p), s = supSum(R), wb = new ExcelJS.Workbook(), nc = 12;
+  toast('Đang lập file…'); await exjLib(); const R = superRows(p), s = supSum(R), wb = new ExcelJS.Workbook(), nc = 12; await xlLogos(wb);
   const ws = xlSheet(wb, 'BC BD tháng T' + +p.slice(5, 7), [6, 11, 32, 11, 9, 12, 12, 11, 11, 10, 11, 30]);
   xlHead(ws, nc, `BÁO CÁO THEO DÕI GIÁM SÁT BẢO DƯỠNG\nTháng ${p.slice(5, 7)}/${p.slice(0, 4)}`, 'Mã hiệu: FMS-BM.03_FECON-QLMMTB');
   ['STT', 'Mã TB', 'Tên thiết bị', 'Số giờ chạy máy', 'Cấp bảo dưỡng', 'Thời gian BD dự kiến', 'Thời gian BD thực tế', 'Thời gian trễ lịch BD (ngày)', 'Phiếu nghiệm thu (Có/Ko)', 'Kiểm tra (Ban TB)', 'Số giờ trễ lịch BD (giờ)', 'Ghi chú'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); ws.getRow(5).height = 48;
@@ -704,7 +726,7 @@ async function xlsGS(p) {
   await saveXlsx(wb, `BC BD thang T${+p.slice(5)}.${p.slice(0, 4)}.xlsx`);
 }
 async function xlsSC() {
-  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), vat = (+(F.kvat ?? 8) || 0) / 100, wb = new ExcelJS.Workbook(), nc = 16;
+  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), vat = (+(F.kvat ?? 8) || 0) / 100, wb = new ExcelJS.Workbook(), nc = 16; await xlLogos(wb);
   const R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z), open = (V.rep || []).filter(r => r.status !== 'xong');
   const ws = xlSheet(wb, 'BM03', [5, 11, 28, 9, 14, 34, 10, 11, 12, 7, 7, 13, 11, 13, 9, 13]);
   xlHead(ws, nc, `KẾ HOẠCH VÀ BÁO CÁO THEO DÕI CÔNG TÁC BẢO DƯỠNG/ SỬA CHỮA MÁY MÓC THIẾT BỊ\n(Từ ngày ${fd(a)} đến ${fd(z)})`, 'Mã hiệu: BM.03_FECON-QLMMTB');
@@ -730,7 +752,7 @@ async function xlsSC() {
   await saveXlsx(wb, `BM03 ${fd(a).replace(/\//g, '.')}-${fd(z).replace(/\//g, '.')}.xlsx`);
 }
 async function xlsCB() {
-  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 11;
+  toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 11; await xlLogos(wb);
   const R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && S.byId[r.equipment_id]?.grp !== 'Chi phí chung');
   const ws = xlSheet(wb, 'TB-BM02', [6, 12, 28, 11, 11, 16, 20, 42, 13, 16, 16]);
   xlHead(ws, nc, `BÁO CÁO CẢNH BÁO AN TOÀN THIẾT BỊ\n(Từ ngày ${fd(a)} đến ${fd(z)})`, 'Mã hiệu: FMS-BM.02_FECON-QLMMTB');
