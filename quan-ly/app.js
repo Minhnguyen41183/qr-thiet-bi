@@ -439,34 +439,40 @@ function rateOf(id, D) {
     const x = a[0], y = a[a.length - 1], d = diff(x.log_date, y.log_date) - holIn(addD(x.log_date, 1), y.log_date), h = +y.meter - +x.meter; if (d >= 7 && h > 0) return h / d; }
   return 0;
 }
+// KH bảo dưỡng tháng: giờ trung bình/ngày của 30 ngày làm việc (bỏ ngày lễ, Tết) trước ngày lập; thiếu số liệu thì dùng cách tính dài hơn ở trên
+function rate30(id, D) {
+  let a = D, n = 0; while (n < 30) { a = addD(a, -1); if (!isHol(a)) n++; }
+  const L = (V.hlBy?.[id] || []).filter(l => l.log_date <= D && +l.meter > 0), y = L[L.length - 1];
+  const x = [...L].reverse().find(l => l.log_date <= a) || L.find(l => l.log_date > a);
+  if (y && x && x !== y) { const d = diff(x.log_date, y.log_date) - holIn(addD(x.log_date, 1), y.log_date), h = +y.meter - +x.meter; if (d >= 7 && h >= 0) return h / d; }
+  return rateOf(id, D);
+}
 // tình trạng bảo dưỡng của máy tại ngày D
-function pmAt(e, D) {
+function pmAt(e, D, r30) {
   const ms = (V.mtBy?.[e.id] || []).filter(m => m.done_date <= D), last = ms[ms.length - 1];
   const L = (V.hlBy?.[e.id] || []).filter(l => l.log_date <= D && +l.meter > 0);
   const H = last ? +last.meter : (+e.pm0 || 0), cur = Math.max(L.length ? +L[L.length - 1].meter : 0, last && last.done_date === D ? H : 0) || H;
   const lastCap = last?.cap || (last ? (+last.level >= 500 ? 'C2' : 'C1') : 'C2'), cap = lastCap === 'C1' ? 'C2' : 'C1';
-  const iv = +e.pm_interval || 250, due = H + iv, used = cur - H, remain = due - cur, rate = rateOf(e.id, D);
+  const iv = +e.pm_interval || 250, due = H + iv, used = cur - H, remain = due - cur, rate = r30 ? rate30(e.id, D) : rateOf(e.id, D);
   const dueDate = remain <= 0 ? D : rate > 0 ? runAdd(D, Math.ceil(remain / rate)) : null;
   return { e, site: e.site, last_date: last?.done_date || null, last_meter: last ? H : (e.pm0 != null ? H : null), last_cap: last ? lastCap : null, cur_meter: L.length || last ? cur : null, cap, iv, due_meter: due, used, remain, rate, due_date: e.pm_note ? null : dueDate, note: e.pm_note || capTxt(cap) };
 }
 const inPlan = e => e.grp !== 'Chi phí chung' && (e.use_unit || V.capEq?.has(e.id) || V.kitBy?.[e.id]);
 // danh sách kế hoạch của kỳ p: đã chốt thì lấy bản chốt, chưa thì tính theo số liệu
+const planD = p => { const d = F.kd && F.kd.slice(0, 7) >= perAdd(p, -1) && F.kd.slice(0, 7) <= p ? F.kd : planDate(p); return d < today() ? d : today(); };
 function planRows(p, live) {
   const saved = (V.plans || []).filter(x => x.period === p && inCo(x.equipment_id));
-  if (saved.length && !live) return { saved: true, D: saved[0].plan_date, rows: saved.map(x => ({ ...x, e: S.byId[x.equipment_id], used: x.cur_meter != null && x.last_meter != null ? x.cur_meter - x.last_meter : null })).filter(x => x.e) };
-  const D = planDate(p) < today() ? planDate(p) : today();
+  // tháng chưa bắt đầu: chỉ cố định khi Quản lý đã tự bấm chốt; bản tạo khi nạp dữ liệu cũ (không có người chốt) thì tính theo số mới
+  const fixed = saved.length && (saved.some(x => x.chot_at) || p + '-01' <= today());
+  if (fixed && !live) return { saved: true, D: saved[0].plan_date, rows: saved.map(x => ({ ...x, e: S.byId[x.equipment_id], used: x.cur_meter != null && x.last_meter != null ? x.cur_meter - x.last_meter : null })).filter(x => x.e) };
+  const D = planD(p);
   return { saved: false, D, rows: S.eq.filter(inPlan).map(e => pmFor(e, D, p)).filter(Boolean) };
 }
-// lần bảo dưỡng rơi vào kỳ p: lần đến hạn trước đầu kỳ (còn trong tháng lập KH) coi như làm ở kỳ trước, tính tiếp lần sau, đổi cấp C1/C2.
-// Máy đã quá giờ lúc lập KH vẫn đưa vào (báo quá hạn); máy không có lần nào trong kỳ thì không đưa vào kế hoạch tháng.
+// KH tháng p lập tại ngày D theo giờ thực tế: máy đã quá giờ, hoặc ngày đến hạn dự kiến (giờ còn lại ÷ giờ TB 30 ngày làm việc) không muộn hơn cuối tháng p.
+// Máy đến hạn những ngày cuối tháng lập mà chưa làm vẫn có tên (chưa đủ giờ thì tự sang tháng sau); máy dừng, chưa có giờ vẫn liệt kê.
 function pmFor(e, D, p) {
-  const r = pmAt(e, D); if (e.pm_note || r.cur_meter == null || r.cur_meter >= r.due_meter || !(r.rate > 0)) return r;
-  const a = p + '-01', z = perEnd(p); let { due_meter: due, cap, due_date: dd } = r, k = 0;
-  // kỳ trước đã chốt mà máy không có trong đó thì lần đến hạn cuối tháng trước chưa được lên kế hoạch: giữ lại ở kỳ này
-  const pp = (V.plans || []).filter(x => x.period === perAdd(p, -1)); if (dd && dd < a && pp.length && !pp.some(x => x.equipment_id === e.id)) return r;
-  while (dd && dd < a && k++ < 40) { due += r.iv; cap = cap === 'C1' ? 'C2' : 'C1'; dd = runAdd(D, Math.ceil((due - r.cur_meter) / r.rate)); }
-  if (!dd || dd > z) return null;
-  return k ? { ...r, cap, due_meter: due, remain: due - r.cur_meter, due_date: dd, note: e.pm_note || capTxt(cap), roll: k } : r;
+  const r = pmAt(e, D, true); if (e.pm_note || r.cur_meter == null || r.cur_meter >= r.due_meter || !(r.rate > 0) || !r.due_date) return r;
+  return r.due_date <= perEnd(p) ? r : null;
 }
 const sortPlan = rows => rows.slice().sort((a, b) => (!!a.e.pm_note - !!b.e.pm_note) || String(a.site || '').localeCompare(String(b.site || ''), 'vi') || String(a.e.code).localeCompare(String(b.e.code)));
 // đề nghị vật tư: theo dự án, từng máy, từng vật tư
@@ -551,7 +557,7 @@ VIEWS['ke-hoach-bd'] = {
   draw() {
     const t = KT[F.kt] ? F.kt : 'kh', p = F.kp || defPer(), m = mgr() && !ro();
     const tabs = `<div class="bar tabs">${Object.entries(KT).filter(([k]) => mgr() || ['kh', 'vt', 'd6'].includes(k)).map(([k, v]) => `<button class="btn sm ${k === t ? 'y' : 'ghost'}" data-act="kt" data-k="${k}" title="${esc(KTD[k])}">${v}</button>`).join('')}</div><p class="note">${esc(KTD[t] || '')}</p>`;
-    const perSel = `<label>Kỳ kế hoạch<input type="month" id="f-kp" data-f="kp" data-load="1" value="${p}"></label>`;
+    const perSel = `<label>Kỳ kế hoạch<input type="month" id="f-kp" data-f="kp" data-load="1" value="${p}"></label>${t === 'kh' || t === 'vt' ? `<label>Ngày lập (số giờ tính đến ngày này)<input type="date" id="f-kd" data-f="kd" max="${today()}" value="${planD(p)}"></label>` : ''}`;
     let body = '';
     if (t === 'kh' || t === 'vt') {
       const P = planRows(p, F.klive), rows = sortPlan(P.rows);
@@ -563,7 +569,7 @@ VIEWS['ke-hoach-bd'] = {
           <div class="cards"><div class="card"><div class="note">Máy trong kế hoạch</div><b>${rows.length}</b></div><div class="card amb"><div class="note">Đến hạn trong ${perTxt(p).toLowerCase()}</div><b>${due.length}</b>${sum(due, r => r.cap === 'C2')} lần C2 · ${sum(due, r => r.cap === 'C1')} lần C1</div><div class="card red"><div class="note">Đã quá giờ bảo dưỡng</div><b>${over.length}</b></div><div class="card"><div class="note">Dừng chờ, sửa chữa, thanh lý</div><b>${rows.filter(r => r.e.pm_note).length}</b></div></div>
           ${tbl('stack scroll', ['STT', 'Mã TB', 'Tên máy (lái máy)', 'Đơn vị', 'Vị trí', 'Cấp gần nhất', 'Ngày', '#Giờ lúc BD', '#Giờ lúc lập KH', 'Cấp KH', '#Giờ làm BD', '#Đã chạy', 'Dự kiến', 'Ghi chú', ''], rows.map((r, i) => { const ov = r.cur_meter != null && r.due_meter != null && r.cur_meter >= r.due_meter;
             return `<tr><td>${i + 1}</td><td><a href="#tb-${encodeURIComponent(r.e.code)}">${esc(r.e.code)}</a></td><td>${esc(r.e.name)}${r.e.operator ? ` <span class="note">(${esc(r.e.operator)})</span>` : ''}</td><td>${esc(r.e.use_unit || '')}</td><td>${esc(r.site || '')}</td><td>${esc(r.last_cap || '')}</td><td>${fd(r.last_date)}</td><td class="n">${r.last_meter != null ? nf(r.last_meter) : ''}</td><td class="n">${r.cur_meter != null ? nf(r.cur_meter) : ''}</td><td><b>${esc(r.cap || '')}</b></td><td class="n">${nf(r.due_meter)}${unitOf(r.e) === 'km' ? ' km' : ''}</td><td class="n">${r.used != null ? nf(r.used) : ''}</td><td>${r.e.pm_note ? '' : ov ? pill('red', 'Quá ' + nf(r.cur_meter - r.due_meter)) : r.due_date ? fd(r.due_date) : '<span class="note">chưa có giờ</span>'}</td><td>${esc(r.note || '')}</td><td>${m ? `<button class="btn sm ghost" data-act="kit" data-id="${r.e.id}">Vật tư (${(V.kitBy?.[r.e.id] || []).length})</button>` : ''}</td></tr>`; }))}
-          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày 3 tháng gần nhất, bỏ qua các ngày nghỉ lễ, Tết (sửa ở Quản trị).</p>`;
+          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày của 30 ngày làm việc trước ngày lập, bỏ qua các ngày nghỉ lễ, Tết (sửa ở Quản trị). Máy vào kế hoạch khi đã quá giờ hoặc dự kiến đến hạn trước hết tháng kế hoạch; máy chưa đủ giờ cuối tháng này thì tự sang tháng sau. Đổi ngày lập để xem, xuất kế hoạch theo số giờ đến ngày đó.</p>`;
       } else {
         const G = reqRows(p, rows), ppl = cfg().pm_people || {};
         body = `${info}<div class="bar">${perSel}${btns}${m ? `<button class="btn y" data-act="vt-save" data-k="${p}">Lưu tồn, ghi chú</button>` : ''}</div>
@@ -632,7 +638,7 @@ VIEWS['ke-hoach-bd'] = {
 };
 
 async function khSave(p) {
-  const P = planRows(p, true), rows = P.rows.map(r => ({ period: p, plan_date: P.D, equipment_id: r.e.id, site: r.site || null, last_date: r.last_date, last_meter: r.last_meter, last_cap: r.last_cap, cur_meter: r.cur_meter, cap: r.cap, iv: r.iv, due_meter: r.due_meter, due_date: r.due_date, note: r.note || null }));
+  const P = planRows(p, true), rows = P.rows.map(r => ({ period: p, plan_date: P.D, chot_at: new Date().toISOString(), chot_by: S.prof?.full_name || S.user?.email || null, equipment_id: r.e.id, site: r.site || null, last_date: r.last_date, last_meter: r.last_meter, last_cap: r.last_cap, cur_meter: r.cur_meter, cap: r.cap, iv: r.iv, due_meter: r.due_meter, due_date: r.due_date, note: r.note || null }));
   // xóa bản chốt cũ của kỳ cho mọi máy đang xem (kể cả máy không còn lần bảo dưỡng nào trong kỳ), rồi ghi bản mới
   const ids = S.eq.map(e => e.id); for (let i = 0; i < ids.length; i += 200) await q(sb.from('tb_pm_plan').delete().eq('period', p).in('equipment_id', ids.slice(i, i + 200)));
   if (rows.length) await q(sb.from('tb_pm_plan').insert(rows));
