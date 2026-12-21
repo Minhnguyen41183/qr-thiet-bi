@@ -325,7 +325,7 @@ VIEWS.tb = {
 
 const rTotal = r => (+r.labor_cost || 0) + sum(r.repair_items || [], i => i.qty * i.unit_price);
 function repTable(rp, showEq) {
-  return tbl('stack', ['Ngày', ...(showEq ? ['Thiết bị'] : []), 'Trạng thái', 'Nội dung', '#Đồng hồ', ...(mgr() ? ['#Chi phí'] : []), ''], rp.map(r => `<tr><td>${fd(r.repair_date)}</td>${showEq ? `<td>${eqName(r.equipment_id)}</td>` : ''}<td>${pill(RSL[r.status] || 'ok', RST[r.status] || 'Đã xong')}${r.reported_by ? `<div class="note">${esc(r.reported_by)}</div>` : ''}</td><td><b>${esc(r.title)}</b>${r.workshop ? `<div class="note">${esc(r.workshop)}${+r.down_days ? ' · dừng máy ' + nf(r.down_days, 1) + ' ngày' : ''}</div>` : ''}
+  return tbl('stack', ['Ngày', ...(showEq ? ['Thiết bị'] : []), 'Trạng thái', 'Nội dung', '#Đồng hồ', ...(mgr() ? ['#Chi phí'] : []), ''], rp.map(r => `<tr><td>${fd(r.repair_date)}</td>${showEq ? `<td>${eqName(r.equipment_id)}</td>` : ''}<td>${pill(RSL[r.status] || 'ok', RST[r.status] || 'Đã xong')}${r.reported_by ? `<div class="note">${esc(r.reported_by)}</div>` : ''}</td><td><b>${esc(r.title)}</b>${r.workshop || r.site ? `<div class="note">${esc([r.site, r.workshop].filter(Boolean).join(' · '))}${+r.down_days ? ' · dừng máy ' + nf(r.down_days, 1) + ' ngày' : ''}</div>` : ''}
     ${(r.repair_items || []).length ? `<details><summary>${r.repair_items.length} phụ tùng, vật tư</summary><ul>${r.repair_items.map(i => `<li>${esc(i.part_name)}${i.part_code ? ' (' + esc(i.part_code) + ')' : ''}: ${nf(i.qty, 2)} ${esc(i.unit || '')}${mgr() ? ' × ' + vnd(i.unit_price) : ''}</li>`).join('')}${+r.labor_cost && mgr() ? `<li>Nhân công: ${vnd(r.labor_cost)}</li>` : ''}</ul></details>` : ''}</td>
     <td class="n">${r.meter != null ? nf(r.meter) : ''}</td>${mgr() ? `<td class="n"><b>${vnd(rTotal(r))}</b><div>${pill(...(APR[r.approval] || APR.cho))}</div>${r.approved_by && r.approval !== 'cho' ? `<div class="note">${esc(r.approved_by)}${r.approve_note ? ': ' + esc(r.approve_note) : ''}</div>` : ''}</td>` : ''}<td>${mgr() && r.approval !== 'duyet' && rTotal(r) ? `<button class="btn sm y" data-act="approve" data-id="${r.id}">Duyệt</button> ` : ''}<button class="btn sm ghost" data-act="edit-rep" data-id="${r.id}">Sửa</button>${mgr() ? ` <button class="btn sm del" data-act="del-row" data-t="tb_repairs" data-id="${r.id}">Xóa</button>` : ''}</td></tr>`));
 }
@@ -697,7 +697,7 @@ VIEWS['cong-trinh'] = {
     const a = F.ef, b = F.et;
     const [logs, rp, mt] = await Promise.all([
       all('tb_hour_logs', 'equipment_id,log_date,meter,fuel,site', x => x.gte('log_date', addD(a, -60)).lte('log_date', b).order('log_date')),
-      all('tb_repairs', 'equipment_id,repair_date,labor_cost,approval,repair_items:tb_repair_items(qty,unit_price)', x => x.gte('repair_date', a).lte('repair_date', b)),
+      all('tb_repairs', 'equipment_id,repair_date,labor_cost,approval,site,repair_items:tb_repair_items(qty,unit_price)', x => x.gte('repair_date', a).lte('repair_date', b)),
       all('tb_maintenance', 'equipment_id,done_date,cost', x => x.gte('done_date', a).lte('done_date', b))]);
     V = { logs, rp, mt, a, b };
   },
@@ -711,7 +711,7 @@ VIEWS['cong-trinh'] = {
       for (const l of a2) { if (l.log_date >= a) { const [x, y] = cell(l.site, eid); const h = prev != null && l.meter != null && l.meter >= prev && l.meter - prev <= 24 * 31 ? l.meter - prev : 0;
           const L = +l.fuel || 0; x.H += h; y.H += h; x.L += L; y.L += L; const i = h * (+e.rate_hour || 0); x.I += i; y.I += i; }
         if (l.meter != null) prev = +l.meter; } }
-    rp.filter(r => inCo(r.equipment_id)).forEach(r => { const [x, y] = cell(siteAt(r.equipment_id, r.repair_date), r.equipment_id), v = rTotal(r); x.R += v; y.R += v; });
+    rp.filter(r => inCo(r.equipment_id)).forEach(r => { const [x, y] = cell(r.site || siteAt(r.equipment_id, r.repair_date), r.equipment_id), v = rTotal(r); x.R += v; y.R += v; });
     mt.filter(m => inCo(m.equipment_id)).forEach(m => { const [x, y] = cell(siteAt(m.equipment_id, m.done_date), m.equipment_id), v = +m.cost || 0; x.M += v; y.M += v; });
     const fp = c.fuel_price, rows = Object.values(by).sort((p, q2) => (q2.R + q2.M + q2.L * fp) - (p.R + p.M + p.L * fp));
     const tot = k => sum(rows, x => x[k]);
@@ -738,7 +738,7 @@ const XS = {
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
   BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (giờ)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
-  SuaChua: [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']],
+  SuaChua: [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['site', 'Công trường, dự án'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']],
   NhapXuatKho: [['code', 'Số phiếu'], ['doc_date', 'Ngày'], ['kind', 'Loại (N/X)'], ['partner', 'Bên giao, người nhận'], ['site', 'Công trường'], ['part_code', 'Mã hàng'], ['part_name', 'Tên hàng'], ['category', 'Loại hàng'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['unit_price', 'Đơn giá'], ['eq', 'Mã TB nhận (khi xuất)'], ['note', 'Ghi chú']],
 };
 const EX = {
@@ -858,7 +858,7 @@ async function exportAll(from, to) {
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
     BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.level, x.items, +x.cost, x.done_by]),
     KiemDinh_BaoHiem: c.map(x => [code(x.equipment_id), x.kind, x.number, x.issuer, dt(x.issue_date), dt(x.expiry_date), +x.cost]),
-    SuaChua: r.flatMap(x => { const it = x.repair_items?.length ? x.repair_items : [{}]; return it.map((i, k) => [code(x.equipment_id), dt(x.repair_date), x.meter == null ? null : +x.meter, x.title, i.part_name, i.part_code, i.qty == null ? null : +i.qty, i.unit, i.unit_price == null ? null : +i.unit_price, k ? null : +x.labor_cost || 0, k ? '' : x.workshop, k ? null : x.down_days, k ? '' : x.note]); }),
+    SuaChua: r.flatMap(x => { const it = x.repair_items?.length ? x.repair_items : [{}]; return it.map((i, k) => [code(x.equipment_id), dt(x.repair_date), x.meter == null ? null : +x.meter, x.title, i.part_name, i.part_code, i.qty == null ? null : +i.qty, i.unit, i.unit_price == null ? null : +i.unit_price, k ? null : +x.labor_cost || 0, k ? '' : x.workshop, k ? '' : x.site, k ? null : x.down_days, k ? '' : x.note]); }),
     NhapXuatKho: (() => { const byP = Object.fromEntries((stock || []).map(x => [x.id, x])); return (kmv || []).map(x => { const p = byP[x.part_id] || {}, d = x.doc || {}; return [d.doc_no || '', dt(x.move_date), x.qty < 0 ? 'X' : 'N', d.partner || x.receiver || '', d.site || '', p.code, p.name, p.category, p.unit, Math.abs(+x.qty), x.unit_price == null ? null : +x.unit_price, x.equipment_id ? code(x.equipment_id) : '', x.note]; }); })(),
   };
   const sheet = (name, heads, rowsD, fmtOf) => { const s = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }], properties: { tabColor: { argb: K } } });
@@ -892,9 +892,9 @@ async function parseImport(file) {
   for (const r of sc.filter(ok)) {
     const d = xdate(r.repair_date), t = String(r.title || '').trim() || 'Sửa chữa'; if (!d) { err.push(`Sửa chữa của ${r.code}: ngày không hợp lệ`); continue; }
     const key = String(r.code).trim() + '|' + d + '|' + t;
-    const g = reps[key] ??= { code: String(r.code).trim(), repair_date: d, title: t, meter: null, labor_cost: 0, workshop: null, down_days: 0, note: null, items: [] };
+    const g = reps[key] ??= { code: String(r.code).trim(), repair_date: d, title: t, meter: null, labor_cost: 0, workshop: null, site: null, down_days: 0, note: null, items: [] };
     if (xnum(r.meter) != null) g.meter = xnum(r.meter); g.labor_cost += xnum(r.labor_cost) || 0; g.down_days = Math.max(g.down_days, xnum(r.down_days) || 0);
-    if (String(r.workshop).trim()) g.workshop = String(r.workshop).trim(); if (String(r.note).trim()) g.note = String(r.note).trim();
+    if (String(r.workshop).trim()) g.workshop = String(r.workshop).trim(); if (String(r.site ?? '').trim()) g.site = String(r.site).trim(); if (String(r.note).trim()) g.note = String(r.note).trim();
     if (String(r.part_name).trim()) g.items.push({ part_name: String(r.part_name).trim(), part_code: String(r.part_code || '').trim() || null, qty: xnum(r.qty) ?? 1, unit: String(r.unit || '').trim() || null, unit_price: xnum(r.unit_price) || 0 });
   }
   const docs = {};
