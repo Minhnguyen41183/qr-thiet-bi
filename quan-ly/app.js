@@ -1061,6 +1061,7 @@ function pjLike(L) {
   L = L.filter(x => !x.merged_into);
   const out = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = plain(L[i].name), b = plain(L[j].name); if (!a || !b) continue;
     // khác số hiệu (Danh Thắng / Danh Thắng 1, Hòa Yên / Hòa Yên 2) là hai dự án riêng, không gợi ý gộp
+    if ((L[i].not_same || []).some(z => nk(z) === nk(L[j].name)) || (L[j].not_same || []).some(z => nk(z) === nk(L[i].name))) continue;
     { const x = a.split(' '), y = b.split(' '), d = x.map((t, k) => t !== y[k] ? k : -1).filter(k => k >= 0); if (x.length === y.length && d.length === 1 && x[d[0]].length <= 3 && y[d[0]].length <= 3) continue; } // khác mã ngắn (HT / SN)
     if (a !== b && a.replace(/\s*\d+\s*$/, '') === b.replace(/\s*\d+\s*$/, '') || /\d/.test(a + b) && a.replace(/\d+/g, '#') === b.replace(/\d+/g, '#')) continue;
     const why = a === b ? 'chỉ khác dấu, cách viết' : lev(a, b) <= 2 ? 'gõ gần giống' : (a.length >= 4 && b.length >= 4 && (b.startsWith(a + ' ') || a.startsWith(b + ' ') || b.endsWith(' ' + a) || a.endsWith(' ' + b))) ? 'tên này nằm trong tên kia' : '';
@@ -1079,7 +1080,7 @@ VIEWS['du-an'] = {
       <p class="note">Mọi ô dự án trên web (điều chuyển máy, vị trí máy, phiếu kho, nhập phụ tùng) chỉ chọn trong danh mục này, để không ghi sai vị trí. Chỉ Quản lý thêm, sửa tên, kết thúc hoặc gộp dự án. Dự án đã kết thúc ẩn khỏi ô chọn nhưng dữ liệu cũ vẫn giữ nguyên.</p>
       ${m ? '<div class="bar"><button class="btn y" data-act="pj-add">Thêm dự án</button></div>' : ''}
       ${like.length ? `<h2>Tên có thể là cùng một dự án <span class="note">· ${like.length} cặp, cần anh chị xác nhận</span></h2><p class="note">Web không tự gộp. Bấm Gộp để chuyển toàn bộ dữ liệu của tên bên trái sang tên bên phải; tên bên trái chuyển sang "Đã kết thúc, đã gộp".</p>
-        ${tbl('stack', ['Tên', 'Có thể trùng với', 'Lý do', ''], like.map(([a, b, why]) => (b.active - a.active || n(b).all + n(b).eq - n(a).all - n(a).eq) >= 0 ? [a, b, why] : [b, a, why]).map(([a, b, why]) => `<tr><td>${esc(a.name)} <span class="note">(${n(a).all + n(a).eq} lượt)</span></td><td>${esc(b.name)} <span class="note">(${n(b).all + n(b).eq} lượt)</span></td><td>${why}</td><td>${m ? `<button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(a.name)}" data-b="${esc(b.name)}">Gộp vào ${esc(b.name)}</button> <button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(b.name)}" data-b="${esc(a.name)}">Gộp vào ${esc(a.name)}</button>` : ''}</td></tr>`))}` : ''}
+        ${tbl('stack', ['Tên', 'Có thể trùng với', 'Lý do', ''], like.map(([a, b, why]) => (b.active - a.active || n(b).all + n(b).eq - n(a).all - n(a).eq) >= 0 ? [a, b, why] : [b, a, why]).map(([a, b, why]) => `<tr><td>${esc(a.name)} <span class="note">(${n(a).all + n(a).eq} lượt)</span></td><td>${esc(b.name)} <span class="note">(${n(b).all + n(b).eq} lượt)</span></td><td>${why}</td><td>${m ? `<button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(a.name)}" data-b="${esc(b.name)}">Gộp vào ${esc(b.name)}</button> <button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(b.name)}" data-b="${esc(a.name)}">Gộp vào ${esc(a.name)}</button> <button class="btn sm ghost" data-act="pj-diff" data-id="${a.id}" data-b="${esc(b.name)}">Khác nhau</button>` : ''}</td></tr>`))}` : ''}
       <h2>Đang hoạt động <span class="note">· ${A.length} dự án</span></h2>${tbl('stack', ['Tên', 'Loại', '#Máy đang ở', '#Lượt dùng trong dữ liệu', 'Trạng thái', ''], A.map(row))}
       <h2>Đã kết thúc <span class="note">· ${Z.length}</span></h2>${tbl('stack', ['Tên', 'Loại', '#Máy đang ở', '#Lượt dùng trong dữ liệu', 'Trạng thái', ''], Z.map(row))}`;
   }
@@ -1979,6 +1980,7 @@ document.addEventListener('click', async ev => {
       case 'pj-open': await q(sb.from('tb_projects').update({ active: true, closed_at: null }).eq('id', id)); await loadCore(); await render(true); break;
       case 'pj-merge': pjMerge(S.pj.find(p => p.id === id).name); break;
       case 'pj-mg2': pjMerge(b.dataset.a, b.dataset.b); break;
+      case 'pj-diff': { const x = S.pj.find(p => p.id === id); await q(sb.from('tb_projects').update({ not_same: [...(x.not_same || []), b.dataset.b] }).eq('id', id)); toast('Đã ghi nhận là hai dự án khác nhau'); await loadCore(); await render(true); break; }
       case 'pj-new': { const sl = $('#' + k), nn = $('#' + k + '-nn'); try { const n = await pjAdd(nn.value); const opt = new Option(n, n, true, true); sl.insertBefore(opt, sl.querySelector('option[value="__new__"]')); sl.value = n; $('#' + k + '-new').hidden = true; toast('Đã thêm dự án ' + n); } catch (e) { toast(msg(e)); } break; }
       case 'tr-cancel': confirmBox('Hủy kế hoạch điều chuyển này?', async () => { await q(sb.from('tb_transfers').update({ status: 'huy' }).eq('id', id)); await loadCore(); }); break;
       case 'approve': await openApprove(id); break;
