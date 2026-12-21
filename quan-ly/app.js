@@ -12,6 +12,37 @@ const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.get
 const today = () => ymd(new Date());
 const pd = s => { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); };
 const addD = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return ymd(d); };
+// ngày nghỉ lễ, Tết (máy nghỉ): mặc định theo lịch nghỉ chính thức 2027, sửa được ở Quản trị
+const HOL_DEF = [['2027-01-01', '2027-01-03', 'Tết Dương lịch'], ['2027-02-04', '2027-02-10', 'Tết Nguyên đán'], ['2027-04-16', '2027-04-18', 'Giỗ Tổ Hùng Vương'], ['2027-04-30', '2027-05-03', '30/4 – 1/5'], ['2027-07-27', '2027-07-27', 'Ngày Thương binh liệt sĩ'], ['2027-09-02', '2027-09-05', 'Quốc khánh'], ['2027-11-24', '2027-11-24', 'Ngày Văn hóa Việt Nam']].map(([from, to, name]) => ({ from, to, name }));
+// lịch âm Việt Nam (thuật toán Hồ Ngọc Đức, múi giờ +7) để tính Tết Nguyên đán, Giỗ Tổ các năm
+const LINT = Math.floor, LPI = Math.PI;
+const jdFromDate = (dd, mm, yy) => { const a = LINT((14 - mm) / 12), y = yy + 4800 - a, m = mm + 12 * a - 3; let jd = dd + LINT((153 * m + 2) / 5) + 365 * y + LINT(y / 4) - LINT(y / 100) + LINT(y / 400) - 32045; if (jd < 2299161) jd = dd + LINT((153 * m + 2) / 5) + 365 * y + LINT(y / 4) - 32083; return jd; };
+const jdToDate = jd => { let a, b, c; if (jd > 2299160) { a = jd + 32044; b = LINT((4 * a + 3) / 146097); c = a - LINT((b * 146097) / 4); } else { b = 0; c = jd + 32082; } const d = LINT((4 * c + 3) / 1461), e = c - LINT((1461 * d) / 4), m = LINT((5 * e + 2) / 153); return [e - LINT((153 * m + 2) / 5) + 1, m + 3 - 12 * LINT(m / 10), b * 100 + d - 4800 + LINT(m / 10)]; };
+const newMoon = k => { const T = k / 1236.85, T2 = T * T, T3 = T2 * T, dr = LPI / 180; let Jd1 = 2415020.75933 + 29.53058868 * k + 0.0001178 * T2 - 0.000000155 * T3; Jd1 += 0.00033 * Math.sin((166.56 + 132.87 * T - 0.009173 * T2) * dr); const M = 359.2242 + 29.10535608 * k - 0.0000333 * T2 - 0.00000347 * T3, Mpr = 306.0253 + 385.81691806 * k + 0.0107306 * T2 + 0.00001236 * T3, F = 21.2964 + 390.67050646 * k - 0.0016528 * T2 - 0.00000239 * T3;
+  let C1 = (0.1734 - 0.000393 * T) * Math.sin(M * dr) + 0.0021 * Math.sin(2 * dr * M) - 0.4068 * Math.sin(Mpr * dr) + 0.0161 * Math.sin(dr * 2 * Mpr) - 0.0004 * Math.sin(dr * 3 * Mpr) + 0.0104 * Math.sin(dr * 2 * F) - 0.0051 * Math.sin(dr * (M + Mpr)) - 0.0074 * Math.sin(dr * (M - Mpr)) + 0.0004 * Math.sin(dr * (2 * F + M)) - 0.0004 * Math.sin(dr * (2 * F - M)) - 0.0006 * Math.sin(dr * (2 * F + Mpr)) + 0.0010 * Math.sin(dr * (2 * F - Mpr)) + 0.0005 * Math.sin(dr * (2 * Mpr + M));
+  const deltat = T < -11 ? 0.001 + 0.000839 * T + 0.0002261 * T2 - 0.00000845 * T3 - 0.000000081 * T * T3 : -0.000278 + 0.000265 * T + 0.000262 * T2; return Jd1 + C1 - deltat; };
+const sunLong = jdn => { const T = (jdn - 2451545.0) / 36525, T2 = T * T, dr = LPI / 180, M = 357.5291 + 35999.0503 * T - 0.0001559 * T2 - 0.00000048 * T * T2, L0 = 280.46645 + 36000.76983 * T + 0.0003032 * T2; let DL = (1.9146 - 0.004817 * T - 0.000014 * T2) * Math.sin(dr * M) + (0.019993 - 0.000101 * T) * Math.sin(dr * 2 * M) + 0.00029 * Math.sin(dr * 3 * M); let L = (L0 + DL) * dr; L = L - LPI * 2 * LINT(L / (LPI * 2)); return LINT(L / LPI * 6); };
+const nmDay = k => LINT(newMoon(k) + 0.5 + 7 / 24), slDay = d => sunLong(d - 0.5 - 7 / 24);
+const m11 = yy => { const off = jdFromDate(31, 12, yy) - 2415021, k = LINT(off / 29.530588853); let nm = nmDay(k); if (slDay(nm) >= 9) nm = nmDay(k - 1); return nm; };
+const leapOff = a11 => { const k = LINT((a11 - 2415021.076998695) / 29.530588853 + 0.5); let last = 0, i = 1, arc = slDay(nmDay(k + i)); do { last = arc; i++; arc = slDay(nmDay(k + i)); } while (arc != last && i < 14); return i - 1; };
+// âm -> dương
+function lunar2solar(ld, lm, ly, leap = 0) { let a11, b11; if (lm < 11) { a11 = m11(ly - 1); b11 = m11(ly); } else { a11 = m11(ly); b11 = m11(ly + 1); } const k = LINT(0.5 + (a11 - 2415021.076998695) / 29.530588853); let off = lm - 11; if (off < 0) off += 12; if (b11 - a11 > 365) { const lo = leapOff(a11); let lp = lo - 2; if (lp < 0) lp += 12; if (leap != 0 && lm != lp) return null; else if (leap != 0 || off >= lo) off += 1; } const md = nmDay(k + off); return jdToDate(md + ld - 1); }
+const lunarYmd = (d, m, y) => { const r = lunar2solar(d, m, y); return r ? `${r[2]}-${String(r[1]).padStart(2, '0')}-${String(r[0]).padStart(2, '0')}` : null; };
+// lịch nghỉ tự tính cho năm chưa nhập: Tết Dương lịch, Tết Nguyên đán (28 Chạp – mùng 5), Giỗ Tổ 10/3 âm, 30/4 – 1/5, 27/7, 2/9 – 3/9, 24/11
+function autoHol(y) {
+  const T = lunarYmd(1, 1, y), G = lunarYmd(10, 3, y), o = [[`${y}-01-01`, `${y}-01-01`, 'Tết Dương lịch'], [addD(T, -2), addD(T, 4), 'Tết Nguyên đán'], [G, G, 'Giỗ Tổ Hùng Vương'], [`${y}-04-30`, `${y}-05-01`, '30/4 – 1/5'], [`${y}-09-02`, `${y}-09-03`, 'Quốc khánh']];
+  if (y >= 2027) o.push([`${y}-07-27`, `${y}-07-27`, 'Ngày Thương binh liệt sĩ'], [`${y}-11-24`, `${y}-11-24`, 'Ngày Văn hóa Việt Nam']);
+  return o.map(([from, to, name]) => ({ from, to, name, auto: true })).sort((a, b) => a.from.localeCompare(b.from));
+}
+let HOL_C = null, HOL_K = '';
+const c0h = () => Array.isArray(S.set?.holidays) ? S.set.holidays : null;
+const hols = () => { const sv = Array.isArray(S.set?.holidays) ? S.set.holidays : HOL_DEF, k = JSON.stringify(sv); if (HOL_C && HOL_K === k) return HOL_C;
+  const ys = new Set(sv.map(h => +h.from.slice(0, 4))), out = [...sv]; for (let y = 2025; y <= 2040; y++) if (!ys.has(y)) out.push(...autoHol(y));
+  HOL_K = k; return HOL_C = out.sort((a, b) => a.from.localeCompare(b.from)); };
+const isHol = d => hols().some(h => d >= h.from && d <= h.to);
+const holIn = (a, b) => { let n = 0; for (const h of hols()) { const x = h.from > a ? h.from : a, y = h.to < b ? h.to : b; if (x <= y) n += diff(x, y) + 1; } return n; };
+// cộng n ngày máy chạy, bỏ qua ngày nghỉ lễ, Tết
+const runAdd = (s, n) => { let d = s, k = 0; while (n > 0 && k++ < 2000) { d = addD(d, 1); if (!isHol(d)) n--; } return d; };
 const diff = (a, b) => Math.round((pd(b) - pd(a)) / 864e5);
 const fd = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
 const nf = (n, d = 0) => (+n || 0).toLocaleString('vi-VN', { maximumFractionDigits: d });
@@ -404,7 +435,7 @@ const KT = { kh: 'KH Bảo dưỡng tháng', vt: 'ĐNVT', d6: 'KH BD 6 tháng', 
 function rateOf(id, D) {
   const L = (V.hlBy?.[id] || []).filter(l => l.log_date <= D && +l.meter > 0);
   for (const days of [90, 180, 400]) { const a = L.filter(l => diff(l.log_date, D) <= days); if (a.length < 2) continue;
-    const x = a[0], y = a[a.length - 1], d = diff(x.log_date, y.log_date), h = +y.meter - +x.meter; if (d >= 7 && h > 0) return h / d; }
+    const x = a[0], y = a[a.length - 1], d = diff(x.log_date, y.log_date) - holIn(addD(x.log_date, 1), y.log_date), h = +y.meter - +x.meter; if (d >= 7 && h > 0) return h / d; }
   return 0;
 }
 // tình trạng bảo dưỡng của máy tại ngày D
@@ -414,7 +445,7 @@ function pmAt(e, D) {
   const H = last ? +last.meter : (+e.pm0 || 0), cur = Math.max(L.length ? +L[L.length - 1].meter : 0, last && last.done_date === D ? H : 0) || H;
   const lastCap = last?.cap || (last ? (+last.level >= 500 ? 'C2' : 'C1') : 'C2'), cap = lastCap === 'C1' ? 'C2' : 'C1';
   const iv = +e.pm_interval || 250, due = H + iv, used = cur - H, remain = due - cur, rate = rateOf(e.id, D);
-  const dueDate = remain <= 0 ? D : rate > 0 ? addD(D, Math.ceil(remain / rate)) : null;
+  const dueDate = remain <= 0 ? D : rate > 0 ? runAdd(D, Math.ceil(remain / rate)) : null;
   return { e, site: e.site, last_date: last?.done_date || null, last_meter: last ? H : (e.pm0 != null ? H : null), last_cap: last ? lastCap : null, cur_meter: L.length || last ? cur : null, cap, iv, due_meter: due, used, remain, rate, due_date: e.pm_note ? null : dueDate, note: e.pm_note || capTxt(cap) };
 }
 const inPlan = e => e.grp !== 'Chi phí chung' && (e.use_unit || V.capEq?.has(e.id) || V.kitBy?.[e.id]);
@@ -443,7 +474,7 @@ function reqRows(p, rows) {
 function forecast(n = 6) {
   const D = today(), end = perEnd(perAdd(D.slice(0, 7), n - 1)), out = [];
   for (const e of S.eq.filter(inPlan)) { if (e.pm_note) continue; const s = pmAt(e, D); let H = s.last_meter ?? 0, cap = s.cap, k = 0;
-    while (k++ < 40) { const due = H + s.iv, date = due <= s.cur_meter ? D : s.rate > 0 ? addD(D, Math.ceil((due - s.cur_meter) / s.rate)) : null; if (!date || date > end) break;
+    while (k++ < 40) { const due = H + s.iv, date = due <= s.cur_meter ? D : s.rate > 0 ? runAdd(D, Math.ceil((due - s.cur_meter) / s.rate)) : null; if (!date || date > end) break;
       out.push({ e, cap, due, date, late: due <= s.cur_meter, rate: s.rate }); H = due; cap = cap === 'C1' ? 'C2' : 'C1'; } }
   return out;
 }
@@ -520,7 +551,7 @@ VIEWS['ke-hoach-bd'] = {
           <div class="cards"><div class="card"><div class="note">Máy trong kế hoạch</div><b>${rows.length}</b></div><div class="card amb"><div class="note">Đến hạn trong ${perTxt(p).toLowerCase()}</div><b>${due.length}</b>${sum(due, r => r.cap === 'C2')} lần C2 · ${sum(due, r => r.cap === 'C1')} lần C1</div><div class="card red"><div class="note">Đã quá giờ bảo dưỡng</div><b>${over.length}</b></div><div class="card"><div class="note">Dừng chờ, sửa chữa, thanh lý</div><b>${rows.filter(r => r.e.pm_note).length}</b></div></div>
           ${tbl('stack scroll', ['STT', 'Mã TB', 'Tên máy (lái máy)', 'Đơn vị', 'Vị trí', 'Cấp gần nhất', 'Ngày', '#Giờ lúc BD', '#Giờ lúc lập KH', 'Cấp KH', '#Giờ làm BD', '#Đã chạy', 'Dự kiến', 'Ghi chú', ''], rows.map((r, i) => { const ov = r.cur_meter != null && r.due_meter != null && r.cur_meter >= r.due_meter;
             return `<tr><td>${i + 1}</td><td><a href="#tb-${encodeURIComponent(r.e.code)}">${esc(r.e.code)}</a></td><td>${esc(r.e.name)}${r.e.operator ? ` <span class="note">(${esc(r.e.operator)})</span>` : ''}</td><td>${esc(r.e.use_unit || '')}</td><td>${esc(r.site || '')}</td><td>${esc(r.last_cap || '')}</td><td>${fd(r.last_date)}</td><td class="n">${r.last_meter != null ? nf(r.last_meter) : ''}</td><td class="n">${r.cur_meter != null ? nf(r.cur_meter) : ''}</td><td><b>${esc(r.cap || '')}</b></td><td class="n">${nf(r.due_meter)}${unitOf(r.e) === 'km' ? ' km' : ''}</td><td class="n">${r.used != null ? nf(r.used) : ''}</td><td>${r.e.pm_note ? '' : ov ? pill('red', 'Quá ' + nf(r.cur_meter - r.due_meter)) : r.due_date ? fd(r.due_date) : '<span class="note">chưa có giờ</span>'}</td><td>${esc(r.note || '')}</td><td>${m ? `<button class="btn sm ghost" data-act="kit" data-id="${r.e.id}">Vật tư (${(V.kitBy?.[r.e.id] || []).length})</button>` : ''}</td></tr>`; }))}
-          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày 3 tháng gần nhất.</p>`;
+          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày 3 tháng gần nhất, bỏ qua các ngày nghỉ lễ, Tết (sửa ở Quản trị).</p>`;
       } else {
         const G = reqRows(p, rows), ppl = cfg().pm_people || {};
         body = `${info}<div class="bar">${perSel}${btns}${m ? `<button class="btn y" data-act="vt-save" data-k="${p}">Lưu tồn, ghi chú</button>` : ''}</div>
@@ -1484,6 +1515,8 @@ VIEWS['nguoi-dung'] = {
         <label>Giá dầu diesel (đ/lít)<input type="number" id="s-fuel_price" value="${c.fuel_price}"></label>
         <label>Cảnh báo nên thay máy khi sửa chữa 12 tháng vượt (% giá trị còn lại)<input type="number" id="s-replace_pct" value="${c.replace_pct ?? 35}"></label>
         <label>Khóa sổ: không cho sửa số liệu trước ngày<input type="date" id="s-lock_before" value="${c.lock_before || ''}"></label>
+        <label style="grid-column:1/-1">Ngày nghỉ lễ, Tết (máy nghỉ, không tính giờ khi dự kiến ngày bảo dưỡng). Mỗi dòng: từ ngày - đến ngày - tên
+          <textarea id="s-holidays" rows="8" style="font-family:inherit">${esc(hols().filter(h => +h.from.slice(0, 4) >= +today().slice(0, 4) && +h.from.slice(0, 4) <= +today().slice(0, 4) + 1).map(h => `${fd(h.from)} - ${fd(h.to)} - ${h.name || ''}`).join('\n'))}</textarea><span class="note">Hiện năm nay và năm sau. Các năm khác web tự tính (Tết, Giỗ Tổ theo lịch âm); năm nào đã sửa ở đây thì dùng đúng danh sách đã sửa.</span></label>
         <div><button class="btn y">Lưu cài đặt</button></div>
       </form>`;
   }
@@ -1695,6 +1728,9 @@ document.addEventListener('submit', async ev => {
     if (!m && $('#qk-s').value === 'L') { toast('Nhập số đồng hồ giờ'); return; }
     try { await saveOrQueue('tb_hour_logs', { equipment_id: e.id, log_date: d, meter: m === '' ? null : +m, state: $('#qk-s').value, note: $('#qk-n').value || null, fuel: $('#qk-f').value === '' ? null : +$('#qk-f').value, updated_at: new Date().toISOString() }, 'equipment_id,log_date'); if (navigator.onLine) { toast('Đã lưu giờ'); await loadCore(); await render(true); } } catch (er) { toast(msg(er)); } }
   if (ev.target.id === 'setf') { ev.preventDefault(); const o = {}; for (const k of ['company', 'warn_hours', 'warn_days', 'std_hours', 'fuel_price', 'replace_pct', 'lock_before']) { const v = $('#s-' + k).value; o[k] = k === 'company' ? v : k === 'lock_before' ? v || null : +v; }
+    const dv = t => { const m = String(t).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/); return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null; };
+    const hl = $('#s-holidays')?.value.split('\n').map(l => l.trim()).filter(Boolean).map(l => { const [a, b, ...n] = l.split(/\s+-\s+/); const from = dv(a), to = dv(b || a) || from; return from ? { from, to: to < from ? from : to, name: n.join(' - ') } : null; });
+    if (hl) { const yy = new Set(hl.filter(Boolean).map(x => +x.from.slice(0, 4))); hl.push(...(Array.isArray(c0h()) ? c0h() : HOL_DEF).filter(h => !yy.has(+h.from.slice(0, 4)))); if (hl.some(x => !x)) { toast('Ngày nghỉ: có dòng sai dạng, ví dụ 04/02/2027 - 10/02/2027 - Tết Nguyên đán'); return; } o.holidays = hl.sort((x, y) => x.from.localeCompare(y.from)); }
     try { await q(sb.from('tb_settings').update(o).eq('id', 1)); await loadCore(); toast('Đã lưu cài đặt'); } catch (er) { toast(msg(er)); } }
 });
 document.addEventListener('click', async ev => {
