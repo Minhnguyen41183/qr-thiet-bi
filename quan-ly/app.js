@@ -42,7 +42,7 @@ let D = {};   // giờ đang nhập dở trên bảng ngày
 // Lãnh đạo xem như quản lý (kể cả chi phí, báo cáo) nhưng không thêm, sửa, xóa
 const ro = () => S.prof?.role === 'lanh_dao';
 const mgr = () => S.prof?.role === 'quan_ly' || ro();
-const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'print', 'export', 'doc-files', 'logout', 'pend-list', 'tpl', 'kt', 'kh-xls', 'kh-live', 'd6-xls', 'gs-xls', 'sc-xls', 'cb-xls', 'tt-xls']);
+const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'print', 'export', 'doc-files', 'logout', 'pend-list', 'tpl', 'kt', 'kh-xls', 'kh-live', 'd6-xls', 'gs-xls', 'sc-xls', 'cb-xls', 'tt-xls', 'kdbh-xls']);
 // lọc theo công ty đang chọn (F.co trống = tất cả công ty được xem)
 const coOk = c => !F.co || !c || c === F.co;
 const inCo = id => { const e = S.byId[id]; return !!e && coOk(e.company_id); };
@@ -751,6 +751,37 @@ async function xlsSC() {
   xlSign(ws, y + 1, nc, ['LÃNH ĐẠO PHỤ TRÁCH', 'PHÒNG QLTC', 'PHÒNG QLTB', 'NGƯỜI LẬP'], vnDate(today()));
   await saveXlsx(wb, `BM03 ${fd(a).replace(/\//g, '.')}-${fd(z).replace(/\//g, '.')}.xlsx`);
 }
+// Báo cáo thời hạn kiểm định / bảo hiểm MMTB (2 sheet KIỂM ĐỊNH, BẢO HIỂM)
+async function xlsKDBH() {
+  toast('Đang lập file…'); await exjLib(); const dt = F.kbd || today(), wb = new ExcelJS.Workbook(); await xlLogos(wb);
+  const CT = (V.ct || []), mo = dt.slice(0, 7), nmo = perAdd(mo, 1);
+  for (const [k, sh, nm, lb] of [['KD', 'KIỂM ĐỊNH', 'KIỂM TRA AN TOÀN', 'Kiểm định'], ['BH', 'BẢO HIỂM', 'BẢO HIỂM', 'bảo hiểm']]) {
+    const need = k === 'KD' ? 'need_kd' : 'need_bh', nt = k === 'KD' ? 'kd_note' : 'bh_note', ab = k === 'KD' ? 'KĐ' : 'BH';
+    const last = e => CT.filter(c => c.equipment_id === e.id && c.kind === k && (!c.issue_date || c.issue_date <= dt)).sort((a, b) => b.expiry_date.localeCompare(a.expiry_date))[0];
+    const E = S.eq.filter(e => inCo(e.id) && e.grp !== 'Chi phí chung' && (e[need] || e[nt])).map(e => ({ e, c: last(e) }))
+      .sort((a, b) => (b.e[need] ? 1 : 0) - (a.e[need] ? 1 : 0) || (a.e.code || '').localeCompare(b.e.code || ''));
+    const ws = xlSheet(wb, sh, [7.6, 11.6, 36.6, 11.4, 24.4, 19.7, 19.7, 30.6], false); ws.getRow(1).height = 63; ws.getRow(2).height = 20; ws.getRow(3).height = 20;
+    xlMerge(ws, 1, 1, 1, 2, null); xlPic(ws, 'fecon', 1, 1, 2, 1);
+    xlMerge(ws, 1, 3, 1, 7, `BÁO CÁO THỜI HẠN ${nm} MMTB\nCTTV FCIC`, { font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
+    xlCell(ws, 1, 8, `BP.QLTB FCIC\nNgày ${+dt.slice(8)} tháng ${dt.slice(5, 7)} năm ${dt.slice(0, 4)}`, { font: { italic: true }, al: { horizontal: 'center' } });
+    const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' };
+    ['TT', 'Mã thiết bị', 'Tên thiết bị', 'Đơn vị chủ quản', 'Tên Dự Án (Hiện tại)'].forEach((t, i) => xlMerge(ws, 2, i + 1, 3, i + 1, t, H)); xlMerge(ws, 2, 6, 2, 7, `Thông tin ${lb}`, H); xlMerge(ws, 2, 8, 3, 8, 'Ghi chú', H);
+    xlCell(ws, 3, 6, k === 'KD' ? 'Ngày Kiểm định' : 'Ngày bảo hiểm', H); xlCell(ws, 3, 7, 'Ngày hết hạn', H);
+    let y = 4, ok = 0, bad = 0; const why = new Set();
+    E.forEach(({ e, c }, i) => { const live = c && c.expiry_date >= dt, soon = live && diff(dt, c.expiry_date) <= 30;
+      if (e[need]) { if (live) ok++; else { bad++; why.add(e[nt] || (c ? 'Hết hạn, chưa ' + (k === 'KD' ? 'kiểm định lại' : 'mua lại') : 'Chưa có thông tin')); } }
+      const note = e[nt] || (!e[need] ? '' : !c ? 'Chưa có thông tin' : !live ? 'Đã hết hạn' : soon ? 'Sắp hết hạn' : '');
+      [i + 1, /^\d+$/.test(e.code) ? +e.code : e.code, e.name, e.owner_unit || e.use_unit || coName(e.company_id), e.site || '', c?.issue_date ? xd(c.issue_date) : null, c ? xd(c.expiry_date) : null, note || null]
+        .forEach((v, j) => xlCell(ws, y, j + 1, v, { al: { horizontal: [0, 1, 3, 5, 6].includes(j) ? 'center' : 'left' }, fmt: j === 5 || j === 6 ? 'dd/mm/yyyy' : undefined, font: j === 7 && note && /hết hạn|Chưa có/.test(note) ? { color: { argb: 'FFC00000' } } : undefined })); y++; });
+    const N = ok + bad, pc = n => N ? Math.round(n / N * 1000) / 10 : 0, B = { font: { bold: true } };
+    y++; xlMerge(ws, y, 2, y, 4, 'Đánh giá', { ...B, al: { horizontal: 'center' } }); xlMerge(ws, y, 5, y, 7, 'Nguyên nhân', { ...B, al: { horizontal: 'center' } }); y++;
+    const nNew = CT.filter(c => c.kind === k && (c.issue_date || '').slice(0, 7) === mo && inCo(c.equipment_id)).length, nPlan = E.filter(({ e, c }) => e[need] && c && c.expiry_date.slice(0, 7) === nmo).length;
+    [[`Tỷ lệ MMTB còn hạn ${ab} tại kỳ báo cáo`, pc(ok), `${ok}/${N} máy`], [`Tỷ lệ MMTB hết hạn ${ab} tại kỳ báo cáo`, pc(bad), [...why].join('; ')], [`Tỷ lệ cập nhật ${ab} lên hệ thống ERP`, '-', ''], [`Số MMTB mua mới ${ab} trong tháng`, nNew, ''], [`Kế hoạch mua mới ${ab} MMTB tháng tiếp theo`, nPlan, nPlan ? E.filter(({ e, c }) => e[need] && c && c.expiry_date.slice(0, 7) === nmo).map(({ e, c }) => `${e.code} (${fd(c.expiry_date)})`).join(', ') : '']]
+      .forEach(([t, v, n]) => { xlMerge(ws, y, 2, y, 3, t); xlCell(ws, y, 4, v, { al: { horizontal: 'center' }, fmt: typeof v === 'number' && t.startsWith('Tỷ lệ') ? '0.0' : undefined }); xlMerge(ws, y, 5, y, 7, n || null); y++; });
+    y++; [[3, 'TRUNG TÂM THIẾT BỊ'], [5, 'PHÒNG QLTB FCIC'], [8, 'NGƯỜI LẬP']].forEach(([c, t]) => { xlCell(ws, y, c, t, { b: false, font: { bold: true }, al: { horizontal: 'center' } }); xlCell(ws, y + 1, c, '(Ký, ghi rõ họ tên)', { b: false, font: { italic: true, size: 9 }, al: { horizontal: 'center' } }); });
+  }
+  await saveXlsx(wb, `KIEM DINH_BAO HIEM MMTB_FCIC T${+dt.slice(5, 7)}.${dt.slice(0, 4)}.xlsx`);
+}
 async function xlsCB() {
   toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 11; await xlLogos(wb);
   const R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && S.byId[r.equipment_id]?.grp !== 'Chi phí chung');
@@ -1010,7 +1041,8 @@ VIEWS['giay-to'] = {
     const ct = (V.ct || []).filter(c => inCo(c.equipment_id) && (!F.eq || c.equipment_id === F.eq));
     return `<h1 class="pad">Kiểm định và bảo hiểm</h1>
       <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label>${mgr() ? '<button class="btn y" data-act="add-cert" data-k="KD">Thêm kiểm định</button><button class="btn y" data-act="add-cert" data-k="BH">Thêm bảo hiểm</button>' : ''}</div>
-      ${tbl('stack', ['Thiết bị', 'Kiểm định', 'Bảo hiểm'], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${pill(f.kd.lvl, certTxt(f.kd))}</td><td>${pill(f.bh.lvl, certTxt(f.bh))}</td></tr>`))}
+      <div class="bar"><label>Ngày báo cáo<input type="date" data-f="kbd" value="${esc(F.kbd || today())}"></label><button class="btn" data-act="kdbh-xls">Xuất Excel báo cáo KĐ, BH</button><span class="note">2 sheet KIỂM ĐỊNH và BẢO HIỂM theo mẫu "Báo cáo thời hạn kiểm tra an toàn / bảo hiểm MMTB".</span></div>
+      ${tbl('stack', ['Thiết bị', 'Đơn vị chủ quản', 'Kiểm định', 'Bảo hiểm'], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${esc(e.owner_unit || e.use_unit || '')}</td><td>${pill(f.kd.lvl, certTxt(f.kd))}${e.kd_note ? `<div class="note">${esc(e.kd_note)}</div>` : ''}</td><td>${pill(f.bh.lvl, certTxt(f.bh))}${e.bh_note ? `<div class="note">${esc(e.bh_note)}</div>` : ''}</td></tr>`))}
       <h2>Lịch sử giấy tờ</h2><div class="bar"><label>Thiết bị<select id="f-eq" data-f="eq">${eqOpts(F.eq)}</select></label></div>${certTable(ct, true)}`;
   }
 };
@@ -1624,6 +1656,7 @@ document.addEventListener('click', async ev => {
       case 'gs-xls': await xlsGS(k); break;
       case 'sc-xls': await xlsSC(); break;
       case 'cb-xls': await xlsCB(); break;
+      case 'kdbh-xls': await xlsKDBH(); break;
       case 'tt-xls': await xlsTT(); break;
       case 'kit': openKit(id); break;
       case 'rpl': openRPL(id, k); break;
