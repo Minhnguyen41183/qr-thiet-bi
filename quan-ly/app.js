@@ -113,7 +113,7 @@ async function loadCore() {
   S.allEq = eq; S.eq = eq.filter(e => inCo(e.id));
   S.low = (stk || []).filter(x => +x.on_hand <= +x.min_qty && coOk(x.company_id)); S.ops = (ops || []).filter(o => coOk(o.company_id));
   st.forEach(s => S.st[s.equipment_id] = s);
-  $('#company').textContent = cfg().company || 'Thiết bị thi công'; document.title = cfg().company || 'Quản lý thiết bị thi công';
+  const ttl = coName(F.co) || cfg().company || 'Thiết bị thi công'; $('#company').textContent = ttl; document.title = ttl;
   const cs = $('#cosel'); if (cs) { cs.hidden = S.cos.length < 2; cs.innerHTML = (S.cos.length > 1 ? `<option value="">Tất cả công ty</option>` : '') + S.cos.map(c => `<option value="${c.id}" ${c.id === F.co ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); }
 }
 
@@ -428,8 +428,8 @@ const capTxt = c => c === 'C1' ? 'Thay dầu' : c === 'C2' ? 'Thay dầu + lọc
 const isOil = k => /lít|lit|^l$/i.test(String(k.unit || '').trim()) || /^dầu|^nhớt|^mỡ/i.test(String(k.part_name || ''));
 const kKey = k => k.part_code || k.part_name;
 const unitOf = e => e.pm_unit === 'km' ? 'km' : 'h';
-const KT = { kh: 'KH Bảo dưỡng tháng', vt: 'ĐNVT', d6: 'KH BD 6 tháng', gs: 'BC BD tháng', sc: 'BM03', tt: 'BM02', cb: 'TB-BM02', gm: 'BM04' },
-  KTD = { kh: 'Kế hoạch bảo dưỡng tháng (lập ngày 20)', vt: 'Đề nghị cung cấp vật tư theo dự án: tự điền vật tư, đơn vị, số lượng theo cấp BD trong kế hoạch; xuất chung file với KH Bảo dưỡng tháng (sheet ĐNVT)', d6: 'Dự báo kế hoạch bảo dưỡng 6 tháng tới', gs: 'Báo cáo theo dõi giám sát bảo dưỡng trong tháng', sc: 'Báo cáo bảo dưỡng, sửa chữa và kế hoạch sửa chữa tháng tiếp theo', tt: 'Bảng tổng hợp tình trạng thiết bị', gm: 'Báo cáo tổng hợp giờ máy tháng (BM04a theo tuần, BM04b theo dự án, BM04c theo chủng loại)', cb: 'Báo cáo cảnh báo an toàn thiết bị' };
+const KT = { kh: 'KH Bảo dưỡng tháng', vt: 'ĐNVT', d6: 'KH BD 6 tháng', gs: 'BC BD tháng', gm: 'BM04', tt: 'BM02', cb: 'TB-BM02', sc: 'BM03', kd: 'KĐ-BH' },
+  KTD = { kh: 'Kế hoạch bảo dưỡng tháng (lập ngày 20)', vt: 'Đề nghị cung cấp vật tư theo dự án: tự điền vật tư, đơn vị, số lượng theo cấp BD trong kế hoạch; xuất chung file với KH Bảo dưỡng tháng (sheet ĐNVT)', d6: 'Dự báo kế hoạch bảo dưỡng 6 tháng tới', gs: 'Báo cáo theo dõi giám sát bảo dưỡng trong tháng', sc: 'Báo cáo bảo dưỡng, sửa chữa và kế hoạch sửa chữa tháng tiếp theo', tt: 'Bảng tổng hợp tình trạng thiết bị', gm: 'Báo cáo tổng hợp giờ máy tháng (BM04a theo tuần, BM04b theo dự án, BM04c theo chủng loại)', cb: 'Báo cáo cảnh báo an toàn thiết bị', kd: 'Báo cáo thời hạn kiểm định, bảo hiểm MMTB (2 sheet KIỂM ĐỊNH và BẢO HIỂM)' };
 
 // tốc độ chạy máy (giờ/ngày) tính từ nhật trình trước ngày D
 function rateOf(id, D) {
@@ -531,10 +531,10 @@ const repRange = () => [F.kf || perAdd(today().slice(0, 7), -1) + '-27', F.kto |
 
 VIEWS['ke-hoach-bd'] = {
   async load() {
-    const [mt, hl, kit, pl, rq, rp, rpl] = await Promise.all([all('tb_maintenance', 'id,equipment_id,done_date,meter,level,cap,note,cost', x => x.order('done_date').order('meter')), all('tb_hour_logs', 'equipment_id,log_date,meter,state', x => x.order('log_date')),
-      all('tb_pm_kits', '*', x => x.order('sort')).catch(() => []), all('tb_pm_plan', '*').catch(() => []), all('tb_pm_req', '*').catch(() => []), mgr() ? all('tb_repairs', '*, repair_items:tb_repair_items(qty,unit_price,part_name)', x => x.order('repair_date')).catch(() => []) : [], all('tb_rep_plan', '*', x => x.order('plan_date')).catch(() => [])]);
+    const [mt, hl, kit, pl, rq, rp, rpl, ct] = await Promise.all([all('tb_maintenance', 'id,equipment_id,done_date,meter,level,cap,note,cost', x => x.order('done_date').order('meter')), all('tb_hour_logs', 'equipment_id,log_date,meter,state', x => x.order('log_date')),
+      all('tb_pm_kits', '*', x => x.order('sort')).catch(() => []), all('tb_pm_plan', '*').catch(() => []), all('tb_pm_req', '*').catch(() => []), mgr() ? all('tb_repairs', '*, repair_items:tb_repair_items(qty,unit_price,part_name)', x => x.order('repair_date')).catch(() => []) : [], all('tb_rep_plan', '*', x => x.order('plan_date')).catch(() => []), all('tb_certificates', '*', x => x.order('expiry_date')).catch(() => [])]);
     const by = (a, k = 'equipment_id') => a.reduce((o, x) => ((o[x[k]] ??= []).push(x), o), {});
-    V = { mtBy: by(mt), hlBy: by(hl), kitBy: by(kit), plans: pl, req: rq, rep: rp.filter(r => inCo(r.equipment_id)), rpl: rpl.filter(r => inCo(r.equipment_id)), capEq: new Set(mt.filter(m => m.cap).map(m => m.equipment_id)) };
+    V = { mtBy: by(mt), hlBy: by(hl), kitBy: by(kit), plans: pl, req: rq, rep: rp.filter(r => inCo(r.equipment_id)), rpl: rpl.filter(r => inCo(r.equipment_id)), ct, capEq: new Set(mt.filter(m => m.cap).map(m => m.equipment_id)) };
   },
   draw() {
     const t = KT[F.kt] ? F.kt : 'kh', p = F.kp || defPer(), m = mgr() && !ro();
@@ -581,6 +581,13 @@ VIEWS['ke-hoach-bd'] = {
         ${R.length ? `<div class="cards"><div class="card"><div class="note">Kế hoạch</div><b>${s.n}</b>máy</div><div class="card ok"><div class="note">Đã bảo dưỡng</div><b>${s.done}</b>${s.n ? pct(s.done / s.n) : ''}</div><div class="card"><div class="note">Chưa bảo dưỡng</div><b>${s.not}</b></div><div class="card amb"><div class="note">Sớm hơn 50 h</div><b>${s.early}</b></div><div class="card red"><div class="note">Muộn hơn 80 h</div><b>${s.late}</b></div></div>
         ${tbl('stack scroll', ['STT', 'Mã TB', 'Tên thiết bị', '#Số giờ chạy máy', 'Cấp BD', 'Dự kiến', 'Thực tế', '#Trễ (ngày)', 'Phiếu NT', '#Trễ (giờ)', 'Ghi chú'], R.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.e.code)}</td><td>${esc(r.e.name)}</td><td class="n">${r.act ? nf(r.act.meter) : ''}</td><td>${esc(r.x.cap || '')}</td><td>${fd(r.x.due_date)}</td><td>${r.act ? fd(r.act.done_date) : ''}</td><td class="n">${r.lateD ?? ''}</td><td>${r.act ? 'Có PNT' : ''}</td><td class="n">${r.lateH == null ? '' : r.lateH > 80 ? pill('red', nf(r.lateH)) : r.lateH < -50 ? pill('amb', nf(r.lateH)) : nf(r.lateH)}</td><td>${esc(r.note)}</td></tr>`))}`
         : `<p class="note">Chưa có kế hoạch đã chốt cho ${perTxt(p).toLowerCase()}. Vào thẻ Kế hoạch tháng, chọn kỳ này rồi bấm Chốt kế hoạch tháng.</p>`}`;
+    } else if (t === 'kd') {
+      const dt = F.kbd || today(), CT = V.ct || [], st = (k, need) => { let ok = 0, soon = 0, bad = 0; S.eq.filter(e => e.grp !== 'Chi phí chung' && e[need]).forEach(e => { const c = CT.filter(c => c.equipment_id === e.id && c.kind === k).sort((a, b) => b.expiry_date.localeCompare(a.expiry_date))[0]; if (!c || c.expiry_date < dt) bad++; else if (diff(dt, c.expiry_date) <= 30) soon++; else ok++; }); return [ok, soon, bad]; };
+      const [ko, ks, kb] = st('KD', 'need_kd'), [bo, bs, bb] = st('BH', 'need_bh');
+      body = `<div class="bar"><label>Ngày báo cáo<input type="date" data-f="kbd" value="${esc(dt)}"></label><button class="btn" data-act="kdbh-xls">Xuất Excel</button><a class="btn ghost" href="#giay-to">Xem, sửa giấy tờ</a></div>
+        <div class="cards"><div class="card"><div class="note">Kiểm định còn hạn</div><b>${ko}</b></div><div class="card amb"><div class="note">Kiểm định hết hạn trong 30 ngày</div><b>${ks}</b></div><div class="card red"><div class="note">Kiểm định đã hết hạn, chưa có</div><b>${kb}</b></div>
+        <div class="card"><div class="note">Bảo hiểm còn hạn</div><b>${bo}</b></div><div class="card amb"><div class="note">Bảo hiểm hết hạn trong 30 ngày</div><b>${bs}</b></div><div class="card red"><div class="note">Bảo hiểm đã hết hạn, chưa có</div><b>${bb}</b></div></div>
+        <p class="note">Chỉ tính máy có đánh dấu cần kiểm định / cần bảo hiểm.</p>`;
     } else if (t === 'gm') {
       const mo = gmPer(), G = gmRows(mo), cnt = k => G.rows.filter(r => r.st === k).length;
       body = `<div class="bar"><label>Tháng báo cáo<input type="month" data-f="kgm" data-load="1" value="${mo}"></label><button class="btn" data-act="gm-xls">Xuất Excel</button></div>
@@ -608,7 +615,7 @@ VIEWS['ke-hoach-bd'] = {
           ${tbl('stack scroll', ['Stt', 'Ngày', 'Tên thiết bị', 'Đơn vị sử dụng', 'Tên dự án', 'Lái máy cảnh báo', 'Nội dung cảnh báo', 'Tình trạng'], R.map((r, i) => { const e = S.byId[r.equipment_id]; return `<tr><td>${i + 1}</td><td>${fd(r.repair_date)}</td><td>${esc(e?.code)} ${esc(e?.name)}</td><td>${esc(e?.use_unit || coName(e?.company_id))}</td><td>${esc(r.site || e?.site || '')}</td><td>${esc(r.reported_by || e?.operator || '')}</td><td>${esc(r.title)}</td><td>${r.status === 'xong' ? 'Đã xử lý' : r.status === 'dang' ? 'Đang xử lý' : 'Chưa xử lý'}</td></tr>`; }))}`;
       }
     }
-    return `<h1 class="pad">Kế hoạch, báo cáo bảo dưỡng</h1>${tabs}${body}`;
+    return `<h1 class="pad">Báo cáo tháng</h1>${tabs}${body}`;
   }
 };
 
@@ -1676,11 +1683,11 @@ async function saveDay() {
 
 // ---------- điều hướng và vẽ trang ----------
 // nhóm trang: menu chính gọn, các trang cùng nhóm hiện thành thẻ con
-const GRP = { tb: 'thiet-bi', 'dieu-chuyen': 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'cong-trinh': 'hieu-qua', 'bao-duong': 'bao-tri', 'ke-hoach-bd': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
+const GRP = { tb: 'thiet-bi', 'dieu-chuyen': 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'tong-quan': 'bao-cao', 'ke-hoach-bd': 'bao-cao', 'hieu-qua': 'bao-cao', 'cong-trinh': 'bao-cao', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
 const SUB = {
   'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['dieu-chuyen', 'Điều chuyển dự án', 1], ['tho-vh', 'Thợ vận hành'], ['tem-qr', 'Tem QR']],
-  'hieu-qua': [['hieu-qua', 'Hiệu quả máy'], ['cong-trinh', 'Chi phí theo công trình', 1]],
-  'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['ke-hoach-bd', 'Kế hoạch, báo cáo BD'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
+  'bao-cao': [['tong-quan', 'Báo cáo lãnh đạo'], ['ke-hoach-bd', 'Báo cáo tháng'], ['hieu-qua', 'Hiệu quả máy'], ['cong-trinh', 'Chi phí theo công trình', 1]],
+  'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
 };
 function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] ? h : mgr() ? 'tong-quan' : 'tho']; }
