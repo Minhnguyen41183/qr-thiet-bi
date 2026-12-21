@@ -455,7 +455,18 @@ function planRows(p, live) {
   const saved = (V.plans || []).filter(x => x.period === p && inCo(x.equipment_id));
   if (saved.length && !live) return { saved: true, D: saved[0].plan_date, rows: saved.map(x => ({ ...x, e: S.byId[x.equipment_id], used: x.cur_meter != null && x.last_meter != null ? x.cur_meter - x.last_meter : null })).filter(x => x.e) };
   const D = planDate(p) < today() ? planDate(p) : today();
-  return { saved: false, D, rows: S.eq.filter(inPlan).map(e => pmAt(e, D)) };
+  return { saved: false, D, rows: S.eq.filter(inPlan).map(e => pmFor(e, D, p)).filter(Boolean) };
+}
+// lần bảo dưỡng rơi vào kỳ p: lần đến hạn trước đầu kỳ (còn trong tháng lập KH) coi như làm ở kỳ trước, tính tiếp lần sau, đổi cấp C1/C2.
+// Máy đã quá giờ lúc lập KH vẫn đưa vào (báo quá hạn); máy không có lần nào trong kỳ thì không đưa vào kế hoạch tháng.
+function pmFor(e, D, p) {
+  const r = pmAt(e, D); if (e.pm_note || r.cur_meter == null || r.cur_meter >= r.due_meter || !(r.rate > 0)) return r;
+  const a = p + '-01', z = perEnd(p); let { due_meter: due, cap, due_date: dd } = r, k = 0;
+  // kỳ trước đã chốt mà máy không có trong đó thì lần đến hạn cuối tháng trước chưa được lên kế hoạch: giữ lại ở kỳ này
+  const pp = (V.plans || []).filter(x => x.period === perAdd(p, -1)); if (dd && dd < a && pp.length && !pp.some(x => x.equipment_id === e.id)) return r;
+  while (dd && dd < a && k++ < 40) { due += r.iv; cap = cap === 'C1' ? 'C2' : 'C1'; dd = runAdd(D, Math.ceil((due - r.cur_meter) / r.rate)); }
+  if (!dd || dd > z) return null;
+  return k ? { ...r, cap, due_meter: due, remain: due - r.cur_meter, due_date: dd, note: e.pm_note || capTxt(cap), roll: k } : r;
 }
 const sortPlan = rows => rows.slice().sort((a, b) => (!!a.e.pm_note - !!b.e.pm_note) || String(a.site || '').localeCompare(String(b.site || ''), 'vi') || String(a.e.code).localeCompare(String(b.e.code)));
 // đề nghị vật tư: theo dự án, từng máy, từng vật tư
@@ -622,7 +633,8 @@ VIEWS['ke-hoach-bd'] = {
 
 async function khSave(p) {
   const P = planRows(p, true), rows = P.rows.map(r => ({ period: p, plan_date: P.D, equipment_id: r.e.id, site: r.site || null, last_date: r.last_date, last_meter: r.last_meter, last_cap: r.last_cap, cur_meter: r.cur_meter, cap: r.cap, iv: r.iv, due_meter: r.due_meter, due_date: r.due_date, note: r.note || null }));
-  await q(sb.from('tb_pm_plan').delete().eq('period', p).in('equipment_id', rows.map(r => r.equipment_id)));
+  // xóa bản chốt cũ của kỳ cho mọi máy đang xem (kể cả máy không còn lần bảo dưỡng nào trong kỳ), rồi ghi bản mới
+  const ids = S.eq.map(e => e.id); for (let i = 0; i < ids.length; i += 200) await q(sb.from('tb_pm_plan').delete().eq('period', p).in('equipment_id', ids.slice(i, i + 200)));
   if (rows.length) await q(sb.from('tb_pm_plan').insert(rows));
   F.klive = false; toast(`Đã chốt kế hoạch ${perTxt(p).toLowerCase()}: ${rows.length} máy`); await render(true);
 }
@@ -738,7 +750,9 @@ async function xlsPlan(p) {
   }
   await saveXlsx(wb, `KH Bao duong thang T${+p.slice(5)}.${p.slice(0, 4)}.xlsx`);
 }
-async function saveXlsx(wb, name) { const b = await wb.xlsx.writeBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Đã xuất ' + name); }
+// Excel hiện "1." với định dạng #,##0.## khi số là số nguyên: đổi sang #,##0 cho các ô số nguyên trước khi ghi file
+function xlFixInt(wb) { wb.eachSheet(ws => ws.eachRow({ includeEmpty: false }, row => row.eachCell({ includeEmpty: false }, c => { const f = c.numFmt; if (typeof c.value === 'number' && Number.isInteger(c.value) && f && /0\.#+/.test(f)) c.numFmt = f.replace(/0\.#+/g, '0'); }))); }
+async function saveXlsx(wb, name) { xlFixInt(wb); const b = await wb.xlsx.writeBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Đã xuất ' + name); }
 
 async function xlsD6() {
   toast('Đang lập file…'); await exjLib(); const E = forecast(6), mons = Array.from({ length: 6 }, (_, i) => perAdd(today().slice(0, 7), i)), wb = new ExcelJS.Workbook(); await xlLogos(wb);
@@ -1405,7 +1419,7 @@ async function exportAll(from, to) {
   if ((stock || []).length) sheet('KhoPhuTung', ['Mã', 'Tên hàng', 'Loại hàng', 'ĐVT', 'Tồn kho', 'Tồn tối thiểu', 'Đơn giá', 'Giá trị tồn', 'Vị trí', 'Dùng cho máy', 'Trạng thái'],
     stock.map(x => [x.code, x.name, x.category, x.unit, +x.on_hand, +x.min_qty, +x.unit_price, Math.max(0, x.on_hand) * x.unit_price, x.location, x.fits, +x.min_qty > 0 && +x.on_hand <= +x.min_qty ? 'Cần đặt thêm' : 'Đủ']), t => /Tồn/.test(t) ? '#,##0.##' : /Đơn giá|Giá trị/.test(t) ? VND : null);
 
-  const buf = await wb.xlsx.writeBuffer(), a = document.createElement('a');
+  xlFixInt(wb); const buf = await wb.xlsx.writeBuffer(), a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = `bao-cao-thiet-bi-${from}-den-${to}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   toast('Đã xuất báo cáo');
 }
