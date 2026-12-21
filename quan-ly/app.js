@@ -47,6 +47,8 @@ const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'print', 'export', 'doc-fi
 const coOk = c => !F.co || !c || c === F.co;
 const inCo = id => { const e = S.byId[id]; return !!e && coOk(e.company_id); };
 const defCo = () => F.co || S.cos?.[0]?.id || null;
+// tên công ty ghi trên báo cáo: công ty đang chọn, không thì công ty đầu tiên
+const repCo = () => coName(F.co) || S.cos?.[0]?.name || cfg().company || '';
 const coName = id => S.cos?.find(c => c.id === id)?.name || '';
 const coSel = v => S.cos?.length > 1 ? sel('company_id', 'Công ty', S.cos.map(c => [c.id, c.name]), v || defCo()) : '';
 const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26, fuel_price: 20000, ...S.set });
@@ -475,7 +477,7 @@ async function xlsTT() {
   toast('Đang lập file…'); await exjLib(); const [a, z] = repRange(), wb = new ExcelJS.Workbook(), nc = 16, R = bm02Rows(a, z), [yy, mm] = z.split('-'); await xlLogos(wb);
   const ws = xlSheet(wb, 'BM02', [5, 12, 11, 26, 9, 14, 20, 30, 13, 9, 9, 13, 20, 13, 18, 28]);
   xlHead(ws, nc, `BẢNG TỔNG HỢP TÌNH TRẠNG THIẾT BỊ\nTháng ${+mm} Năm ${yy}`, `Mã hiệu: BM.02_FECON-QLMMTB\nTừ ${fd(a)} đến ${fd(z)}`, 2, 'fecon', 32);
-  xlMerge(ws, 3, 2, 3, 8, 'Công ty/Đơn vị: ' + (cfg().company || ''), { b: false }); xlCell(ws, 3, 10, 'Ngày cập nhật:', { b: false }); xlCell(ws, 3, 11, xd(z), { fmt: 'dd/mm/yyyy', b: false }); ws.getRow(3).height = 20;
+  xlMerge(ws, 3, 2, 3, 8, 'Công ty/Đơn vị: ' + repCo(), { b: false }); xlCell(ws, 3, 10, 'Ngày cập nhật:', { b: false }); xlCell(ws, 3, 11, xd(z), { fmt: 'dd/mm/yyyy', b: false }); ws.getRow(3).height = 20;
   const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' };
   ['TT', 'Mã Tài sản', 'Mã thiết bị', 'Tên thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Tình trạng hoạt động', 'Tình trạng kỹ thuật', 'Mức độ tuân thủ Vệ sinh bảo trì Ca\n(theo Nhật trình máy)', null, null, 'Tình trạng sử dụng/ dừng chờ', 'Đề xuất\n(sửa chữa/ cho thuê/ thanh lý…)', 'Chi phí (Dự kiến)', 'Thời gian (Dự kiến)', 'Ghi chú'].forEach((t, i) => { if (t != null) xlMerge(ws, 4, i + 1, 5, i + 1, t, H); });
   xlMerge(ws, 4, 10, 4, 11, 'Hình ảnh', H); xlCell(ws, 5, 10, 'Tổng thể', H); xlCell(ws, 5, 11, 'Chi tiết', H); ws.getRow(4).height = 30; ws.getRow(5).height = 30;
@@ -552,7 +554,7 @@ VIEWS['ke-hoach-bd'] = {
       const mo = gmPer(), G = gmRows(mo), cnt = k => G.rows.filter(r => r.st === k).length;
       body = `<div class="bar"><label>Tháng báo cáo<input type="month" data-f="kgm" data-load="1" value="${mo}"></label><button class="btn" data-act="gm-xls">Xuất Excel</button></div>
         <div class="cards"><div class="card"><div class="note">Máy báo cáo</div><b>${G.rows.length}</b></div><div class="card ok"><div class="note">Hoạt động</div><b>${cnt('Hoạt động')}</b></div><div class="card amb"><div class="note">Chờ việc tại dự án (CVDA)</div><b>${cnt('CVDA')}</b></div><div class="card"><div class="note">Chờ việc kho xưởng (CVKX)</div><b>${cnt('CVKX')}</b></div><div class="card red"><div class="note">Sửa chữa tại dự án (SCDA)</div><b>${cnt('SCDA')}</b></div><div class="card"><div class="note">Tổng giờ máy</div><b>${nf(sum(G.rows, r => r.tot))}</b>${G.plan ? pct(sum(G.rows, r => r.tot) / (G.plan * G.rows.length)) + ' định mức' : ''}</div></div>
-        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức 8 giờ × ${G.days} ngày = ${G.plan} giờ/máy. Trạng thái: SCDA = sửa chữa ở dự án, CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
+        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức ${nf(+cfg().std_hours || 8)} giờ × ${G.days} ngày = ${G.plan} giờ/máy. Trạng thái: SCDA = sửa chữa ở dự án, CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
         ${tbl('stack scroll', ['TT', 'Mã TB', 'Tên thiết bị', 'Vị trí', 'Lái máy', ...G.wk.map((w, i) => `#Tuần ${i + 1}<div class="note">${fd(w[0]).slice(0, 5)}–${fd(w[1]).slice(0, 5)}</div>`), '#Tổng giờ', '#HQSD', 'Trạng thái', 'Ghi chú'], G.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.e.code)}</td><td>${esc(r.e.name)}</td><td>${esc(r.site)}</td><td>${esc(r.e.operator || '')}</td>${r.w.map(w => `<td class="n">${w.h == null ? '' : nf(w.h)}</td>`).join('')}<td class="n"><b>${nf(r.tot)}</b></td><td class="n">${pct(r.tot / G.plan)}</td><td>${r.st === 'Hoạt động' ? r.st : pill(r.st === 'SCDA' ? 'red' : 'amb', r.st)}</td><td class="note">${esc(r.note)}</td></tr>`))}`;
     } else {
       const [a, z] = repRange(), R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && (t === 'sc' || S.byId[r.equipment_id]?.grp !== 'Chi phí chung'));
@@ -643,7 +645,7 @@ function xlPic(ws, k, c1, r1, c2, r2, pad = 4) {
 // tiêu đề biểu mẫu: ô trái logo, giữa tên, phải mã số
 function xlHead(ws, nc, title, code, h = 3, logo = 'fecon', rh = 22) {
   for (let r = 1; r <= h; r++) ws.getRow(r).height = rh;
-  xlMerge(ws, 1, 1, h, 3, LOGO_B64[logo] ? null : cfg().company || 'FCIC', { font: { bold: true, size: 10 }, al: { horizontal: 'center' } }); xlPic(ws, logo, 1, 1, 3, h);
+  xlMerge(ws, 1, 1, h, 3, LOGO_B64[logo] ? null : repCo() || 'FCIC', { font: { bold: true, size: 10 }, al: { horizontal: 'center' } }); xlPic(ws, logo, 1, 1, 3, h);
   xlMerge(ws, 1, 4, h, nc - 3, title, { font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
   xlMerge(ws, 1, nc - 2, h, nc, code, { font: { size: 9 }, al: { horizontal: 'left' } });
 }
@@ -682,7 +684,7 @@ async function xlsPlan(p) {
     xlMerge(s, 1, 1, 1, n, 'ĐỀ NGHỊ CUNG CẤP VẬT TƯ PHỤ TÙNG', { b: false, font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
     xlMerge(s, 2, 1, 2, n, 'Số: ………/TB', { b: false, al: { horizontal: 'center' } });
     s.getRow(1).height = 30; s.getRow(2).height = 24; xlPic(s, 'ics', 1, 1, 2, 2, 2);
-    [[`Kính gửi: Tổng giám đốc ${cfg().company || 'công ty'}`], [' * Đơn vị đề nghị: Phòng Quản lý thiết bị'], [` * Người đề nghị: ${pp.name || '……………'}`, `Chức vụ: ${pp.title || '……'}`], [` * Nội dung đề nghị: Cung cấp vật tư bảo dưỡng thiết bị của Dự án ${site}`], [` * Thời gian thực hiện: Tháng ${+p.slice(5, 7)} - ${p.slice(0, 4)}`]].forEach(([a, b], i) => { xlMerge(s, 4 + i, 1, 4 + i, b ? 7 : n, a, { b: false, font: { bold: i === 0 } }); if (b) xlMerge(s, 4 + i, 8, 4 + i, n, b, { b: false }); });
+    [[`Kính gửi: Tổng giám đốc ${repCo() || 'công ty'}`], [' * Đơn vị đề nghị: Phòng Quản lý thiết bị'], [` * Người đề nghị: ${pp.name || '……………'}`, `Chức vụ: ${pp.title || '……'}`], [` * Nội dung đề nghị: Cung cấp vật tư bảo dưỡng thiết bị của Dự án ${site}`], [` * Thời gian thực hiện: Tháng ${+p.slice(5, 7)} - ${p.slice(0, 4)}`]].forEach(([a, b], i) => { xlMerge(s, 4 + i, 1, 4 + i, b ? 7 : n, a, { b: false, font: { bold: i === 0 } }); if (b) xlMerge(s, 4 + i, 8, 4 + i, n, b, { b: false }); });
     const hr = 10; ['TT', 'Dự án', 'Tên thiết bị', 'Mã thiết bị', 'Cấp BD', 'Tên vật tư', 'Tương đương', 'Đơn vị', 'SL cần cho đợt này', 'SL tồn đợt trước', 'SL xin nhập đợt này', 'Ghi chú'].forEach((t, i) => xlCell(s, hr, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); s.getRow(hr).height = 45;
     let y = hr + 1;
     L.forEach(({ r: x, lines }, i) => { const y0 = y;
@@ -762,7 +764,7 @@ const gmPer = () => F.kgm || (+today().slice(8) >= 24 ? today().slice(0, 7) : pe
 const isKho = s => /^(kho|xưởng|bãi|chờ thanh lý)/i.test((s || '').trim());
 const CL = g => /lu|đầm/i.test(g) ? 'Máy lu Đầm rung' : /đào|xúc/i.test(g) ? 'Máy đào, máy xúc' : /san/i.test(g) ? 'Máy san' : /ủi/i.test(g) ? 'Máy ủi' : /ô tô|xe/i.test(g) ? 'Xe ben, xe tưới nước' : 'Máy thi công cơ giới';
 function gmRows(mo) {
-  const end = perEnd(mo), days = +end.slice(8), plan = 8 * days, wk = [[mo + '-01', mo + '-08'], [mo + '-09', mo + '-16'], [mo + '-17', mo + '-23'], [mo + '-24', end]];
+  const end = perEnd(mo), days = +end.slice(8), plan = (+cfg().std_hours || 8) * days, wk = [[mo + '-01', mo + '-08'], [mo + '-09', mo + '-16'], [mo + '-17', mo + '-23'], [mo + '-24', end]];
   const rows = S.eq.filter(e => inCo(e.id) && e.use_unit && e.grp !== 'Chi phí chung').map(e => {
     const L = (V.hlBy?.[e.id] || []).filter(h => h.meter != null), at = d => { let m = null; for (const h of L) { if (h.log_date <= d) m = +h.meter; else break; } return m; };
     let prev = at(perAdd(mo, -1) + '-' + perEnd(perAdd(mo, -1)).slice(8)); if (prev == null) prev = L.find(h => h.log_date >= wk[0][0] && h.log_date <= end)?.meter ?? null; if (prev != null) prev = +prev;
@@ -780,7 +782,7 @@ function gmRows(mo) {
 }
 async function xlsGM() {
   toast('Đang lập file…'); await exjLib(); const mo = gmPer(), G = gmRows(mo), P = gmRows(perAdd(mo, -1)), wb = new ExcelJS.Workbook(); await xlLogos(wb);
-  const M = `${mo.slice(5)}/${mo.slice(0, 4)}`, co = 'Công ty/Đơn vị quản lý MMTB: ' + (cfg().company || ''), H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }, P1 = v => v == null ? null : Math.round(v * 1000) / 10;
+  const M = `${mo.slice(5)}/${mo.slice(0, 4)}`, co = 'Công ty/Đơn vị quản lý MMTB: ' + repCo(), H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }, P1 = v => v == null ? null : Math.round(v * 1000) / 10;
   const code = c => /^\d+$/.test(c) ? +c : c, pv = {}; P.rows.forEach(r => pv[r.e.id] = r.tot);
   // BM04a
   const a = xlSheet(wb, 'BM04a', [5.6, 9.7, 35.3, 8.3, 19.1, 21.6, 11.3, 9.7, 13, 9.7, 9.7, 13, 9.7, 9.7, 13, 9.7, 9.7, 13, 9.7, 12, 13.7, 30]);
@@ -803,7 +805,7 @@ async function xlsGM() {
   xlMerge(b, 1, 1, 1, 10, 'BẢNG TỔNG HỢP HIỆU QUẢ SỬ DỤNG GIỜ MÁY THEO DỰ ÁN', { font: { bold: true, size: 14 }, al: { horizontal: 'center' } }); xlPic(b, 'fecon', 1, 1, 2, 1);
   xlMerge(b, 1, 11, 1, 12, 'Mã hiệu: BM.04b_FECON-QLMMTB\nNgày ban hành:  …./09/2024\nSố trang: …./....', { font: { size: 9 } });
   xlMerge(b, 2, 3, 2, 7, co, { b: false, font: { bold: true } }); xlCell(b, 2, 8, `Tháng ${M}`, { b: false, font: { bold: true } });
-  ['STT', 'Mã dự án (ERP)', 'Dự án', 'Mã TB/Thiết bị', null, 'Đơn vị thi công', 'Time định mức 8h/ca/tháng (h)', 'Time máy hoạt động (giờ nổ máy)/ tháng (h)', 'Hiệu quả sử dụng Tháng/Dự án (%)', 'TG chờ việc/SC tại DA', 'HQSD tháng liền trước để so sánh', 'Ý kiến của Ban dự án'].forEach((t, i) => xlCell(b, 3, i + 1, t, H)); b.mergeCells(3, 4, 3, 5); b.getRow(3).height = 60;
+  ['STT', 'Mã dự án (ERP)', 'Dự án', 'Mã TB/Thiết bị', null, 'Đơn vị thi công', `Time định mức ${nf(+cfg().std_hours || 8)}h/ca/tháng (h)`, 'Time máy hoạt động (giờ nổ máy)/ tháng (h)', 'Hiệu quả sử dụng Tháng/Dự án (%)', 'TG chờ việc/SC tại DA', 'HQSD tháng liền trước để so sánh', 'Ý kiến của Ban dự án'].forEach((t, i) => xlCell(b, 3, i + 1, t, H)); b.mergeCells(3, 4, 3, 5); b.getRow(3).height = 60;
   [null, null, null, null, null, null, 'a', 'b', 'c=b/a*100%', null, null, null].forEach((t, i) => xlCell(b, 4, i + 1, t, { al: { horizontal: 'center' }, font: { italic: true } }));
   const sites = [...new Set(G.rows.map(r => r.site))], tp = G.plan * n, th = sum(G.rows, r => r.tot);
   y = 5; const rowT = (yy, v, bold) => v.forEach((x, j) => xlCell(b, yy, j + 1, x, { font: bold ? { bold: true } : undefined, al: { horizontal: j === 2 || j === 4 || j === 11 ? 'left' : 'center' }, fmt: j === 8 || j === 10 ? '0.0"%"' : j >= 6 && j <= 9 ? '#,##0.#' : undefined }));
@@ -1141,7 +1143,8 @@ VIEWS['sua-chua'] = {
   }
 };
 
-function effPlan(a, b) { const c = cfg(); return (diff(a, b) + 1) * (c.work_days / 30) * c.std_hours; }
+// giờ định mức = 8 giờ/ngày × số ngày lịch trong kỳ (cách tính của công ty, giống BM04)
+function effPlan(a, b) { const c = cfg(); return (diff(a, b) + 1) * (+c.std_hours || 8); }
 function effRows(ef, a, b, list) {
   const c = cfg(), days = diff(a, b) + 1, plan = effPlan(a, b);
   return list.map(e => { const x = ef?.[e.id] || {}; const H = +x.hours || 0, down = Math.min(days, +x.down_days || 0), R = +x.repair_cost || 0, M = +x.maint_cost || 0, L = +x.fuel || 0, Fc = L * c.fuel_price;
@@ -1172,7 +1175,7 @@ VIEWS['hieu-qua'] = {
         ${mgr() && grp.length ? `<div class="panel wide"><h3>Chi phí theo nhóm máy</h3>${hbarsStack(grp.map(x => ({ dd: dd('gc-' + x.g, rlist('Chi phí ' + x.g, [...x.a].sort((a, b) => (b.R + b.M + b.Fc) - (a.R + a.M + a.Fc)))), h: esc(x.g), parts: [sum(x.a, r => r.R), sum(x.a, r => r.M), sum(x.a, r => r.Fc)], lab: trd(x.c) + (x.h ? ' · ' + nf(x.c / x.h / 1000) + 'k/giờ' : '') })), KEYS)}</div>` : ''}
       </div>
       <h2>Chi tiết từng máy</h2>
-      <details class="more"><summary>Cách tính các chỉ số</summary><p class="note">Hiệu suất sử dụng = giờ chạy / giờ kế hoạch (${nf(c.work_days)} ngày × ${nf(c.std_hours)} giờ mỗi tháng, tức ${nf(plan)} giờ cho kỳ này). Sẵn sàng = số ngày không hỏng / số ngày trong kỳ. Đánh giá Tốt khi hiệu suất từ 70% và sẵn sàng từ 90%, Trung bình khi từ 45% và 80%. MTBF = giờ chạy trung bình giữa hai lần hỏng (càng cao càng tốt). MTTR = số ngày dừng máy trung bình mỗi lần sửa (càng thấp càng tốt).</p></details>
+      <details class="more"><summary>Cách tính các chỉ số</summary><p class="note">Hiệu suất sử dụng = giờ chạy / giờ kế hoạch (${nf(c.std_hours)} giờ × số ngày trong kỳ, tức ${nf(plan)} giờ/máy cho kỳ này). Sẵn sàng = số ngày không hỏng / số ngày trong kỳ. Đánh giá Tốt khi hiệu suất từ 70% và sẵn sàng từ 90%, Trung bình khi từ 45% và 80%. MTBF = giờ chạy trung bình giữa hai lần hỏng (càng cao càng tốt). MTTR = số ngày dừng máy trung bình mỗi lần sửa (càng thấp càng tốt).</p></details>
       ${tbl('stack', ['Thiết bị', '#Giờ chạy', 'Hiệu suất sử dụng', '#Sẵn sàng', '#MTBF (giờ)', '#MTTR (ngày)', '#Lít/giờ', ...(mgr() ? ['#Tổng chi phí', '#Chi phí/giờ'] : []), 'Đánh giá'], rows.map(r => `<tr><td style="white-space:nowrap"><a href="#tb-${encodeURIComponent(r.e.code)}"><b>${esc(r.e.code)}</b></a><div class="note" style="white-space:normal;min-width:140px">${esc(r.e.name)}</div></td><td class="n">${nf(r.H)}</td><td><span class="hbar"><i style="width:${Math.min(100, r.util * 100).toFixed(0)}px"></i>${pct(r.util)}</span></td><td class="n">${pct(r.avail)}</td><td class="n">${r.mtbf != null ? nf(r.mtbf) : '<span class="note">không hỏng</span>'}</td><td class="n">${r.mttr != null ? nf(r.mttr, 1) : ''}</td><td class="n">${r.lph != null ? nf(r.lph, 1) : ''}${r.e.fuel_norm && r.lph ? `<div class="note">đm ${nf(r.e.fuel_norm, 1)}</div>` : ''}</td>${mgr() ? `<td class="n" title="Sửa chữa ${vnd(r.R)} · Bảo dưỡng ${vnd(r.M)} · Nhiên liệu ${vnd(r.Fc)}">${r.R + r.M + r.Fc ? trd(r.R + r.M + r.Fc) : '—'}</td><td class="n">${r.cph ? vnd(r.cph) : '—'}</td>` : ''}<td>${pill(gc[r.grade], r.grade)}</td></tr>`))}
       <details class="more"><summary>Bảng số liệu theo nhóm máy</summary>
       ${tbl('stack', ['Nhóm', '#Số máy', '#Giờ chạy', '#Hiệu suất TB', '#Lít/giờ', ...(mgr() ? ['#Chi phí', '#Chi phí/giờ'] : [])], Object.entries(rows.reduce((g, r) => ((g[r.e.grp || 'Khác'] ??= []).push(r), g), {})).map(([g, a]) => { const h = sum(a, r => r.H), cc = sum(a, r => r.R + r.M + r.Fc), l = sum(a, r => r.L); return `<tr><td>${esc(g)}</td><td class="n">${a.length}</td><td class="n">${nf(h)}</td><td class="n">${pct(sum(a, r => r.util) / a.length)}</td><td class="n">${h && l ? nf(l / h, 1) : ''}</td>${mgr() ? `<td class="n">${vnd(cc)}</td><td class="n">${h ? vnd(cc / h) : ''}</td>` : ''}</tr>`; }))}</details>`;
@@ -1299,7 +1302,7 @@ async function exportAll(from, to) {
       for (let rr = y; rr <= y + 2; rr++) for (let cc = a; cc <= b; cc++) { const c = ws.getCell(rr, cc); c.fill = fill(G); c.border = { left: cc === a ? { style: 'thick', color: { argb: col || Y } } : undefined, top: rr === y ? thin : undefined, bottom: rr === y + 2 ? thin : undefined, right: cc === b ? thin : undefined }; } });
     ws.getRow(y).height = 18; ws.getRow(y + 1).height = 32; ws.getRow(y + 2).height = 16; y += 4; };
   const red = W.filter(w => w.lvl === 'red').length, amb = W.filter(w => w.lvl === 'amb').length, openR = (S.open || []).length, lowP = (stock || []).filter(x => +x.min_qty > 0 && +x.on_hand <= +x.min_qty).length;
-  tiles([['SỐ THIẾT BỊ', S.eq.length, N0, `${act} máy đang hoạt động`], ['GIỜ MÁY TRONG KỲ', tH, N0, `bình quân ${nf(rows.length ? tH / rows.length : 0)} giờ/máy`], ['HIỆU SUẤT SỬ DỤNG TB', au, PCT, `kế hoạch ${nf(C.work_days)} ngày × ${nf(C.std_hours)} giờ/tháng`, au >= .7 ? GRN : au >= .45 ? AMB : RED], ['TỶ LỆ SẴN SÀNG TB', av, PCT, 'số ngày không hỏng / số ngày', av >= .9 ? GRN : av >= .8 ? AMB : RED]]);
+  tiles([['SỐ THIẾT BỊ', S.eq.length, N0, `${act} máy đang hoạt động`], ['GIỜ MÁY TRONG KỲ', tH, N0, `bình quân ${nf(rows.length ? tH / rows.length : 0)} giờ/máy`], ['HIỆU SUẤT SỬ DỤNG TB', au, PCT, `định mức ${nf(C.std_hours)} giờ × số ngày trong kỳ`, au >= .7 ? GRN : au >= .45 ? AMB : RED], ['TỶ LỆ SẴN SÀNG TB', av, PCT, 'số ngày không hỏng / số ngày', av >= .9 ? GRN : av >= .8 ? AMB : RED]]);
   tiles([['CHI PHÍ SỬA CHỮA', tR, VND, `${sum(rows, x => x.n)} lần sửa chữa`], ['CHI PHÍ BẢO DƯỠNG', tM, VND, 'bảo dưỡng định kỳ'], ['NHIÊN LIỆU', tL, '#,##0" lít"', `≈ ${vnd(tF)} (giá ${nf(C.fuel_price)} đ/lít)`], ['CHI PHÍ BÌNH QUÂN', tH ? (tR + tM + tF) / tH : 0, '#,##0" đ/giờ"', `tổng ${vnd(tR + tM + tF)}`]]);
   tiles([['VIỆC QUÁ HẠN', red, N0, 'bảo dưỡng, kiểm định, bảo hiểm', red ? RED : GRN], ['VIỆC SẮP ĐẾN HẠN', amb, N0, `trong ${C.warn_hours} giờ hoặc ${C.warn_days} ngày tới`, amb ? AMB : GRN], ['PHIẾU SỬA CHƯA XONG', openR, N0, 'chờ sửa hoặc đang sửa', openR ? AMB : GRN], ['PHỤ TÙNG DƯỚI TỐI THIỂU', lowP, N0, 'cần đặt hàng bổ sung', lowP ? AMB : GRN]]);
 
@@ -1478,7 +1481,6 @@ VIEWS['nguoi-dung'] = {
         <label>Cảnh báo bảo dưỡng khi còn dưới (giờ)<input type="number" id="s-warn_hours" value="${c.warn_hours}"></label>
         <label>Cảnh báo kiểm định, bảo hiểm trước (ngày)<input type="number" id="s-warn_days" value="${c.warn_days}"></label>
         <label>Giờ làm việc chuẩn một ngày<input type="number" step="0.5" id="s-std_hours" value="${c.std_hours}"></label>
-        <label>Ngày làm việc chuẩn một tháng<input type="number" id="s-work_days" value="${c.work_days}"></label>
         <label>Giá dầu diesel (đ/lít)<input type="number" id="s-fuel_price" value="${c.fuel_price}"></label>
         <label>Cảnh báo nên thay máy khi sửa chữa 12 tháng vượt (% giá trị còn lại)<input type="number" id="s-replace_pct" value="${c.replace_pct ?? 35}"></label>
         <label>Khóa sổ: không cho sửa số liệu trước ngày<input type="date" id="s-lock_before" value="${c.lock_before || ''}"></label>
@@ -1692,7 +1694,7 @@ document.addEventListener('submit', async ev => {
   if (ev.target.id === 'quick') { ev.preventDefault(); const e = S.byCode[route()[1]], m = $('#qk-m').value, d = $('#qk-date').value;
     if (!m && $('#qk-s').value === 'L') { toast('Nhập số đồng hồ giờ'); return; }
     try { await saveOrQueue('tb_hour_logs', { equipment_id: e.id, log_date: d, meter: m === '' ? null : +m, state: $('#qk-s').value, note: $('#qk-n').value || null, fuel: $('#qk-f').value === '' ? null : +$('#qk-f').value, updated_at: new Date().toISOString() }, 'equipment_id,log_date'); if (navigator.onLine) { toast('Đã lưu giờ'); await loadCore(); await render(true); } } catch (er) { toast(msg(er)); } }
-  if (ev.target.id === 'setf') { ev.preventDefault(); const o = {}; for (const k of ['company', 'warn_hours', 'warn_days', 'std_hours', 'work_days', 'fuel_price', 'replace_pct', 'lock_before']) { const v = $('#s-' + k).value; o[k] = k === 'company' ? v : k === 'lock_before' ? v || null : +v; }
+  if (ev.target.id === 'setf') { ev.preventDefault(); const o = {}; for (const k of ['company', 'warn_hours', 'warn_days', 'std_hours', 'fuel_price', 'replace_pct', 'lock_before']) { const v = $('#s-' + k).value; o[k] = k === 'company' ? v : k === 'lock_before' ? v || null : +v; }
     try { await q(sb.from('tb_settings').update(o).eq('id', 1)); await loadCore(); toast('Đã lưu cài đặt'); } catch (er) { toast(msg(er)); } }
 });
 document.addEventListener('click', async ev => {
