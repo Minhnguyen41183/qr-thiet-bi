@@ -53,7 +53,7 @@ const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26,
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
 async function loadCore() {
-  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos] = await Promise.all([
+  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp] = await Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
@@ -66,8 +66,9 @@ async function loadCore() {
     mgr() ? q(sb.from('tb_repairs').select('id,equipment_id,repair_date,title,labor_cost,repair_items:tb_repair_items(qty,unit_price)').eq('approval', 'cho').order('repair_date')).catch(() => []) : [],
     mgr() ? q(sb.rpc('tb_efficiency', { p_from: addD(today(), -364), p_to: today() })).catch(() => []) : [],
     q(sb.from('tb_companies').select('*').order('sort').order('created_at')).catch(() => []),
+    q(sb.from('tb_transfers').select('*').eq('status', 'ke_hoach').order('move_date')).catch(() => []),
   ]);
-  [S.rl, S.ck, S.ops, S.pend, S.y12] = [rl, ck, ops, pend, y12];
+  [S.rl, S.ck, S.ops, S.pend, S.y12, S.trp] = [rl, ck, ops, pend, y12, trp || []];
   S.open = op; S.tasks = tk || []; S.set = set || {}; S.byId = {}; S.byCode = {}; S.st = {};
   // công ty: người dùng chỉ thấy công ty được giao (máy chủ đã lọc); ô chọn lọc thêm trên giao diện
   const myCos = S.prof?.companies?.length ? S.prof.companies : null;
@@ -137,6 +138,8 @@ function warns(extra = []) {
   (S.ops || []).forEach(o => { if (!o.cert_expiry) return; const d = diff(today(), o.cert_expiry); if (d > c0.warn_days) return;
     out.push({ e: S.byId[o.equipment_id], where: o.full_name, lvl: d < 0 ? 'red' : 'amb', k: 'Chứng chỉ vận hành', t: `${o.full_name}${o.cert_type ? ' · ' + o.cert_type : ''}: ${d < 0 ? 'hết hạn ' + -d + ' ngày' : 'còn ' + d + ' ngày'} (${fd(o.cert_expiry)})`, href: '#tho-vh', hl: 'Thợ vận hành', o: d * 10 }); });
   // chi phí sửa chữa chờ duyệt
+  (S.trp || []).forEach(t => { const e = S.byId[t.equipment_id]; if (!e || !inCo(e.id)) return; const d = diff(today(), t.move_date); if (d > 3) return;
+    out.push({ e, lvl: d < 0 ? 'red' : 'amb', k: d < 0 ? 'Kế hoạch điều chuyển quá ngày, chưa xác nhận' : 'Sắp điều chuyển', t: `${esc(e.site || '?')} → ${t.to_site} · ${fd(t.move_date)}`, href: '#dieu-chuyen', pl: d < 0 ? 'Chưa chuyển' : 'Sắp chuyển', o: d }); });
   (S.pend || []).forEach(r => { const e = S.byId[r.equipment_id], c = rTotal(r); if (!e || !c || !inCo(e.id)) return; out.push({ e, lvl: 'amb', k: 'Chờ duyệt chi phí sửa chữa', t: `${r.title} · ${fd(r.repair_date)} · ${vnd(c)}`, act: 'approve', rid: r.id, bl: 'Duyệt', pl: 'Chờ duyệt', o: -c / 1e6 }); });
   // nên đại tu hoặc thanh lý: chi phí sửa chữa 12 tháng vượt ngưỡng so với giá trị còn lại
   (S.y12 || []).forEach(x => { const e = S.byId[x.equipment_id]; if (!e || !inCo(e.id) || e.status === 'Dừng sử dụng') return; const v = worth(e); if (!v) return; const r12 = +x.repair_cost || 0, lim = (+c0.replace_pct || 35) / 100;
@@ -310,7 +313,7 @@ VIEWS.tb = {
       <h2>Bảo dưỡng</h2>${maintTable(mt, false)}
       <h2>Kiểm định, bảo hiểm</h2>${certTable(ct, false)}
       <h2>Kiểm tra trước ca</h2>${tbl('stack', ['Ngày', 'Kết quả', 'Mục không đạt', 'Người kiểm tra'], cks.slice(0, 10).map(c => `<tr><td>${fd(c.check_date)}</td><td>${pill(c.ok ? 'ok' : 'red', c.ok ? 'Đạt' : 'Không đạt')}</td><td>${esc((c.failed || []).join(', '))}${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}</td><td>${esc(c.checked_by)}</td></tr>`))}
-      ${trs.length ? `<h2>Lịch sử điều chuyển</h2>${tbl('stack', ['Ngày', 'Từ', 'Đến', '#Đồng hồ', 'Ghi chú'], trs.map(t => `<tr><td>${fd(t.move_date)}</td><td>${esc(t.from_site)}</td><td>${esc(t.to_site)}</td><td class="n">${t.meter != null ? nf(t.meter) : ''}</td><td>${esc(t.note)}</td></tr>`))}` : ''}
+      ${trs.length ? `<h2>Lịch sử điều chuyển</h2>${tbl('stack', ['Ngày', 'Từ', 'Đến', '#Đồng hồ', 'Ghi chú'], trs.filter(t => (t.status || 'xong') === 'xong').map(t => `<tr><td>${fd(t.move_date)}</td><td>${esc(t.from_site)}</td><td>${esc(t.to_site)}</td><td class="n">${t.meter != null ? nf(t.meter) : ''}</td><td>${esc(t.note)}</td></tr>`))}` : ''}
       <h2>Giờ đã nhập gần đây</h2>
       ${(() => { const H = ['Ngày', '#Đồng hồ (h)', '#Giờ chạy', 'Tình trạng', '#Nhiên liệu (lít)', 'Ghi chú'], rows = logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.note)}</td></tr>`; });
         return tbl('stack', H, rows.slice(0, 10)) + (rows.length > 10 ? `<details class="more"><summary>Xem thêm ${rows.length - 10} ngày</summary>${tbl('stack', H, rows.slice(10))}</details>` : ''); })()}
@@ -480,15 +483,61 @@ function openOp(id) {
 }
 
 // ---------- điều chuyển máy ----------
-function openTransfer(eqId) {
-  const e = S.byId[eqId], sites = [...new Set(S.eq.map(x => x.site).filter(Boolean))].sort();
-  modal('Điều chuyển ' + e.code, `<p class="note">Đang ở: <b>${esc(e.site || 'chưa ghi')}</b>. Giờ máy từ ngày điều chuyển sẽ tính cho công trường mới.</p><div class="grid2">
-    <label>Chuyển đến công trường *<input name="to_site" id="mf-to_site" list="sites" required><datalist id="sites">${sites.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>${fld('move_date', 'Ngày chuyển', today(), 'date', 'required')}${fld('meter', 'Giờ đồng hồ lúc chuyển', Math.round(info(e).cur), 'number')}${fld('operator', 'Người vận hành mới', e.operator)}</div><label>Ghi chú<textarea name="note"></textarea></label>`,
-    async v => { await q(sb.from('tb_transfers').insert({ equipment_id: e.id, move_date: v.move_date, from_site: e.site || null, to_site: v.to_site, meter: nn(v.meter), note: v.note || null }));
-      await q(sb.from('tb_equipment').update({ site: v.to_site, operator: v.operator || e.operator || null }).eq('id', e.id));
-      await sb.from('tb_hour_logs').update({ site: v.to_site }).eq('equipment_id', e.id).gte('log_date', v.move_date);
-      await loadCore(); });
+const sitesAll = () => [...new Set([...S.eq.map(x => x.site), ...(S.trp || []).map(t => t.to_site)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
+// áp dụng một lượt điều chuyển: đổi công trường (và công ty nếu có) của máy, giờ máy từ ngày chuyển tính cho nơi mới
+async function applyTransfer(t) {
+  const e = S.byId[t.equipment_id], o = { site: t.to_site }; if (t.operator) o.operator = t.operator; if (t.to_company && t.to_company !== e.company_id) o.company_id = t.to_company;
+  await sb.from('tb_hour_logs').update({ site: t.to_site }).eq('equipment_id', e.id).gte('log_date', t.move_date);
+  await q(sb.from('tb_equipment').update(o).eq('id', e.id));
 }
+function openTransfer(eqId) {
+  const sites = sitesAll(), pre = eqId ? [eqId] : [], by = {};
+  S.eq.forEach(e => (by[e.site || 'Chưa ghi công trường'] ??= []).push(e));
+  const multi = S.cos?.length > 1;
+  modal(eqId ? 'Điều chuyển ' + S.byId[eqId].code : 'Điều chuyển máy', `<div class="grid2">
+    <label>Chuyển đến công trường, dự án *<input name="to_site" id="mf-to_site" list="sites" required><datalist id="sites">${sites.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>${fld('move_date', 'Ngày chuyển', today(), 'date', 'required')}
+    ${multi ? sel('to_company', 'Thuộc công ty (khi chuyển giữa 2 công ty)', [['', 'Giữ nguyên công ty'], ...S.cos.map(c => [c.id, c.name])], '') : ''}${fld('operator', 'Người vận hành mới (để trống nếu giữ nguyên)', '')}</div>
+    <p class="note">Chọn ngày trong tương lai để lưu thành <b>kế hoạch</b>; đến ngày, bấm "Đã chuyển" để xác nhận. Ngày hôm nay hoặc đã qua thì máy chuyển ngay, giờ máy từ ngày đó tính cho công trường mới.</p>
+    <h3 style="margin:12px 0 4px">Chọn máy <span class="note" id="tr-n"></span></h3><div class="trpick">${Object.entries(by).sort().map(([st, L]) => `<fieldset><legend>${esc(st)} · ${L.length} máy</legend>${L.map(e => `<label class="chk"><input type="checkbox" class="trq" value="${e.id}" ${pre.includes(e.id) ? 'checked' : ''}> <b>${esc(e.code)}</b> ${esc(e.name)}</label>`).join('')}</fieldset>`).join('')}</div>
+    <label>Ghi chú, lý do<textarea name="note" placeholder="VD: điều về gói thầu 5 thi công cọc khoan nhồi"></textarea></label>`,
+    async v => { const ids = $$('#mf .trq:checked').map(x => x.value); if (!ids.length) throw new Error('Chưa chọn máy nào');
+      const plan = v.move_date > today();
+      for (const id of ids) { const e = S.byId[id], t = { equipment_id: id, move_date: v.move_date, from_site: e.site || null, to_site: v.to_site, meter: Math.round(info(e).cur), note: v.note || null, operator: v.operator || null, from_company: e.company_id || null, to_company: v.to_company || e.company_id || null, status: plan ? 'ke_hoach' : 'xong', done_at: plan ? null : new Date().toISOString() };
+        await q(sb.from('tb_transfers').insert(t)); if (!plan) await applyTransfer(t); }
+      toast(plan ? `Đã lập kế hoạch chuyển ${ids.length} máy` : `Đã chuyển ${ids.length} máy`); await loadCore(); }, true);
+}
+async function trDone(id) {
+  const t = await q(sb.from('tb_transfers').select('*').eq('id', id).single()), e = S.byId[t.equipment_id];
+  modal('Xác nhận đã chuyển ' + (e?.code || ''), `<p>${esc(t.from_site || '?')} → <b>${esc(t.to_site)}</b></p><div class="grid2">${fld('move_date', 'Ngày chuyển thực tế', t.move_date > today() ? today() : t.move_date, 'date', 'required')}${fld('meter', 'Giờ đồng hồ lúc chuyển', Math.round(info(e).cur), 'number')}</div>`,
+    async v => { const u = { status: 'xong', move_date: v.move_date, meter: nn(v.meter), from_site: e.site || t.from_site, done_at: new Date().toISOString() };
+      await q(sb.from('tb_transfers').update(u).eq('id', id)); await applyTransfer({ ...t, ...u }); await loadCore(); });
+}
+
+// ---------- trang điều chuyển ----------
+VIEWS['dieu-chuyen'] = {
+  async load() {
+    F.tf ||= addD(today(), -365); F.tt ||= today();
+    const L = await all('tb_transfers', '*', x => x.neq('status', 'ke_hoach').gte('move_date', F.tf).lte('move_date', F.tt).order('move_date', { ascending: false }));
+    V = { his: L.filter(t => inCo(t.equipment_id) || S.byId[t.equipment_id] && coOk(t.from_company)) };
+  },
+  draw() {
+    const m = mgr() && !ro(), { his = [] } = V, plan = (S.trp || []).filter(t => inCo(t.equipment_id)), by = {};
+    S.eq.forEach(e => (by[e.site || 'Chưa ghi công trường'] ??= []).push(e));
+    const sites = Object.entries(by).sort((a, b) => b[1].length - a[1].length), done = his.filter(t => t.status === 'xong');
+    const SC = { 'Hoạt động': 'grn', 'Chờ việc': 'mut', 'Đang sửa chữa': 'red', 'Dừng sử dụng': 'mut' };
+    const inSite = st => (S.trp || []).filter(t => t.to_site === st && inCo(t.equipment_id)).length;
+    const route = t => `${esc(t.from_site || '—')} <span class="note">→</span> <b>${esc(t.to_site)}</b>${t.to_company && t.from_company && t.to_company !== t.from_company ? `<div class="note">${esc(coName(t.from_company))} → ${esc(coName(t.to_company))}</div>` : ''}`;
+    return `<section class="hero"><h1>Điều chuyển máy giữa các dự án</h1>
+      <div class="figs">${tile(sites.length, 'công trường, dự án')}${tile(S.eq.length, 'máy')}${tile(plan.length, 'máy sắp chuyển (kế hoạch)', plan.some(t => t.move_date < today()) ? 'f-red' : plan.length ? 'f-amb' : '')}${tile(done.length, 'lượt đã chuyển trong kỳ')}</div></section>
+      ${m ? '<div class="bar"><button class="btn y" data-act="transfer">Điều chuyển máy</button></div>' : ''}
+      <h2>Máy đang ở đâu</h2><div class="sites">${sites.map(([st, L]) => `<div class="panel site"><div class="row"><b>${esc(st)}</b><span class="note">${L.length} máy${inSite(st) ? ` · +${inSite(st)} sắp đến` : ''}</span></div>
+        <div class="mchips">${L.map(e => `<a class="mchip" href="#tb-${encodeURIComponent(e.code)}" title="${esc(e.name + ' · ' + (e.status || ''))}"><i class="dot ${SC[e.status] || 'mut'}"></i>${esc(e.code)}</a>`).join('')}</div></div>`).join('')}</div>
+      <p class="note"><i class="dot grn"></i> Hoạt động <i class="dot red"></i> Đang sửa chữa <i class="dot mut"></i> Chờ việc, dừng</p>
+      <h2>Kế hoạch điều chuyển</h2>${tbl('stack', ['Ngày dự kiến', 'Thiết bị', 'Từ → đến', 'Ghi chú', ''], plan.map(t => `<tr><td>${fd(t.move_date)}${t.move_date < today() ? ' ' + pill('red', 'Quá ngày') : ''}</td><td>${eqName(t.equipment_id)}</td><td>${route(t)}</td><td>${esc(t.note)}</td><td>${m ? `<button class="btn sm y" data-act="tr-done" data-id="${t.id}">Đã chuyển</button> <button class="btn sm ghost" data-act="tr-cancel" data-id="${t.id}">Hủy</button>` : ''}</td></tr>`))}
+      <h2>Lịch sử điều chuyển</h2><div class="bar"><label>Từ ngày<input type="date" id="f-tf" data-f="tf" data-load value="${F.tf}"></label><label>Đến ngày<input type="date" id="f-tt" data-f="tt" data-load value="${F.tt}"></label></div>
+      ${tbl('stack', ['Ngày', 'Thiết bị', 'Từ → đến', '#Đồng hồ', 'Ghi chú'], his.map(t => `<tr${t.status === 'huy' ? ' class="note"' : ''}><td>${fd(t.move_date)}${t.status === 'huy' ? ' (đã hủy)' : ''}</td><td>${eqName(t.equipment_id)}</td><td>${route(t)}</td><td class="n">${t.meter != null ? nf(t.meter) : ''}</td><td>${esc(t.note)}</td></tr>`))}`;
+  }
+};
 
 // ---------- duyệt chi phí sửa chữa ----------
 async function openApprove(id) {
@@ -1102,9 +1151,9 @@ async function saveDay() {
 
 // ---------- điều hướng và vẽ trang ----------
 // nhóm trang: menu chính gọn, các trang cùng nhóm hiện thành thẻ con
-const GRP = { tb: 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'cong-trinh': 'hieu-qua', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
+const GRP = { tb: 'thiet-bi', 'dieu-chuyen': 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'cong-trinh': 'hieu-qua', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
 const SUB = {
-  'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['tho-vh', 'Thợ vận hành'], ['tem-qr', 'Tem QR']],
+  'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['dieu-chuyen', 'Điều chuyển dự án', 1], ['tho-vh', 'Thợ vận hành'], ['tem-qr', 'Tem QR']],
   'hieu-qua': [['hieu-qua', 'Hiệu quả máy'], ['cong-trinh', 'Chi phí theo công trình', 1]],
   'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
@@ -1182,6 +1231,8 @@ document.addEventListener('click', async ev => {
       case 'add-op': openOp(); break;
       case 'edit-op': openOp(id); break;
       case 'transfer': openTransfer(id); break;
+      case 'tr-done': trDone(id); break;
+      case 'tr-cancel': confirmBox('Hủy kế hoạch điều chuyển này?', async () => { await q(sb.from('tb_transfers').update({ status: 'huy' }).eq('id', id)); await loadCore(); }); break;
       case 'approve': await openApprove(id); break;
       case 'pend-list': F.rs = 'appr'; F.from = addD(today(), -730); break;
       case 'ml-add': ML.push({ qty: '' }); drawML(); break;

@@ -284,3 +284,14 @@ table.todo td:nth-child(3) .note{margin-top:2px}
 /* Lãnh đạo: chỉ xem */
 body.ro [data-act]:not([data-act="close"]):not([data-act="dd"]):not([data-act="wc"]):not([data-act="preset"]):not([data-act="print"]):not([data-act="export"]):not([data-act="doc-files"]):not([data-act="logout"]):not([data-act="pend-list"]):not([data-act="tpl"]),
 body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],body.ro #msave,body.ro [data-act="save-day"]{display:none!important}
+/* điều chuyển */
+.sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:8px}
+.site .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}
+.mchips{display:flex;flex-wrap:wrap;gap:6px}
+.mchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--bg,#f2f1ed);font-size:13px;font-weight:600;color:inherit;text-decoration:none}
+.mchip:hover{outline:2px solid var(--y,#ffc20e)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);vertical-align:middle;margin:0 3px}
+.dot.grn{background:var(--grn)}.dot.red{background:var(--red)}.dot.amb{background:var(--amb)}
+.trpick{max-height:320px;overflow:auto;border:1px solid var(--line,#ddd);border-radius:10px;padding:6px 10px}
+.trpick fieldset{border:0;padding:4px 0;margin:0}.trpick legend{font-weight:700;font-size:13px;padding:6px 0 2px}
+.trpick .chk{display:block;margin:2px 0}
