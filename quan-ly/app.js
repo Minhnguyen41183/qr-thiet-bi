@@ -56,7 +56,7 @@ const GROUPS = ['Máy lu rung', 'Máy đào bánh xích', 'Máy khoan cọc nh�
 const EQST = ['Hoạt động', 'Chờ việc', 'Đang sửa chữa', 'Dừng sử dụng'];
 const HST = { L: 'Làm việc', C: 'Chờ việc', H: 'Hỏng', B: 'Bảo dưỡng' };
 const LVL = { red: 'Quá hạn', amb: 'Sắp đến hạn', ok: 'Trong hạn', info: 'Cần nhập', na: 'Không áp dụng' };
-const ROLE = { quan_ly: 'Quản lý', lanh_dao: 'Lãnh đạo (chỉ xem)', tho: 'Thợ, lái máy', cho_duyet: 'Chờ duyệt' };
+const ROLE = { quan_ly: 'Quản lý', lanh_dao: 'Lãnh đạo (chỉ xem)', tho: 'Thư ký P.QLTB', cho_duyet: 'Chờ duyệt' };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 const msg = e => (e && (e.message || e.error_description)) || String(e);
@@ -372,12 +372,13 @@ function certTable(ct, showEq) {
 VIEWS.gio = {
   async load() { const r = await q(sb.rpc('tb_day_sheet', { p_date: F.date })); V = { day: F.date, rows: Object.fromEntries(r.map(x => [x.equipment_id, x])) }; },
   draw() {
-    const L = filtEq().filter(e => e.status !== 'Dừng sử dụng');
+    const A = filtEq().filter(e => e.status !== 'Dừng sử dụng'), sites = [...new Set(A.map(e => e.site || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
+    const L = A.filter(e => !F.gs || (e.site || '') === F.gs).sort((a, b) => (a.site || '').localeCompare(b.site || '', 'vi') || (a.code || '').localeCompare(b.code || ''));
     return `<h1 class="pad">Khai báo giờ hàng ngày</h1>
       <p class="note">Nhập số trên đồng hồ giờ của máy vào cuối ngày và số lít dầu đã cấp trong ngày. Giờ chạy được tính tự động bằng số hôm nay trừ số lần trước.</p>
-      <div class="bar"><label>Ngày<input type="date" id="f-date" data-f="date" data-load value="${F.date}" max="${today()}"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="save-day">Lưu tất cả</button></div>
-      ${tbl('stack sheet', ['Thiết bị', 'Lần trước', '#Đồng hồ hôm nay', '#Giờ chạy', '#Nhiên liệu (lít)', 'Tình trạng', 'Ghi chú'], L.map(e => { const r = V.rows?.[e.id] || {}, d = D[e.id] || {}; const m = d.m ?? (r.meter ?? ''); const st = d.s ?? (r.state || 'L');
-        return `<tr><td>${eqName(e.id)}</td><td>${r.prev_meter != null ? nf(r.prev_meter, 1) + ' h<div class="note">' + fd(r.prev_date) + '</div>' : '<span class="note">chưa có</span>'}</td><td class="n"><input type="number" step="0.1" inputmode="decimal" id="m-${e.id}" data-d="${e.id}|m" value="${esc(m)}"></td><td class="n" id="hc-${e.id}">${hc(r.prev_meter, m)}</td><td class="n"><input type="number" step="1" inputmode="decimal" id="fu-${e.id}" data-d="${e.id}|f" value="${esc(d.f ?? r.fuel ?? '')}" style="width:6em"></td><td><select id="s-${e.id}" data-d="${e.id}|s">${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><input class="w" id="n-${e.id}" data-d="${e.id}|n" value="${esc(d.n ?? r.note ?? '')}"></td></tr>`; }))}
+      <div class="bar"><label>Ngày<input type="date" id="f-date" data-f="date" data-load value="${F.date}" max="${today()}"></label><label>Dự án<select id="f-gs" data-f="gs"><option value="">Tất cả (${A.length} máy)</option>${sites.map(x => `<option value="${esc(x)}" ${x === F.gs ? 'selected' : ''}>${esc(x || 'Chưa có dự án')} (${A.filter(e => (e.site || '') === x).length})</option>`).join('')}</select></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="save-day">Lưu tất cả</button></div>
+      ${tbl('stack sheet', ['Thiết bị', 'Dự án', 'Lần trước', '#Đồng hồ hôm nay', '#Giờ chạy', '#Nhiên liệu (lít)', 'Tình trạng', 'Ghi chú'], L.map(e => { const r = V.rows?.[e.id] || {}, d = D[e.id] || {}; const m = d.m ?? (r.meter ?? ''); const st = d.s ?? (r.state || 'L');
+        return `<tr><td>${eqName(e.id)}</td><td>${esc(e.site || '')}</td><td>${r.prev_meter != null ? nf(r.prev_meter, 1) + ' h<div class="note">' + fd(r.prev_date) + '</div>' : '<span class="note">chưa có</span>'}</td><td class="n"><input type="number" step="0.1" inputmode="decimal" id="m-${e.id}" data-d="${e.id}|m" value="${esc(m)}"></td><td class="n" id="hc-${e.id}">${hc(r.prev_meter, m)}</td><td class="n"><input type="number" step="1" inputmode="decimal" id="fu-${e.id}" data-d="${e.id}|f" value="${esc(d.f ?? r.fuel ?? '')}" style="width:6em"></td><td><select id="s-${e.id}" data-d="${e.id}|s">${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><input class="w" id="n-${e.id}" data-d="${e.id}|n" value="${esc(d.n ?? r.note ?? '')}"></td></tr>`; }))}
       <div class="bar"><button class="btn y" data-act="save-day">Lưu tất cả</button><span class="note" id="day-msg"></span></div>`;
   }
 };
@@ -1508,7 +1509,7 @@ VIEWS['nguoi-dung'] = {
     if (!mgr() || ro()) return '<p class="pad">Chỉ quản lý mới dùng được trang này.</p>';
     const c = cfg();
     return `<h1 class="pad">Người dùng và cài đặt</h1>
-      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Lãnh đạo</b> xem được mọi số liệu, chi phí và báo cáo nhưng không sửa được gì. <b>Thợ, lái máy</b> xem, nhập giờ, ghi bảo dưỡng và sửa chữa nhưng không xóa được.</p>
+      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Lãnh đạo</b> xem được mọi số liệu, chi phí và báo cáo nhưng không sửa được gì. <b>Thư ký P.QLTB</b> nhập liệu hằng ngày cho tất cả thiết bị: giờ máy, nhiên liệu, tình trạng, bảo dưỡng, sửa chữa, phiếu kho; không duyệt chi phí và không xóa được.</p>
       ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ...(V.cos.length > 1 ? ['Công ty được xem'] : []), ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td>${V.cos.length > 1 ? `<td>${p.id === S.user.id ? '<span class="note">Tất cả</span>' : V.cos.map(c => `<label class="chk"><input type="checkbox" class="mco-${p.id}" value="${c.id}" ${!(p.companies || []).length || p.companies.includes(c.id) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('')}</td>` : ''}<td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
       <h2>Công ty</h2><p class="note">Mỗi máy, mã hàng kho và thợ vận hành thuộc một công ty. Chọn công ty ở đầu trang để xem riêng, hoặc "Tất cả công ty" để xem gộp. Bỏ tích công ty ở bảng trên để thợ chỉ thấy máy của công ty mình.</p>
       ${tbl('stack', ['Tên công ty', '#Số máy', ''], V.cos.map(c => `<tr><td><input id="coname-${c.id}" value="${esc(c.name)}" style="min-width:260px"></td><td class="n">${S.allEq.filter(e => e.company_id === c.id).length}</td><td><button class="btn sm" data-act="co-save" data-id="${c.id}">Lưu tên</button></td></tr>`))}
@@ -1690,7 +1691,7 @@ const SUB = {
   'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
 };
-function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] ? h : mgr() ? 'tong-quan' : 'tho']; }
+function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] && h !== 'tho' ? h : mgr() ? 'tong-quan' : 'gio']; }
 let seq = 0;
 async function render(full) {
   if (!S.prof) return;
@@ -1862,7 +1863,7 @@ async function start(session) {
   $('#who').innerHTML = `<span>${esc(S.prof?.full_name || S.user.email)} · ${ROLE[S.prof?.role] || ''}</span><button data-act="logout">Đăng xuất</button>`;
   if (!S.prof || S.prof.role === 'cho_duyet') { S.prof = null; $('#main').innerHTML = '<div class="login"><h1>Tài khoản đang chờ duyệt</h1><p>Nhờ quản lý vào mục Người dùng để cấp quyền cho bạn, sau đó tải lại trang.</p></div>'; return; }
   document.body.classList.toggle('ro', ro());
-  $('#nav').hidden = false; $$('#nav [data-mgr]').forEach(a => a.hidden = !mgr()); $$('#nav [data-tho]').forEach(a => a.hidden = mgr());
+  $('#nav').hidden = false; $$('#nav [data-mgr]').forEach(a => a.hidden = !mgr()); $$('#nav [data-tho]').forEach(a => a.hidden = true);
   try { await loadCore(); } catch (e) { $('#main').innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; }
   flushQueue();
   F.ef = today().slice(0, 8) + '01'; F.et = today();
