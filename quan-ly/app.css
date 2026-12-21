@@ -282,7 +282,7 @@ table.todo td:nth-child(3) .note{margin-top:2px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}
 .kpis div{background:var(--card);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--mut)}.kpis b{display:block;font-size:19px;color:var(--ink)}
 /* Lãnh đạo: chỉ xem */
-body.ro [data-act]:not([data-act="close"]):not([data-act="dd"]):not([data-act="wc"]):not([data-act="preset"]):not([data-act="print"]):not([data-act="export"]):not([data-act="doc-files"]):not([data-act="logout"]):not([data-act="pend-list"]):not([data-act="tpl"]),
+body.ro [data-act]:not([data-act="close"]):not([data-act="dd"]):not([data-act="wc"]):not([data-act="preset"]):not([data-act="print"]):not([data-act="export"]):not([data-act="doc-files"]):not([data-act="logout"]):not([data-act="pend-list"]):not([data-act="tpl"]):not([data-act="kt"]):not([data-act="kh-xls"]):not([data-act="kh-live"]):not([data-act="d6-xls"]):not([data-act="gs-xls"]):not([data-act="sc-xls"]):not([data-act="cb-xls"]),
 body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],body.ro #msave,body.ro [data-act="save-day"]{display:none!important}
 /* điều chuyển */
 .sites{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin-bottom:8px}
