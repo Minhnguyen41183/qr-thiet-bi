@@ -130,8 +130,8 @@ begin
     insert into public.tb_projects (name, kind, company_id, active, note) values (t, src.kind, src.company_id, true, 'Đổi tên từ ' || f);
   elsif dst.id = src.id then
     update public.tb_projects set name = t where id = src.id;  -- chỉ sửa chữ hoa, chữ thường
-  elsif dst.id <> src.id and not dst.active then
-    update public.tb_projects set active = true, closed_at = null where id = dst.id;
+  elsif src.active and not dst.active then
+    update public.tb_projects set active = true, closed_at = null where id = dst.id;  -- chỉ mở lại khi tên cũ còn đang hoạt động
   end if;
   update public.tb_equipment set site = t where lower(btrim(site)) = lower(f); get diagnostics c = row_count; n := n + c;
   update public.tb_hour_logs set site = t where lower(btrim(site)) = lower(f); get diagnostics c = row_count; n := n + c;

@@ -1058,7 +1058,11 @@ async function saveSites(L) { for (const n of L) if (!pjFind(n)?.active) await p
 const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
 function pjLike(L) {
+  L = L.filter(x => !x.merged_into);
   const out = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = plain(L[i].name), b = plain(L[j].name); if (!a || !b) continue;
+    // khác số hiệu (Danh Thắng / Danh Thắng 1, Hòa Yên / Hòa Yên 2) là hai dự án riêng, không gợi ý gộp
+    { const x = a.split(' '), y = b.split(' '), d = x.map((t, k) => t !== y[k] ? k : -1).filter(k => k >= 0); if (x.length === y.length && d.length === 1 && x[d[0]].length <= 3 && y[d[0]].length <= 3) continue; } // khác mã ngắn (HT / SN)
+    if (a !== b && a.replace(/\s*\d+\s*$/, '') === b.replace(/\s*\d+\s*$/, '') || /\d/.test(a + b) && a.replace(/\d+/g, '#') === b.replace(/\d+/g, '#')) continue;
     const why = a === b ? 'chỉ khác dấu, cách viết' : lev(a, b) <= 2 ? 'gõ gần giống' : (a.length >= 4 && b.length >= 4 && (b.startsWith(a + ' ') || a.startsWith(b + ' ') || b.endsWith(' ' + a) || a.endsWith(' ' + b))) ? 'tên này nằm trong tên kia' : '';
     if (why) out.push([L[i], L[j], why]); }
   return out;
