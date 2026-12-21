@@ -289,6 +289,7 @@ body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],bo
 .site .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-bottom:8px}
 .mchips{display:flex;flex-wrap:wrap;gap:6px}
 .mchip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;background:var(--bg,#f2f1ed);font-size:13px;font-weight:600;color:inherit;text-decoration:none}
+.mchip .mn{font-weight:400;color:var(--mut,#666);max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mchip:hover{outline:2px solid var(--y,#ffc20e)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--mut);vertical-align:middle;margin:0 3px}
 .dot.grn{background:var(--grn)}.dot.red{background:var(--red)}.dot.amb{background:var(--amb)}
