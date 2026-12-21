@@ -86,7 +86,7 @@ const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26,
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
 async function loadCore() {
-  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp] = await Promise.all([
+  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp, pj] = await Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
@@ -100,8 +100,9 @@ async function loadCore() {
     mgr() ? q(sb.rpc('tb_efficiency', { p_from: addD(today(), -364), p_to: today() })).catch(() => []) : [],
     q(sb.from('tb_companies').select('*').order('sort').order('created_at')).catch(() => []),
     q(sb.from('tb_transfers').select('*').eq('status', 'ke_hoach').order('move_date')).catch(() => []),
+    q(sb.from('tb_projects').select('*').order('name')).catch(() => null),
   ]);
-  [S.rl, S.ck, S.ops, S.pend, S.y12, S.trp] = [rl, ck, ops, pend, y12, trp || []];
+  [S.rl, S.ck, S.ops, S.pend, S.y12, S.trp] = [rl, ck, ops, pend, y12, trp || []]; S.pj = pj;
   S.open = op; S.tasks = tk || []; S.set = set || {}; S.byId = {}; S.byCode = {}; S.st = {};
   // công ty: người dùng chỉ thấy công ty được giao (máy chủ đã lọc); ô chọn lọc thêm trên giao diện
   const myCos = S.prof?.companies?.length ? S.prof.companies : null;
@@ -1031,9 +1032,70 @@ function openOp(id) {
 }
 
 // ---------- điều chuyển máy ----------
-const siteList = () => Array.isArray(S.set?.sites) ? S.set.sites : [];
-async function saveSites(L) { const u = [...new Set(L.map(x => String(x || '').trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi')); await q(sb.from('tb_settings').update({ sites: u }).eq('id', 1)); S.set.sites = u; }
-const sitesAll = () => [...new Set([...siteList(), ...S.eq.map(x => x.site), ...(S.trp || []).map(t => t.to_site)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
+// ---------- danh mục dự án (khóa): mọi ô dự án chỉ chọn trong danh mục; chỉ Quản lý thêm, sửa tên, kết thúc, gộp ----------
+const nk = s => String(s ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
+const PJK = { du_an: 'Dự án, công trường', kho: 'Kho', xuong: 'Xưởng', khac: 'Khác' };
+const pjOn = () => Array.isArray(S.pj);   // máy chủ đã có danh mục
+const pjAct = () => (S.pj || []).filter(x => x.active).map(x => x.name).sort((a, b) => a.localeCompare(b, 'vi'));
+const pjFind = n => (S.pj || []).find(x => nk(x.name) === nk(n));
+const siteList = () => pjOn() ? pjAct() : Array.isArray(S.set?.sites) ? S.set.sites : [];
+const sitesAll = () => pjOn() ? pjAct() : [...new Set([...siteList(), ...S.eq.map(x => x.site), ...(S.trp || []).map(t => t.to_site)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
+// ô chọn dự án: dự án đang hoạt động; giá trị cũ ngoài danh sách vẫn giữ để không đổi nghĩa bản ghi; Quản lý thêm dự án mới ngay tại ô
+function pjSel(n, label, v, o = {}) {
+  const L = pjAct(), cur = String(v || '').trim(), hit = L.find(x => nk(x) === nk(cur)), selv = hit || cur, old = cur && !hit ? pjFind(cur) : null;
+  const opts = [['', o.req ? '— Chọn dự án —' : '(Không ghi dự án)'], ...(cur && !hit ? [[cur, cur + (old ? ' (đã kết thúc)' : ' (chưa có trong danh mục)')]] : []), ...L.map(x => [x, x]), ...(mgr() && !ro() ? [['__new__', '+ Thêm dự án mới…']] : [])];
+  const id = 'mf-' + n;
+  return `<label>${label}<select name="${n}" id="${id}" data-pj ${o.req ? 'required' : ''}>${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === selv ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="pjnew" id="${id}-new" hidden><input id="${id}-nn" placeholder="Tên dự án mới" data-pjnn="${id}"><button type="button" class="btn sm y" data-act="pj-new" data-k="${id}">Thêm</button></span></label>`;
+}
+async function pjAdd(name, kind) {
+  const n = String(name || '').trim().replace(/\s+/g, ' '); if (!n) throw new Error('Chưa nhập tên dự án');
+  const x = pjFind(n); if (x) { if (!x.active) await q(sb.from('tb_projects').update({ active: true, closed_at: null }).eq('id', x.id)); }
+  else await q(sb.from('tb_projects').insert({ name: n, active: true, kind: kind || (/^kho/i.test(n) ? 'kho' : /^xưởng/i.test(n) ? 'xuong' : 'du_an'), company_id: F.co || null }));
+  S.pj = await q(sb.from('tb_projects').select('*').order('name')); return pjFind(n)?.name || n;
+}
+async function saveSites(L) { for (const n of L) if (!pjFind(n)?.active) await pjAdd(n); }
+// tên gần giống nhau (để Quản lý xác nhận gộp, web không tự gộp)
+const plain = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+function lev(a, b) { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; }
+function pjLike(L) {
+  const out = []; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = plain(L[i].name), b = plain(L[j].name); if (!a || !b) continue;
+    const why = a === b ? 'chỉ khác dấu, cách viết' : lev(a, b) <= 2 ? 'gõ gần giống' : (a.length >= 4 && b.length >= 4 && (b.startsWith(a + ' ') || a.startsWith(b + ' ') || b.endsWith(' ' + a) || a.endsWith(' ' + b))) ? 'tên này nằm trong tên kia' : '';
+    if (why) out.push([L[i], L[j], why]); }
+  return out;
+}
+VIEWS['du-an'] = {
+  async load() { if (!pjOn()) { V = {}; return; } const [pj, u] = await Promise.all([q(sb.from('tb_projects').select('*').order('name')), q(sb.rpc('tb_project_usage')).catch(() => [])]); S.pj = pj; V = { use: Object.fromEntries((u || []).map(x => [x.name, x])) }; },
+  draw() {
+    if (!pjOn()) return '<p class="pad">Danh mục dự án chưa được bật trên máy chủ.</p>';
+    const m = mgr() && !ro(), U = V.use || {}, n = x => { const u = U[nk(x.name)] || U[String(x.name).trim().toLowerCase()] || {}; return { eq: S.allEq.filter(e => nk(e.site) === nk(x.name)).length, all: ['logs', 'transfers', 'repairs', 'pm_plan', 'stock_docs'].reduce((t, k) => t + (+u[k] || 0), 0) }; };
+    const A = (S.pj || []).filter(x => x.active), Z = (S.pj || []).filter(x => !x.active), like = pjLike(S.pj || []);
+    const row = x => { const c = n(x); return `<tr><td><b>${esc(x.name)}</b>${x.merged_into ? `<div class="note">đã gộp vào ${esc(x.merged_into)}</div>` : x.note && x.note !== 'Lấy từ dữ liệu có sẵn' ? `<div class="note">${esc(x.note)}</div>` : ''}</td><td>${esc(PJK[x.kind] || '')}</td><td class="n">${c.eq || ''}</td><td class="n">${c.all || ''}</td><td>${x.active ? pill('ok', 'Đang hoạt động') : pill('na', 'Đã kết thúc' + (x.closed_at ? ' ' + fd(x.closed_at) : ''))}</td>
+      <td>${m ? `<button class="btn sm ghost" data-act="pj-edit" data-id="${x.id}">Sửa tên</button> ${x.active ? `<button class="btn sm ghost" data-act="pj-close" data-id="${x.id}">Kết thúc</button>` : x.merged_into ? '' : `<button class="btn sm ghost" data-act="pj-open" data-id="${x.id}">Mở lại</button>`} ${x.merged_into ? '' : `<button class="btn sm ghost" data-act="pj-merge" data-id="${x.id}">Gộp vào…</button>`}` : ''}</td></tr>`; };
+    return `<h1 class="pad">Danh mục dự án</h1>
+      <p class="note">Mọi ô dự án trên web (điều chuyển máy, vị trí máy, phiếu kho, nhập phụ tùng) chỉ chọn trong danh mục này, để không ghi sai vị trí. Chỉ Quản lý thêm, sửa tên, kết thúc hoặc gộp dự án. Dự án đã kết thúc ẩn khỏi ô chọn nhưng dữ liệu cũ vẫn giữ nguyên.</p>
+      ${m ? '<div class="bar"><button class="btn y" data-act="pj-add">Thêm dự án</button></div>' : ''}
+      ${like.length ? `<h2>Tên có thể là cùng một dự án <span class="note">· ${like.length} cặp, cần anh chị xác nhận</span></h2><p class="note">Web không tự gộp. Bấm Gộp để chuyển toàn bộ dữ liệu của tên bên trái sang tên bên phải; tên bên trái chuyển sang "Đã kết thúc, đã gộp".</p>
+        ${tbl('stack', ['Tên', 'Có thể trùng với', 'Lý do', ''], like.map(([a, b, why]) => (b.active - a.active || n(b).all + n(b).eq - n(a).all - n(a).eq) >= 0 ? [a, b, why] : [b, a, why]).map(([a, b, why]) => `<tr><td>${esc(a.name)} <span class="note">(${n(a).all + n(a).eq} lượt)</span></td><td>${esc(b.name)} <span class="note">(${n(b).all + n(b).eq} lượt)</span></td><td>${why}</td><td>${m ? `<button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(a.name)}" data-b="${esc(b.name)}">Gộp vào ${esc(b.name)}</button> <button class="btn sm ghost" data-act="pj-mg2" data-a="${esc(b.name)}" data-b="${esc(a.name)}">Gộp vào ${esc(a.name)}</button>` : ''}</td></tr>`))}` : ''}
+      <h2>Đang hoạt động <span class="note">· ${A.length} dự án</span></h2>${tbl('stack', ['Tên', 'Loại', '#Máy đang ở', '#Lượt dùng trong dữ liệu', 'Trạng thái', ''], A.map(row))}
+      <h2>Đã kết thúc <span class="note">· ${Z.length}</span></h2>${tbl('stack', ['Tên', 'Loại', '#Máy đang ở', '#Lượt dùng trong dữ liệu', 'Trạng thái', ''], Z.map(row))}`;
+  }
+};
+const pjCount = x => { const u = (V.use || {})[nk(x)] || {}; return ['eq', 'logs', 'transfers', 'repairs', 'pm_plan', 'stock_docs'].reduce((t, k) => t + (+u[k] || 0), 0); };
+function pjMerge(a, b) {
+  const L = (S.pj || []).filter(p => nk(p.name) !== nk(a) && !p.merged_into);
+  modal(`Gộp "${a}" vào dự án khác`, `${sel('to', 'Gộp vào', L.map(p => [p.name, p.name + (p.active ? '' : ' (đã kết thúc)')]), b || '')}<p>${pjCount(a)} dòng dữ liệu (vị trí máy, giờ máy, điều chuyển, sửa chữa, kế hoạch bảo dưỡng, phiếu kho) đang ghi "<b>${esc(a)}</b>" sẽ đổi sang dự án được chọn. "${esc(a)}" chuyển sang Đã kết thúc. Việc này không tự hoàn tác.</p>`,
+    async v => { if (!v.to) throw new Error('Chọn dự án để gộp vào'); const k = await q(sb.rpc('tb_merge_project', { p_from: a, p_to: v.to })); toast(`Đã gộp ${k} dòng vào ${v.to}`); await loadCore(); });
+  $('#msave').textContent = 'Gộp';
+}
+function openPj(id) {
+  const x = id ? S.pj.find(p => p.id === id) : { kind: 'du_an' };
+  modal(id ? 'Sửa dự án' : 'Thêm dự án', `${fld('name', 'Tên dự án, công trường, kho *', x.name, 'text', 'required')}${sel('kind', 'Loại', Object.entries(PJK), x.kind)}${fld('note', 'Ghi chú', x.note === 'Lấy từ dữ liệu có sẵn' ? '' : x.note)}${id ? `<p class="note">Đổi tên thì mọi dữ liệu đang ghi tên cũ đổi theo tên mới. Nếu tên mới trùng một dự án khác, hãy dùng "Gộp vào…".</p>` : ''}`,
+    async v => { const n = v.name.replace(/\s+/g, ' ').trim(); if (!n) throw new Error('Chưa nhập tên dự án');
+      if (!id) { if (pjFind(n)) throw new Error(`Đã có "${pjFind(n).name}" trong danh mục`); await q(sb.from('tb_projects').insert({ name: n, active: true, kind: v.kind, note: v.note || null, company_id: F.co || null })); }
+      else { const y = pjFind(n); if (y && y.id !== id) throw new Error(`Đã có "${y.name}". Dùng "Gộp vào…" để gộp hai dự án.`);
+        await q(sb.from('tb_projects').update({ kind: v.kind, note: v.note || null }).eq('id', id)); if (n !== x.name) await q(sb.rpc('tb_merge_project', { p_from: x.name, p_to: n })); }
+      await loadCore(); });
+}
 // áp dụng một lượt điều chuyển: đổi công trường (và công ty nếu có) của máy, giờ máy từ ngày chuyển tính cho nơi mới
 async function applyTransfer(t) {
   const e = S.byId[t.equipment_id], o = { site: t.to_site }; if (t.operator) o.operator = t.operator; if (t.to_company && t.to_company !== e.company_id) o.company_id = t.to_company;
@@ -1045,13 +1107,14 @@ function openTransfer(eqId) {
   S.eq.forEach(e => (by[e.site || 'Chưa ghi công trường'] ??= []).push(e));
   const multi = S.cos?.length > 1;
   modal(eqId ? 'Điều chuyển ' + S.byId[eqId].code : 'Điều chuyển máy', `<div class="grid2">
-    <label>Chuyển đến dự án * <span class="note">(chọn trong danh sách hoặc gõ tên dự án mới)</span><input name="to_site" id="mf-to_site" list="sites" required><datalist id="sites">${sites.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>${fld('move_date', 'Ngày chuyển', today(), 'date', 'required')}
+    ${pjOn() ? pjSel('to_site', 'Chuyển đến dự án *', '', { req: true }) : `<label>Chuyển đến dự án * <span class="note">(chọn trong danh sách hoặc gõ tên dự án mới)</span><input name="to_site" id="mf-to_site" list="sites" required><datalist id="sites">${sites.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>`}${fld('move_date', 'Ngày chuyển', today(), 'date', 'required')}
     ${multi ? sel('to_company', 'Thuộc công ty (khi chuyển giữa 2 công ty)', [['', 'Giữ nguyên công ty'], ...S.cos.map(c => [c.id, c.name])], '') : ''}${fld('operator', 'Người vận hành mới (để trống nếu giữ nguyên)', '')}</div>
     <p class="note">Chọn ngày trong tương lai để lưu thành <b>kế hoạch</b>; đến ngày, bấm "Đã chuyển" để xác nhận. Ngày hôm nay hoặc đã qua thì máy chuyển ngay, giờ máy từ ngày đó tính cho công trường mới.</p>
     <h3 style="margin:12px 0 4px">Chọn máy <span class="note" id="tr-n"></span></h3><div class="trpick">${Object.entries(by).sort().map(([st, L]) => `<fieldset><legend>${esc(st)} · ${L.length} máy</legend>${L.map(e => `<label class="chk"><input type="checkbox" class="trq" value="${e.id}" ${pre.includes(e.id) ? 'checked' : ''}> <b>${esc(e.code)}</b> ${esc(e.name)}</label>`).join('')}</fieldset>`).join('')}</div>
     <label>Ghi chú, lý do<textarea name="note" placeholder="VD: điều về gói thầu 5 thi công cọc khoan nhồi"></textarea></label>`,
     async v => { const ids = $$('#mf .trq:checked').map(x => x.value); if (!ids.length) throw new Error('Chưa chọn máy nào');
-      const plan = v.move_date > today(); v.to_site = String(v.to_site || '').trim(); if (!siteList().includes(v.to_site)) await saveSites([...siteList(), v.to_site]);
+      const plan = v.move_date > today(); v.to_site = String(v.to_site || '').trim(); if (!v.to_site || v.to_site === '__new__') throw new Error('Chọn dự án chuyển đến'); if (pjOn()) { if (!pjFind(v.to_site)?.active) throw new Error(`"${v.to_site}" không có trong danh mục dự án đang hoạt động`); } else if (!siteList().includes(v.to_site)) await saveSites([...siteList(), v.to_site]);
+      if (ids.some(id => nk(S.byId[id].site) === nk(v.to_site))) throw new Error('Có máy đang ở chính dự án này: ' + ids.filter(id => nk(S.byId[id].site) === nk(v.to_site)).map(id => S.byId[id].code).join(', '));
       for (const id of ids) { const e = S.byId[id], t = { equipment_id: id, move_date: v.move_date, from_site: e.site || null, to_site: v.to_site, meter: Math.round(info(e).cur), note: v.note || null, operator: v.operator || null, from_company: e.company_id || null, to_company: v.to_company || e.company_id || null, status: plan ? 'ke_hoach' : 'xong', done_at: plan ? null : new Date().toISOString() };
         await q(sb.from('tb_transfers').insert(t)); if (!plan) await applyTransfer(t); }
       toast(plan ? `Đã lập kế hoạch chuyển ${ids.length} máy` : `Đã chuyển ${ids.length} máy`); await loadCore(); }, true);
@@ -1106,7 +1169,7 @@ VIEWS['kho'] = {
     const m = mgr(), P = (V.p || []).filter(x => coOk(x.company_id) && (!F.pc || x.category === F.pc) && (!F.pq || norm(x.code + x.name + x.fits + x.location).includes(norm(F.pq)))), low = P.filter(x => +x.min_qty > 0 && +x.on_hand <= +x.min_qty), byP = Object.fromEntries((V.p || []).map(x => [x.id, x]));
     return `<h1 class="pad">Kho phụ tùng, vật tư</h1>
       <div class="cards"><div class="card"><div class="note">Mã hàng</div><b>${nf(P.length)}</b></div><div class="card ${low.length ? 'amb' : 'ok'}"><div class="note">Dưới mức tối thiểu</div><b>${nf(low.length)}</b></div>${m ? `<div class="card"><div class="note">Giá trị tồn kho</div><b>${trd(sum(P, x => Math.max(0, x.on_hand) * x.unit_price))}</b></div>` : ''}</div>
-      <div class="bar"><button class="btn y" data-act="move-in">Phiếu nhập kho</button><button class="btn y" data-act="move-out">Phiếu xuất kho</button>${m ? '<button class="btn ghost" data-act="add-part">Thêm mã hàng</button>' : ''}</div>
+      <div class="bar"><button class="btn y" data-act="sm-open">Nhập phụ tùng BD từ Excel, ảnh</button><button class="btn y" data-act="move-in">Phiếu nhập kho</button><button class="btn y" data-act="move-out">Phiếu xuất kho</button>${m ? '<button class="btn ghost" data-act="add-part">Thêm mã hàng</button>' : ''}</div>
       <div class="bar"><label>Loại<select id="f-pc" data-f="pc"><option value="">Tất cả</option>${CATS.map(c => `<option ${c === F.pc ? 'selected' : ''}>${c}</option>`).join('')}</select></label><label>Tìm<input id="f-pq" data-f="pq" value="${esc(F.pq || '')}" placeholder="Mã, tên, máy dùng…"></label></div>
       ${tbl('stack', ['Mã', 'Tên hàng', 'Loại', 'Dùng cho máy', '#Tồn', '#Tối thiểu', 'Vị trí', 'Trạng thái', ''], P.map(x => { const lv = +x.min_qty > 0 && +x.on_hand <= +x.min_qty ? (+x.on_hand <= 0 ? 'red' : 'amb') : 'ok';
         return `<tr><td>${esc(x.code)}</td><td><b>${esc(x.name)}</b>${m && +x.unit_price ? `<div class="note">${vnd(x.unit_price)}/${esc(x.unit)}</div>` : ''}</td><td>${esc(x.category)}</td><td>${esc(x.fits)}</td><td class="n"><b>${nf(x.on_hand, 1)}</b> ${esc(x.unit)}</td><td class="n">${nf(x.min_qty, 1)}</td><td>${esc(x.location)}</td><td>${pill(lv, lv === 'ok' ? 'Đủ' : lv === 'red' ? 'Hết hàng' : 'Sắp hết')}</td>
@@ -1140,7 +1203,7 @@ async function openMove(dir, partId, eqId) {
   if (out && !P.length) { toast('Kho chưa có hàng nào để xuất.'); return; }
   const pre = P.find(x => x.id === partId);
   DL = [{ name: pre ? (pre.code ? pre.code + ' · ' : '') + pre.name : '', qty: '', eq: eqId || '' }];
-  modal(out ? 'Phiếu xuất kho' : 'Phiếu nhập kho (biên bản giao nhận)', `<div class="grid2">${fld('doc_no', 'Số phiếu, số biên bản', '')}${fld('doc_date', 'Ngày', today(), 'date', `max="${today()}"`)}${fld('partner', out ? 'Người nhận' : 'Bên giao (nhà cung cấp, người giao)', '')}${fld('site', 'Công trường, bộ phận', '')}</div>
+  modal(out ? 'Phiếu xuất kho' : 'Phiếu nhập kho (biên bản giao nhận)', `<div class="grid2">${fld('doc_no', 'Số phiếu, số biên bản', '')}${fld('doc_date', 'Ngày', today(), 'date', `max="${today()}"`)}${fld('partner', out ? 'Người nhận' : 'Bên giao (nhà cung cấp, người giao)', '')}${pjOn() ? pjSel('site', 'Dự án, công trường', F.kpj || '') : fld('site', 'Công trường, bộ phận', '')}</div>
     <datalist id="parts">${P.map(x => `<option value="${esc((x.code ? x.code + ' · ' : '') + x.name)}">${esc(x.category || '')} · tồn ${nf(x.on_hand, 1)} ${esc(x.unit)}</option>`).join('')}</datalist>
     <div class="tw scroll"><table class="lines" id="dl"><thead><tr><th>Hàng${out ? '' : ' (chọn hoặc gõ tên mới)'}</th>${out ? '' : '<th>Loại</th><th>ĐVT</th>'}<th>Số lượng</th>${out ? '<th>Cho máy</th>' : m ? '<th>Đơn giá</th>' : ''}<th></th></tr></thead><tbody></tbody></table></div>
     <div class="row" style="justify-content:space-between"><button type="button" class="btn sm ghost" data-act="dl-add">Thêm dòng</button><span class="note" id="dl-sum"></span></div>
@@ -1171,6 +1234,91 @@ function drawDL(out = /xuất/.test($('#mf h2')?.textContent || '')) {
   const m = mgr();
   $('#dl tbody').innerHTML = DL.map((l, i) => `<tr><td><input list="parts" data-d2="${i}|name" value="${esc(l.name)}" placeholder="Mã hoặc tên hàng"></td>${out ? '' : `<td><select data-d2="${i}|cat">${CATS.map(c => `<option ${c === (l.cat || CATS[0]) ? 'selected' : ''}>${c}</option>`).join('')}</select></td><td><input data-d2="${i}|unit" value="${esc(l.unit || '')}" placeholder="cái"></td>`}<td><input type="number" step="any" min="0" data-d2="${i}|qty" value="${esc(l.qty)}"></td>${out ? `<td><select data-d2="${i}|eq"><option value="">Không gắn máy</option>${S.eq.map(e => `<option value="${e.id}" ${e.id === l.eq ? 'selected' : ''}>${esc(e.code)}</option>`).join('')}</select></td>` : m ? `<td><input type="number" step="any" data-d2="${i}|price" value="${esc(l.price || '')}"></td>` : ''}<td><button type="button" class="btn sm del" data-act="dl-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
   $('#dl-sum').textContent = `${DL.length} dòng` + (m && !out ? ` · tổng ${vnd(sum(DL, l => (+l.qty || 0) * (+l.price || 0)))}` : '');
+}
+
+// ---------- nhập phụ tùng bảo dưỡng thông minh: chọn dự án, tải Excel hoặc ảnh phiếu, soát bảng rồi lưu thành phiếu nhập kho ----------
+let SM = [], SMF = null, SMP = [];
+const SMH = { eq: ['mathietbi', 'mamay', 'matb', 'mamaymoc', 'sohieumay', 'mamaythietbi', 'matbi'], name: ['tenvattu', 'tenphutung', 'tenhang', 'tenloc', 'tenvattuphutung', 'tenvt', 'vattu', 'phutung', 'noidung', 'diengiai', 'tenhanghoa'], code: ['maphutung', 'mahang', 'mavattu', 'mavt', 'partno', 'partnumber', 'maloc', 'mahanghoa', 'ma', 'code'], equiv: ['tuongduong', 'matuongduong'], unit: ['dvt', 'donvi', 'donvitinh', 'dv'], xin: ['slxinnhapdotnay', 'slxinnhap', 'soluongxinnhap'], need: ['slcanchodotnay', 'slcan', 'soluongcan'], qty: ['soluong', 'sl', 'slnhap', 'soluongnhap', 'slthucnhap', 'thucnhap'], price: ['dongia', 'gia', 'dongiavnd'], site: ['duan', 'congtrinh', 'congtruong', 'tenduan'], note: ['ghichu'] };
+const smCode = t => (String(t || '').match(/\b([A-Z]{1,4}-?\d{4,}[A-Z0-9-]*)\b/) || [])[1] || '';
+function smPart(l) { const c = nk(l.code), n = nk(l.name); return SMP.find(p => c && p.code && nk(p.code) === c) || SMP.find(p => n && nk(p.name) === n) || (l.code ? null : SMP.find(p => p.code && smCode(l.name) && nk(p.code) === nk(smCode(l.name)))); }
+function smEq(v) { const t = String(v ?? '').trim(); if (!t) return null; return S.byCode[t] || S.eq.find(e => nk(e.code) === nk(t)) || null; }
+// đọc bảng từ sheet Excel: tìm dòng tiêu đề, đọc xuống đến dòng trống đầu tiên, điền tiếp mã máy ở ô gộp
+function smParse(rows) {
+  const H = r => r.map(c => norm(c)); let hi = -1, col = {};
+  for (let i = 0; i < Math.min(rows.length, 25); i++) { const h = H(rows[i]), c = {};
+    for (const [k, keys] of Object.entries(SMH)) { const j = h.findIndex(x => x && keys.includes(x)); const j2 = j >= 0 ? j : h.findIndex(x => x && x.length > 3 && keys.some(kk => kk.length > 3 && x.startsWith(kk))); if (j2 >= 0) c[k] = j2; }
+    if (c.name != null && (c.qty != null || c.xin != null || c.need != null)) { hi = i; col = c; break; } }
+  if (hi < 0) return null;
+  const out = []; let eq = '', site = '', seen = false;
+  for (let i = hi + 1; i < rows.length; i++) { const r = rows[i] || [], g = k => col[k] == null ? '' : r[col[k]];
+    if (r.every(c => c === '' || c == null)) { if (seen) break; continue; }
+    if (col.eq != null && String(g('eq')).trim()) eq = String(g('eq')).trim(); if (col.site != null && String(g('site')).trim()) site = String(g('site')).trim();
+    const name = String(g('name') || '').trim(); if (!name || /^c[aầ]n cho|^t[oổ]ng|^c[oộ]ng/i.test(name) || /^\d+$/.test(name) && !g('qty')) continue;
+    const xin = xnum(g('xin')), need = xnum(g('need')), qn = xnum(g('qty')), qty = col.xin != null || col.need != null ? (xin ?? (col.xin != null && need != null && isOil({ unit: g('unit'), part_name: name }) ? need : col.xin == null ? need : null)) : qn;
+    seen = true; if (!(qty > 0)) continue;
+    const code = String(g('code') || '').trim() || String(g('equiv') || '').trim() || smCode(name), gc = guessCat(name);
+    out.push({ eq, fsite: site, name, code, unit: String(g('unit') || '').trim() || gc.unit || 'cái', qty, price: xnum(g('price')) || '', cat: gc.cat });
+  }
+  return out;
+}
+async function smRead(f) {
+  const say = t => { const el = $('#sm-msg'); if (el) el.innerHTML = t; };
+  if (/\.(xlsx|xls|csv)$/i.test(f.name) || /sheet|excel|csv/.test(f.type)) {
+    await xlsxLib(); const wb = XLSX.read(await f.arrayBuffer(), { type: 'array' }); let L = [];
+    for (const sn of wb.SheetNames) { const r = smParse(XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: true })); if (r?.length) L.push(...r); }
+    if (!L.length) { say('<span class="err">Không tìm thấy bảng phụ tùng trong file. File cần có dòng tiêu đề với các cột như Mã thiết bị, Tên vật tư, Mã, ĐVT, Số lượng.</span>'); return; }
+    SM = L; say(`Đã đọc ${L.length} dòng từ ${esc(f.name)}. Anh chị soát lại bảng dưới đây, sửa nếu cần, rồi bấm Lưu.`);
+  } else {
+    say('Đang đọc ảnh…');
+    const b64 = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(f); });
+    const { data, error } = await sb.functions.invoke('doc-read', { body: { kind: 'phu_tung', media_type: f.type || 'image/jpeg', data: b64, eq_codes: S.eq.map(e => e.code) } });
+    if (error || !data?.rows) { say('<span class="note">Đọc ảnh tự động chưa bật trên máy chủ (cần chọn dịch vụ AI và khóa). Ảnh vẫn được lưu kèm phiếu; anh chị gõ các dòng vào bảng dưới, hoặc dùng file Excel.</span>'); if (!SM.length) SM = [{ eq: '', name: '', code: '', unit: '', qty: '', price: '' }]; drawSM(); return; }
+    SM = data.rows.map(x => { const gc = guessCat(x.name); return { eq: String(x.equipment_code || '').trim(), name: String(x.name || '').trim(), code: String(x.part_code || '').trim() || smCode(x.name), unit: x.unit || gc.unit || 'cái', qty: +x.qty || '', price: +x.unit_price || '', cat: gc.cat }; }).filter(x => x.name);
+    say(`Đã đọc ${SM.length} dòng từ ảnh. Ảnh đọc có thể sai, anh chị soát kỹ từng dòng với phiếu rồi mới bấm Lưu.`);
+  }
+  drawSM();
+}
+function smStat(l) {
+  const site = $('#mf-site')?.value || '', e = smEq(l.eq), p = smPart(l), w = [];
+  if (l.eq && !e) w.push(pill('red', 'Không có mã máy này'));
+  if (e && site && e.site && nk(e.site) !== nk(site)) w.push(pill('amb', 'Máy đang ở ' + e.site));
+  if (l.fsite && site && nk(l.fsite) !== nk(site)) w.push(pill('amb', 'File ghi dự án ' + l.fsite));
+  w.push(p ? pill('ok', 'Có trong kho') : pill('info', mgr() ? 'Mã hàng mới' : 'Chưa có trong kho'));
+  return w.join(' ');
+}
+function drawSM() {
+  const tb = $('#sm tbody'); if (!tb) return; const m = mgr();
+  tb.innerHTML = SM.map((l, i) => `<tr><td><input list="sm-eqs" data-sm="${i}|eq" value="${esc(l.eq)}" style="width:7em"></td><td><input data-sm="${i}|name" value="${esc(l.name)}" style="min-width:14em"></td><td><input data-sm="${i}|code" value="${esc(l.code)}" style="width:8em"></td><td><input data-sm="${i}|unit" value="${esc(l.unit)}" style="width:4em"></td><td><input type="number" step="any" min="0" data-sm="${i}|qty" value="${esc(l.qty)}" style="width:5em"></td>${m ? `<td><input type="number" step="any" min="0" data-sm="${i}|price" value="${esc(l.price)}" style="width:7em"></td>` : ''}<td id="sm-st-${i}">${smStat(l)}</td><td><button type="button" class="btn sm del" data-act="sm-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
+  const site = $('#mf-site')?.value || '', bad = SM.filter(l => { const e = smEq(l.eq); return e && site && e.site && nk(e.site) !== nk(site) || l.fsite && site && nk(l.fsite) !== nk(site); }).length;
+  $('#sm-sum').textContent = `${SM.length} dòng · ${nf(sum(SM, l => +l.qty || 0), 1)} đơn vị` + (m ? ` · ${vnd(sum(SM, l => (+l.qty || 0) * (+l.price || 0)))}` : '');
+  const ck = $('#sm-ok'); if (ck) { ck.closest('label').hidden = !bad; $('#sm-bad').textContent = bad; }
+}
+async function openSmart() {
+  SM = []; SMF = null; SMP = (await q(sb.from('tb_parts').select('id, code, name, unit, unit_price, category, company_id'))).filter(x => coOk(x.company_id));
+  const m = mgr();
+  modal('Nhập phụ tùng bảo dưỡng từ Excel, ảnh', `<p class="note">Bước 1: chọn dự án nhận hàng. Bước 2: tải file Excel (đề nghị vật tư, phiếu giao hàng) hoặc ảnh phiếu, hóa đơn. Bước 3: soát bảng, sửa nếu cần, rồi bấm Lưu. Phiếu được lưu vào Kho phụ tùng, mỗi dòng gắn với máy.</p>
+    <div class="grid2">${pjOn() ? pjSel('site', 'Dự án nhận hàng *', F.kpj || '', { req: true }) : fld('site', 'Dự án nhận hàng *', F.kpj || '', 'text', 'required')}${fld('doc_date', 'Ngày nhận', today(), 'date', `max="${today()}"`)}${fld('doc_no', 'Số phiếu, số biên bản', '')}${fld('partner', 'Bên giao (nhà cung cấp, kho tổng)', '')}</div>
+    <label>File Excel hoặc ảnh phiếu<input type="file" id="sm-file" accept=".xlsx,.xls,.csv,image/*,application/pdf"></label><p id="sm-msg" class="note"></p>
+    <datalist id="sm-eqs">${S.eq.map(e => `<option value="${esc(e.code)}">${esc(e.name)}${e.site ? ' · ' + esc(e.site) : ''}</option>`).join('')}</datalist>
+    <div class="tw scroll"><table class="lines" id="sm"><thead><tr><th>Mã máy</th><th>Tên phụ tùng, lọc, dầu</th><th>Mã</th><th>ĐVT</th><th>Số lượng</th>${m ? '<th>Đơn giá</th>' : ''}<th>Kiểm tra</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="justify-content:space-between"><button type="button" class="btn sm ghost" data-act="sm-add">Thêm dòng</button><span class="note" id="sm-sum"></span></div>
+    <label class="chk" hidden><input type="checkbox" id="sm-ok"> Tôi đã kiểm tra <b id="sm-bad"></b> dòng có máy hoặc dự án khác với dự án nhận hàng</label>
+    <label>Ghi chú<textarea name="note"></textarea></label>`,
+    async v => {
+      const site = String(v.site || '').trim(); if (!site) throw new Error('Chọn dự án nhận hàng trước');
+      if (pjOn() && !pjFind(site)?.active) throw new Error(`"${site}" không có trong danh mục dự án đang hoạt động`);
+      const L = SM.filter(l => String(l.name || '').trim() || +l.qty); if (!L.length) throw new Error('Bảng chưa có dòng nào. Tải file hoặc bấm Thêm dòng.');
+      for (const l of L) { if (!String(l.name || '').trim()) throw new Error('Có dòng chưa có tên phụ tùng'); if (!(+l.qty > 0)) throw new Error(`"${l.name}": số lượng phải lớn hơn 0`); if (l.eq && !smEq(l.eq)) throw new Error(`Mã máy "${l.eq}" không có trong danh sách thiết bị`); l.part = smPart(l); if (!l.part && !mgr()) throw new Error(`"${l.name}" chưa có trong danh mục kho. Nhờ Quản lý thêm mã hàng, hoặc Quản lý nhập phiếu này.`); }
+      if (!$('#sm-ok').closest('label').hidden && !$('#sm-ok').checked) throw new Error('Có dòng máy hoặc dự án khác với dự án nhận hàng. Kiểm tra lại rồi đánh dấu ô xác nhận.');
+      const files = []; if (SMF) { $('#merr').textContent = 'Đang lưu file gốc…'; const f = await shrink(SMF), ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin', path = `kho/${today()}-${Date.now()}-goc.${ext}`; const { error } = await sb.storage.from('tb-files').upload(path, f, { contentType: f.type || 'application/octet-stream' }); if (error) throw error; files.push({ path, name: SMF.name, mime: f.type }); }
+      const doc = await q(sb.from('tb_stock_docs').insert({ company_id: defCo(), doc_no: v.doc_no || null, doc_date: v.doc_date || today(), kind: 'nhap', partner: v.partner || null, site, note: v.note || 'Nhập phụ tùng bảo dưỡng', files }).select().single());
+      for (const l of L) {
+        l.part ||= smPart(l);
+        if (!l.part) { l.part = await q(sb.from('tb_parts').insert({ company_id: defCo(), code: l.code || null, name: l.name.trim(), unit: l.unit || 'cái', category: l.cat || guessCat(l.name).cat, unit_price: nn(l.price) || 0, fits: smEq(l.eq)?.model || null }).select().single()); SMP.push(l.part); }
+        await q(sb.from('tb_stock_moves').insert({ part_id: l.part.id, doc_id: doc.id, qty: +l.qty, kind: 'nhap', move_date: doc.doc_date, equipment_id: smEq(l.eq)?.id || null, unit_price: nn(l.price), note: 'Phụ tùng BD ' + site }));
+      }
+      F.kpj = site; toast(`Đã lưu phiếu nhập ${L.length} dòng cho ${site}`); await loadCore(); }, true);
+  drawSM();
 }
 
 VIEWS['giay-to'] = {
@@ -1460,10 +1608,13 @@ async function parseImport(file) {
     if (String(r.note).trim() && !g.note) g.note = String(r.note).trim();
     const gc = guessCat(nm); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => norm(c) === norm(r.category)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: codes.has(ec) ? ec : null });
   }
-  XP = { eq, hours, maint, certs, reps: Object.entries(reps), docs: Object.values(docs), err: [...new Set(err)], name: file.name };
+  const ns = [...eq.map(o => o.site), ...Object.values(reps).map(g => g.site), ...Object.values(docs).map(g => g.site)].map(x => String(x || '').trim()).filter(Boolean);
+  const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x)).map(x => [nk(x), x])).values()] : [];
+  XP = { eq, hours, maint, certs, reps: Object.entries(reps), docs: Object.values(docs), err: [...new Set(err)], name: file.name, newSites };
 }
 async function runImport(say) {
   const P = XP; let n = 0;
+  if (P.newSites?.length) { say('Đang thêm dự án mới vào danh mục…'); for (const x of P.newSites) await pjAdd(x); }
   say('Đang nhập thiết bị…');
   for (const o of P.eq) { if (!o.company_id && !S.byCode[o.code]) o.company_id = defCo(); await q(sb.from('tb_equipment').upsert(o, { onConflict: 'code' })); n++; }
   await loadCore();
@@ -1519,6 +1670,7 @@ VIEWS.excel = {
         <div class="cards"><div class="card"><b>${P.eq.length}</b>thiết bị</div><div class="card"><b>${P.hours.length}</b>dòng giờ</div><div class="card"><b>${P.maint.length}</b>lần bảo dưỡng</div><div class="card"><b>${P.certs.length}</b>giấy tờ</div><div class="card"><b>${P.reps.length}</b>lần sửa chữa (${sum(P.reps, ([, g]) => g.items.length)} phụ tùng)</div><div class="card"><b>${P.docs.length}</b>phiếu kho (${sum(P.docs, g => g.lines.length)} dòng hàng)</div></div>
         ${P.reps.length ? `<details class="more"><summary>Xem các lần sửa chữa sẽ nhập</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Số dòng vật tư', '#Tiền vật tư', '#Nhân công'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
         ${P.docs.length ? `<details class="more"><summary>Xem các phiếu kho sẽ nhập</summary>${tbl('stack', ['Số phiếu', 'Ngày', 'Loại', 'Bên giao, người nhận', 'Hàng'], P.docs.slice(0, 100).map(g => `<tr><td>${esc(g.doc_no)}</td><td>${fd(g.doc_date)}</td><td>${g.kind === 'nhap' ? 'Nhập' : 'Xuất'}</td><td>${esc(g.partner)}</td><td>${g.lines.map(l => `${esc(l.name)} (${esc(l.category)}): ${nf(l.qty, 1)} ${esc(l.unit)}`).join('<br>')}</td></tr>`))}</details>` : ''}
+        ${P.newSites?.length ? `<p class="pill amb">${P.newSites.length} tên dự án chưa có trong danh mục, sẽ được thêm khi nhập: ${esc(P.newSites.join(', '))}. Nếu là tên gõ khác của dự án đã có, hãy sửa trong file cho đúng tên trong Danh mục dự án rồi nhập lại.</p>` : ''}
         ${P.err.length ? `<p class="err">${P.err.length} dòng bị bỏ qua:</p><ul>${P.err.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p class="note">Không có lỗi.</p>'}
         <div class="bar"><button class="btn y" data-act="do-import">Nhập vào hệ thống</button><button class="btn ghost" data-act="cancel-import">Hủy</button><span id="imsg" class="note"></span></div>` : ''}
       ${sample ? `<h2>Dữ liệu mẫu</h2><p>Hệ thống đang có ${sample} máy mẫu để bạn xem thử. Xóa chúng khi bắt đầu nhập dữ liệu thật.</p><button class="btn del" data-act="unseed">Xóa dữ liệu mẫu</button>` : ''}`;
@@ -1561,7 +1713,7 @@ function modal(title, body, save, wide) {
   M = { save }; const ov = $('#ov');
   ov.innerHTML = `<form class="box" id="mf" ${wide ? 'style="width:min(1000px,100%)"' : ''}><h2>${esc(title)}</h2>${body}<p class="err" id="merr"></p><div class="row"><button type="button" class="btn ghost" data-act="close">Hủy</button><button class="btn y" id="msave">Lưu</button></div></form>`;
   ov.hidden = false; $('#mf input:not([type=hidden]):not([disabled]),#mf select')?.focus();
-  $('#mf').onsubmit = async ev => { ev.preventDefault(); const v = {}; $$('#mf [name]').forEach(el => v[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim());
+  $('#mf').onsubmit = async ev => { ev.preventDefault(); if ($$('#mf select[data-pj]').some(x => x.value === '__new__')) { $('#merr').textContent = 'Gõ tên dự án mới rồi bấm Thêm, hoặc chọn một dự án trong danh sách.'; return; } const v = {}; $$('#mf [name]').forEach(el => v[el.name] = el.type === 'checkbox' ? el.checked : el.value.trim());
     $('#msave').disabled = true; try { await save(v); close(); toast('Đã lưu'); await refresh(); } catch (e) { $('#merr').textContent = msg(e); $('#msave').disabled = false; } };
 }
 function close() { $('#ov').hidden = true; $('#ov').innerHTML = ''; M = null; }
@@ -1570,12 +1722,12 @@ async function openEq(id) {
   const e = id ? S.byId[id] : { status: 'Hoạt động', pm_interval: 250, need_kd: true, need_bh: true };
   modal(id ? 'Sửa thông tin máy' : 'Thêm thiết bị', `<div class="grid2">${coSel(e.company_id)}${fld('code', 'Mã thiết bị *', e.code, 'text', 'required')}${fld('name', 'Tên thiết bị *', e.name, 'text', 'required')}
     <label>Nhóm máy<input name="grp" id="mf-grp" list="grps" value="${esc(e.grp)}"><datalist id="grps">${GROUPS.map(g => `<option value="${g}">`).join('')}</datalist></label>
-    ${fld('brand', 'Hãng', e.brand)}${fld('model', 'Model', e.model)}${fld('serial', 'Số serial, số khung', e.serial)}${fld('year', 'Năm sản xuất', e.year, 'number')}${fld('site', 'Công trường', e.site)}${fld('operator', 'Người vận hành', e.operator)}${sel('status', 'Trạng thái', EQST, e.status)}
+    ${fld('brand', 'Hãng', e.brand)}${fld('model', 'Model', e.model)}${fld('serial', 'Số serial, số khung', e.serial)}${fld('year', 'Năm sản xuất', e.year, 'number')}${pjOn() ? pjSel('site', 'Công trường, dự án', e.site) : fld('site', 'Công trường', e.site)}${fld('operator', 'Người vận hành', e.operator)}${sel('status', 'Trạng thái', EQST, e.status)}
     ${fld('meter0', 'Giờ đồng hồ lúc đưa vào hệ thống', e.meter0, 'number')}${fld('pm0', 'Giờ đồng hồ lần bảo dưỡng gần nhất', e.pm0, 'number')}${fld('pm_interval', 'Chu kỳ bảo dưỡng (giờ hoặc km)', e.pm_interval, 'number')}${sel('pm_unit', 'Đồng hồ tính theo', [['h', 'Giờ máy'], ['km', 'Km (ô tô)']], e.pm_unit || 'h')}${fld('use_unit', 'Đơn vị sử dụng (có thì vào kế hoạch BD tháng, VD: FCIC)', e.use_unit)}${fld('pm_note', 'Ghi chú kế hoạch BD (VD: Chờ dự án mới BD)', e.pm_note)}${fld('fuel_norm', 'Định mức nhiên liệu (lít/giờ)', e.fuel_norm, 'number')}
     ${mgr() ? `${fld('value', 'Nguyên giá (đ)', e.value, 'number')}${fld('buy_date', 'Ngày đưa vào sử dụng', e.buy_date, 'date')}${fld('life_years', 'Thời gian khấu hao (năm)', e.life_years ?? 10, 'number')}${fld('rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)', e.rate_hour, 'number')}` : ''}</div>
     <label class="chk"><input type="checkbox" name="need_kd" ${e.need_kd ? 'checked' : ''}> Bắt buộc kiểm định (cẩu, máy khoan cọc nhồi…)</label><label class="chk"><input type="checkbox" name="need_bh" ${e.need_bh ? 'checked' : ''}> Có mua bảo hiểm</label>
     <label>Ghi chú<textarea name="note">${esc(e.note)}</textarea></label>`,
-    async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, use_unit: v.use_unit || null, pm_note: v.pm_note || null, fuel_norm: nn(v.fuel_norm), company_id: v.company_id || e.company_id || defCo() };
+    async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, use_unit: v.use_unit || null, pm_note: v.pm_note || null, fuel_norm: nn(v.fuel_norm), company_id: v.company_id || e.company_id || defCo() }; if ('site' in o) o.site = o.site || null;
       if ('value' in v) Object.assign(o, { value: nn(v.value), buy_date: v.buy_date || null, life_years: nn(v.life_years) || 10, rate_hour: nn(v.rate_hour) });
       if (id) await q(sb.from('tb_equipment').update(o).eq('id', id)); else await q(sb.from('tb_equipment').insert(o));
       await loadCore(); if (!id || e.code !== o.code) location.hash = 'tb-' + encodeURIComponent(o.code); });
@@ -1706,9 +1858,9 @@ async function saveDay() {
 
 // ---------- điều hướng và vẽ trang ----------
 // nhóm trang: menu chính gọn, các trang cùng nhóm hiện thành thẻ con
-const GRP = { tb: 'thiet-bi', 'dieu-chuyen': 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'tong-quan': 'bao-cao', 'ke-hoach-bd': 'bao-cao', 'hieu-qua': 'bao-cao', 'cong-trinh': 'bao-cao', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
+const GRP = { tb: 'thiet-bi', 'dieu-chuyen': 'thiet-bi', 'du-an': 'thiet-bi', 'tem-qr': 'thiet-bi', 'tho-vh': 'thiet-bi', 'tong-quan': 'bao-cao', 'ke-hoach-bd': 'bao-cao', 'hieu-qua': 'bao-cao', 'cong-trinh': 'bao-cao', 'bao-duong': 'bao-tri', 'sua-chua': 'bao-tri', 'giay-to': 'bao-tri', 'danh-muc': 'bao-tri', kho: 'bao-tri', excel: 'quan-tri', 'nguoi-dung': 'quan-tri' };
 const SUB = {
-  'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['dieu-chuyen', 'Điều chuyển dự án', 1], ['tho-vh', 'Thợ vận hành'], ['tem-qr', 'Tem QR']],
+  'thiet-bi': [['thiet-bi', 'Danh sách máy'], ['dieu-chuyen', 'Điều chuyển dự án', 1], ['du-an', 'Danh mục dự án'], ['tho-vh', 'Thợ vận hành'], ['tem-qr', 'Tem QR']],
   'bao-cao': [['tong-quan', 'Báo cáo lãnh đạo'], ['ke-hoach-bd', 'Báo cáo tháng'], ['hieu-qua', 'Hiệu quả máy'], ['cong-trinh', 'Chi phí theo công trình', 1]],
   'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
@@ -1739,6 +1891,7 @@ document.addEventListener('input', ev => {
     if (k === 'name') { const x = DLP.find(p => norm((p.code ? p.code + ' · ' : '') + p.name) === norm(t.value)); if (x) { DL[i].unit = x.unit; DL[i].cat = x.category; if (!DL[i].price && x.unit_price && mgr()) DL[i].price = x.unit_price; const tr = t.closest('tr'); const u = tr.querySelector('[data-d2$="|unit"]'), c = tr.querySelector('[data-d2$="|cat"]'), pr = tr.querySelector('[data-d2$="|price"]'); if (u) u.value = x.unit; if (c) c.value = x.category; if (pr && !pr.value && x.unit_price) pr.value = x.unit_price; } else if (!DL[i].catSet) { const g = guessCat(t.value); DL[i].cat = g.cat; const tr = t.closest('tr'), c = tr.querySelector('[data-d2$="|cat"]'), u = tr.querySelector('[data-d2$="|unit"]'); if (c) c.value = g.cat; if (u && !u.value && g.unit) { u.value = g.unit; DL[i].unit = g.unit; } } }
     if (k === 'cat') DL[i].catSet = true;
     $('#dl-sum') && ($('#dl-sum').textContent = `${DL.length} dòng` + (mgr() && $('[data-d2$="|price"]') ? ` · tổng ${vnd(sum(DL, l => (+l.qty || 0) * (+l.price || 0)))}` : '')); }
+  if (t.dataset.sm) { const [i, k] = t.dataset.sm.split('|'); SM[i][k] = t.value; if (k === 'name' && !SM[i].unitSet) { const g = guessCat(t.value); SM[i].cat = g.cat; } const st = $('#sm-st-' + i); if (st) st.innerHTML = smStat(SM[i]); }
   if (t.dataset.ml) { const [i, k] = t.dataset.ml.split('|'); ML[i][k] = t.value; ML[i].touched = 1; if (k === 'part') drawML(); else { const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)); $('#ml-sum').textContent = `(${ML.filter(l => l.part).length} loại${mgr() ? ', ' + vnd(val) : ''})`; } }
   if (t.dataset.kl) { const [i, k] = t.dataset.kl.split('|'); KL[i][k] = t.value; }
   if (t.dataset.l) { const [i, k] = t.dataset.l.split('|'); RL[i][k] = t.value; const el = $('#lt-' + i); if (el) el.textContent = vnd((+RL[i].qty || 0) * (+RL[i].unit_price || 0)); lineTotal(); }
@@ -1748,6 +1901,9 @@ document.addEventListener('change', async ev => {
   if (t.dataset.f && t.dataset.load) { if (!t.value) return; if (t.dataset.f === 'date' && Object.keys(D).length && !await askDiscard()) { t.value = F.date; return; } F[t.dataset.f] = t.value; if (t.dataset.f === 'date') D = {}; render(true); }
   if (t.dataset.f && t.tagName === 'SELECT') { F[t.dataset.f] = t.value; render(false); }
   if (t.id === 'up-eq' && t.files.length) { const say = m => { const el = $('#up-msg'); if (el) el.textContent = m; }; try { await upload([...t.files], t.dataset.eq, null, null, say); toast('Đã tải lên'); await render(true); } catch (e) { say('Lỗi tải lên: ' + msg(e)); } }
+  if (t.dataset.pj !== undefined && t.tagName === 'SELECT') { const box = $('#' + t.id + '-new'); if (box) { box.hidden = t.value !== '__new__'; if (t.value === '__new__') $('#' + t.id + '-nn')?.focus(); } }
+  if (t.id === 'sm-file' && t.files[0]) { SMF = t.files[0]; try { await smRead(SMF); } catch (e) { $('#sm-msg').innerHTML = `<span class="err">Không đọc được file: ${esc(msg(e))}</span>`; } }
+  if (t.id === 'mf-site' && $('#sm')) drawSM();
   if (t.id === 'cosel') { F.co = t.value; localStorage.setItem('tb_co', t.value); F.eq = ''; F.teq = ''; await loadCore(); render(true); return; }
   if (t.id === 'xfile' && t.files[0]) { try { await parseImport(t.files[0]); render(false); } catch (e) { toast('Không đọc được file: ' + msg(e)); } }
 });
@@ -1809,8 +1965,17 @@ document.addEventListener('click', async ev => {
       case 'rpl-go': { const x = V.rpl.find(r => r.id === id); if (x) openRep(x.equipment_id, null, { title: x.title, repair_date: x.plan_date && x.plan_date <= today() ? x.plan_date : today(), note: x.note, status: 'dang', _plan: x.id }); break; }
       case 'kl-add': KL.push({ unit: 'Cái', qty: 1, levels: 'C2' }); drawKL(); break;
       case 'kl-rm': KL.splice(+k, 1); drawKL(); break;
-      case 'site-add': modal('Thêm dự án', `${fld('name', 'Tên dự án, công trường *', '', 'text', 'required')}<p class="note">Dự án mới hiện ở "Máy đang ở đâu" và trong danh sách chọn khi điều chuyển máy.</p>`, async v => { const n = String(v.name || '').trim(); if (!n) throw new Error('Chưa nhập tên dự án'); if (sitesAll().some(x => norm(x) === norm(n))) throw new Error('Đã có dự án này'); await saveSites([...siteList(), n]); toast('Đã thêm dự án ' + n); }); break;
-      case 'site-rm': { confirmBox(`Xóa dự án "${k}" khỏi danh sách?`, async () => { await saveSites(siteList().filter(x => x !== k)); }); break; }
+      case 'site-add': if (pjOn()) { openPj(); break; } modal('Thêm dự án', `${fld('name', 'Tên dự án, công trường *', '', 'text', 'required')}<p class="note">Dự án mới hiện ở "Máy đang ở đâu" và trong danh sách chọn khi điều chuyển máy.</p>`, async v => { const n = String(v.name || '').trim(); if (!n) throw new Error('Chưa nhập tên dự án'); if (sitesAll().some(x => norm(x) === norm(n))) throw new Error('Đã có dự án này'); await saveSites([...siteList(), n]); toast('Đã thêm dự án ' + n); }); break;
+      case 'site-rm': { if (pjOn()) { const x = pjFind(k); confirmBox(`Kết thúc dự án "${k}"? Dự án ẩn khỏi ô chọn, dữ liệu cũ giữ nguyên; mở lại được ở Danh mục dự án.`, async () => { await q(sb.from('tb_projects').update({ active: false, closed_at: today() }).eq('id', x.id)); await loadCore(); }); break; }
+        confirmBox(`Xóa dự án "${k}" khỏi danh sách?`, async () => { await saveSites(siteList().filter(x => x !== k)); }); break; }
+      case 'pj-add': openPj(); break;
+      case 'pj-edit': openPj(id); break;
+      case 'pj-close': { const x = S.pj.find(p => p.id === id), ne = S.allEq.filter(e => nk(e.site) === nk(x.name)); if (ne.length) { toast(`Còn ${ne.length} máy đang ở ${x.name} (${ne.map(e => e.code).join(', ')}). Điều chuyển máy đi trước khi kết thúc.`); break; }
+        confirmBox(`Kết thúc dự án "${x.name}"? Dự án ẩn khỏi ô chọn, dữ liệu cũ giữ nguyên.`, async () => { await q(sb.from('tb_projects').update({ active: false, closed_at: today() }).eq('id', id)); await loadCore(); }); break; }
+      case 'pj-open': await q(sb.from('tb_projects').update({ active: true, closed_at: null }).eq('id', id)); await loadCore(); await render(true); break;
+      case 'pj-merge': pjMerge(S.pj.find(p => p.id === id).name); break;
+      case 'pj-mg2': pjMerge(b.dataset.a, b.dataset.b); break;
+      case 'pj-new': { const sl = $('#' + k), nn = $('#' + k + '-nn'); try { const n = await pjAdd(nn.value); const opt = new Option(n, n, true, true); sl.insertBefore(opt, sl.querySelector('option[value="__new__"]')); sl.value = n; $('#' + k + '-new').hidden = true; toast('Đã thêm dự án ' + n); } catch (e) { toast(msg(e)); } break; }
       case 'tr-cancel': confirmBox('Hủy kế hoạch điều chuyển này?', async () => { await q(sb.from('tb_transfers').update({ status: 'huy' }).eq('id', id)); await loadCore(); }); break;
       case 'approve': await openApprove(id); break;
       case 'pend-list': F.rs = 'appr'; F.from = addD(today(), -730); break;
@@ -1823,6 +1988,9 @@ document.addEventListener('click', async ev => {
       case 'edit-part': openPart(id); break;
       case 'del-part': close(); confirmBox('Xóa mã hàng này cùng toàn bộ lịch sử nhập, xuất?', async () => { await q(sb.from('tb_parts').delete().eq('id', id)); await loadCore(); }); break;
       case 'move-in': await openMove('in', id); break;
+      case 'sm-open': await openSmart(); break;
+      case 'sm-add': SM.push({ eq: '', name: '', code: '', unit: '', qty: '', price: '' }); drawSM(); $$('#sm tbody tr').pop()?.querySelector('input')?.focus(); break;
+      case 'sm-rm': SM.splice(+k, 1); drawSM(); break;
       case 'move-out': await openMove('out', id, b.dataset.eq); break;
       case 'add-task': openTask(); break;
       case 'edit-task': openTask(id); break;
@@ -1848,7 +2016,7 @@ document.addEventListener('click', async ev => {
     }
   } catch (e) { toast(msg(e)); }
 });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && M) close(); if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[data-act="dd"]')) { ev.preventDefault(); ev.target.click(); } });
+document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.dataset?.pjnn) { ev.preventDefault(); $(`[data-act="pj-new"][data-k="${ev.target.dataset.pjnn}"]`)?.click(); return; } if (ev.key === 'Escape' && M) close(); if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[data-act="dd"]')) { ev.preventDefault(); ev.target.click(); } });
 addEventListener('hashchange', () => { if (!M) render(true); });
 
 // ---------- đăng nhập ----------
