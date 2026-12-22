@@ -138,25 +138,27 @@ function info(e) {
   const iv = +e.pm_interval || 250, next = lastPM + iv, remain = next - cur, avg = +s.avg_per_day || 0;
   const eta = avg > 0 && remain > 0 ? addD(t, Math.ceil(remain / avg)) : null;
   const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv, +(e.pm0 ?? e.meter0) || 0) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
-  const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'amb', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
+  const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'red', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
   const active = e.status === 'Hoạt động';
-  return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && (!s.last_log_date || diff(s.last_log_date, t) >= 2) };
+  return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && e.grp !== 'Chi phí chung' && (!s.last_log_date || diff(s.last_log_date, t) >= 2) };
 }
 // giá trị máy theo khấu hao đường thẳng
 function worth(e) { const v = +e.value || 0; if (!v) return null; const life = +e.life_years || 10, start = e.buy_date || (e.year ? e.year + '-07-01' : null); const age = start ? Math.max(0, diff(start, today()) / 365) : 0; return { value: v, age, rest: Math.max(0, v * (1 - age / life)), life }; }
-const certTxt = x => x.lvl === 'na' ? 'Không áp dụng' : x.miss ? 'Chưa có thông tin' : x.days < 0 ? `Hết hạn ${-x.days} ngày (${fd(x.exp)})` : `Còn ${x.days} ngày (${fd(x.exp)})`;
+const certTxt = x => x.lvl === 'na' ? 'Không áp dụng' : x.miss ? 'Thiếu hồ sơ: máy phải có giấy nhưng chưa nhập' : x.days < 0 ? `Hết hạn ${-x.days} ngày (${fd(x.exp)})` : `Còn ${x.days} ngày (${fd(x.exp)})`;
 const pmTxt = p => p.remain <= 0 ? `Quá ${nf(-p.remain)} giờ, mốc ${nf(p.next)} h` : `Còn ${nf(p.remain)} giờ, mốc ${nf(p.next)} h` + (p.eta ? `, dự kiến ${fd(p.eta)}` : '');
 function warns(extra = []) {
   const out = [...extra];
   for (const r of S.open || []) { const e = S.byId[r.equipment_id]; if (!e || !inCo(e.id)) continue; const d = diff(r.repair_date, today());
     out.push({ e, lvl: r.status === 'cho' ? 'red' : 'amb', k: r.status === 'cho' ? 'Báo hỏng, chờ sửa' : 'Đang sửa chữa', pl: r.status === 'cho' ? 'Chờ sửa' : 'Đang sửa', t: `${r.title} · ${d ? d + ' ngày' : 'hôm nay'}${r.reported_by ? ' · ' + r.reported_by : ''}`, act: 'edit-rep', rid: r.id, o: -d - 1e4 }); }
+  const stale = [];
   for (const e of S.eq) {
     if (e.status === 'Dừng sử dụng') continue;
     const f = info(e);
     if (f.pm.lvl !== 'ok') out.push({ e, lvl: f.pm.lvl, k: 'Bảo dưỡng ' + f.pm.tier + ' h', t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
-    for (const [k, n] of [['kd', 'Kiểm định'], ['bh', 'Bảo hiểm']]) { const x = f[k]; if (x.lvl === 'red' || x.lvl === 'amb') out.push({ e, lvl: x.lvl, k: n, t: certTxt(x), act: 'add-cert', kind: k.toUpperCase(), o: x.miss ? 9e3 : x.days * 10 }); }
-    if (f.stale) out.push({ e, lvl: 'info', k: 'Giờ hoạt động', t: f.last ? 'Chưa nhập từ ' + fd(f.last) : 'Chưa có số giờ', o: 0 });
+    for (const [k, n] of [['kd', 'Kiểm định'], ['bh', 'Bảo hiểm']]) { const x = f[k]; if (x.lvl === 'red' || x.lvl === 'amb') out.push({ e, lvl: x.lvl, k: n, t: certTxt(x), pl: x.miss ? 'Thiếu hồ sơ' : undefined, act: 'add-cert', kind: k.toUpperCase(), o: x.miss ? 9e3 : x.days * 10 }); }
+    if (f.stale) stale.push(e);
   }
+  if (stale.length) out.push({ where: stale.length + ' máy', lvl: 'info', k: 'Giờ hoạt động', t: `${stale.length} máy chưa nhập giờ từ 2 ngày trở lên: ${stale.slice(0, 12).map(e => e.code).join(', ')}${stale.length > 12 ? '…' : ''}`, href: '#gio', hl: 'Nhập giờ', o: 0 });
   // đồng hồ giờ tăng bất thường (quá 24 giờ mỗi ngày) trong 10 ngày gần đây
   const byE = {}; (S.rl || []).forEach(l => (byE[l.equipment_id] ??= []).push(l));
   for (const [eid, a] of Object.entries(byE)) { const e = S.byId[eid]; if (!e || !inCo(eid)) continue;
@@ -184,7 +186,7 @@ function warns(extra = []) {
 }
 const pill = (lvl, t) => `<span class="pill ${lvl}">${esc(t ?? LVL[lvl])}</span>`;
 const eqOpts = (v, blank = 'Tất cả thiết bị') => `<option value="">${blank}</option>` + S.eq.map(e => `<option value="${e.id}" ${e.id === v ? 'selected' : ''}>${esc(e.code + ' · ' + e.name)}</option>`).join('');
-const grpOpts = v => `<option value="">Tất cả nhóm</option>` + [...new Set(S.eq.map(e => e.grp).filter(Boolean))].sort().map(g => `<option ${g === v ? 'selected' : ''}>${esc(g)}</option>`).join('');
+const grpOpts = (v, all) => `<option value="">Tất cả nhóm</option>` + [...new Set(S.eq.map(e => e.grp).filter(g => g && (all || g !== 'Chi phí chung')))].sort().map(g => `<option ${g === v ? 'selected' : ''}>${esc(g)}</option>`).join('');
 const eqName = id => { const e = S.byId[id]; return e ? `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a> ${esc(e.name)}` : '—'; };
 const filtEq = () => S.eq.filter(e => (!F.g || e.grp === F.g) && (!F.q || norm(e.code + e.name + e.site + e.operator + e.model).includes(norm(F.q))));
 const tbl = (cls, heads, rows) => `<div class="tw ${cls.includes('scroll') ? 'scroll' : ''}"><table class="${cls}"><thead><tr>${heads.map(h => `<th${h.startsWith('#') ? ' class=n' : ''}>${esc(h.replace(/^#/, ''))}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan=${heads.length} class=note>Chưa có dữ liệu.</td></tr>`}</tbody></table></div>`;
@@ -242,7 +244,7 @@ VIEWS['tong-quan'] = {
     const ag = a0 => { const a = (a0 || []).filter(x => inCo(x.equipment_id)); return { R: sum(a, x => x.repair_cost), M: sum(a, x => x.maint_cost), L: sum(a, x => x.fuel), H: sum(a, x => x.hours) }; };
     const cm = ag(V.m), cp = ag(V.p), cy = ag(V.y), tot = c => c.R + c.M + c.L * fp;
     const act = S.eq.filter(e => e.status === 'Hoạt động').length, pend = (S.pend || []).filter(r => rTotal(r) && inCo(r.equipment_id));
-    const title = red ? `${red} việc quá hạn` : amb ? `Không có việc quá hạn` : 'Mọi thiết bị đều trong hạn';
+    const title = red ? `${red} việc quá hạn, thiếu hồ sơ` : amb ? `Không có việc quá hạn` : 'Mọi thiết bị đều trong hạn';
     // tình trạng đội máy
     const STC = { 'Hoạt động': '--grn', 'Chờ việc': '--blu', 'Đang sửa chữa': '--red', 'Dừng sử dụng': '--mut' };
     const arrow = (a, b) => b ? `<span class="chg ${a > b ? 'up' : 'dn'}">${a > b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b)}</span>` : '';
@@ -298,7 +300,7 @@ VIEWS['thiet-bi'] = {
   draw() {
     const L = filtEq();
     return `<h1 class="pad">Thiết bị</h1>
-      <div class="bar"><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên, công trường…"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label>
+      <div class="bar"><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên, công trường…"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g, true)}</select></label>
       ${mgr() ? '<button class="btn y" data-act="add-eq">Thêm thiết bị</button>' : ''}<a class="btn ghost" href="#tem-qr">In tem QR</a></div>
       ${tbl('stack', ['Mã', 'Tên thiết bị', 'Nhóm', 'Công trường', '#Đồng hồ (h)', 'Bảo dưỡng', 'Kiểm định', 'Bảo hiểm', 'Trạng thái'], L.map(e => { const f = info(e); return `<tr class="click" data-go="#tb-${encodeURIComponent(e.code)}"><td><a href="#tb-${encodeURIComponent(e.code)}"><b>${esc(e.code)}</b></a></td><td>${esc(e.name)}<div class="note">${esc([e.brand, e.model].filter(Boolean).join(' '))}</div></td><td>${esc(e.grp)}</td><td>${esc(e.site)}</td><td class="n">${nf(f.cur)}</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' h' : 'Còn ' + nf(f.pm.remain) + ' h')}</td><td>${pill(f.kd.lvl, f.kd.lvl === 'na' ? '—' : f.kd.miss ? 'Chưa có' : fd(f.kd.exp))}</td><td>${pill(f.bh.lvl, f.bh.lvl === 'na' ? '—' : f.bh.miss ? 'Chưa có' : fd(f.bh.exp))}</td><td>${esc(e.status)}</td></tr>`; }))}
       <p class="note">${L.length} / ${S.eq.length} thiết bị</p>`;
@@ -373,7 +375,7 @@ function certTable(ct, showEq) {
 VIEWS.gio = {
   async load() { const r = await q(sb.rpc('tb_day_sheet', { p_date: F.date })); V = { day: F.date, rows: Object.fromEntries(r.map(x => [x.equipment_id, x])) }; },
   draw() {
-    const A = filtEq().filter(e => e.status !== 'Dừng sử dụng'), sites = [...new Set(A.map(e => e.site || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
+    const A = filtEq().filter(e => e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung'), sites = [...new Set(A.map(e => e.site || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
     const L = A.filter(e => !F.gs || (e.site || '') === F.gs).sort((a, b) => (a.site || '').localeCompare(b.site || '', 'vi') || (a.code || '').localeCompare(b.code || ''));
     return `<h1 class="pad">Khai báo giờ hàng ngày</h1>
       <p class="note">Nhập số trên đồng hồ giờ của máy vào cuối ngày và số lít dầu đã cấp trong ngày. Giờ chạy được tính tự động bằng số hôm nay trừ số lần trước.</p>
@@ -1375,6 +1377,8 @@ VIEWS['sua-chua'] = {
 function effPlan(a, b) { const c = cfg(); return (diff(a, b) + 1) * (+c.std_hours || 8); }
 // nhóm máy không tính hiệu suất sử dụng (máy phục vụ, chạy theo nhu cầu)
 const NO_EFF = /^(máy bơm vữa|máy phát hàn|máy phát điện|trạm trộn|máy bơm|chi phí chung)$/i, noEff = e => NO_EFF.test(String(e.grp || '').trim());
+// trung bình hiệu suất, sẵn sàng: chỉ tính máy có nhập giờ trong kỳ và chưa dừng sử dụng
+const effOk = r => r.grade !== '—' && r.e.status !== 'Dừng sử dụng', effAvg = (a, k) => { const w = a.filter(effOk); return w.length ? sum(w, r => r[k]) / w.length : null; };
 function effRows(ef, a, b, list) {
   const c = cfg(), days = diff(a, b) + 1, plan = effPlan(a, b);
   return list.filter(e => !noEff(e)).map(e => { const x = ef?.[e.id] || {}; const H = +x.hours || 0, down = Math.min(days, +x.down_days || 0), R = +x.repair_cost || 0, M = +x.maint_cost || 0, L = +x.fuel || 0, Fc = L * c.fuel_price;
@@ -1385,22 +1389,22 @@ VIEWS['hieu-qua'] = {
   async load() { const r = await q(sb.rpc('tb_efficiency', { p_from: F.ef, p_to: F.et })); V = { ef: Object.fromEntries(r.map(x => [x.equipment_id, x])) }; },
   draw() {
     const c = cfg(), plan = effPlan(F.ef, F.et), rows = effRows(V.ef, F.ef, F.et, filtEq());
-    const tH = sum(rows, r => r.H), tC = sum(rows, r => r.R + r.M + r.Fc), tL = sum(rows, r => r.L), au = rows.length ? sum(rows, r => r.util) / rows.length : 0;
+    const tH = sum(rows, r => r.H), tC = sum(rows, r => r.R + r.M + r.Fc), tL = sum(rows, r => r.L), au = effAvg(rows, 'util') ?? 0, nOk = rows.filter(effOk).length;
     const gc = { 'Tốt': 'ok', 'Trung bình': 'amb', 'Kém': 'red', '—': 'na' };
     const pre = [['Tháng này', today().slice(0, 8) + '01', today()], ['Tháng trước', ymd(new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1)), ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 0))], ['90 ngày', addD(today(), -89), today()], ['Năm nay', today().slice(0, 4) + '-01-01', today()]];
-    const av = rows.length ? sum(rows, r => r.avail) / rows.length : 0, gcnt = g => rows.filter(r => r.grade === g).length;
-    const grp = Object.entries(rows.reduce((g, r) => ((g[r.e.grp || 'Khác'] ??= []).push(r), g), {})).map(([g, a]) => ({ g, a, u: sum(a, r => r.util) / a.length, c: sum(a, r => r.R + r.M + r.Fc), h: sum(a, r => r.H) })).sort((x, y) => y.u - x.u);
+    const av = effAvg(rows, 'avail') ?? 0, gcnt = g => rows.filter(r => r.grade === g).length;
+    const grp = Object.entries(rows.reduce((g, r) => ((g[r.e.grp || 'Khác'] ??= []).push(r), g), {})).map(([g, a]) => ({ g, a, u: effAvg(a, 'util') ?? 0, nd: !a.some(effOk), c: sum(a, r => r.R + r.M + r.Fc), h: sum(a, r => r.H) })).sort((x, y) => y.u - x.u);
     const worst = rows.filter(r => r.grade !== '—').sort((a, b) => a.util - b.util).slice(0, 5);
     const KEYS = [{ c: '--s1', t: 'Sửa chữa' }, { c: '--s2', t: 'Bảo dưỡng' }, { c: '--s3', t: 'Nhiên liệu' }];
     DD = {};
     const gc2 = { 'Tốt': 'ok', 'Trung bình': 'amb', 'Kém': 'red', '—': 'na' };
     const rlist = (t, L) => () => showDetail(t, tbl('stack', ['Thiết bị', '#Giờ chạy', '#Hiệu suất', '#Sẵn sàng', '#MTBF', ...(mgr() ? ['#Chi phí', '#Chi phí/giờ'] : []), 'Đánh giá'], L.map(r => `<tr><td>${eqCell(r.e)}</td><td class="n">${nf(r.H)}</td><td class="n">${pct(r.util)}</td><td class="n">${pct(r.avail)}</td><td class="n">${r.mtbf != null ? nf(r.mtbf) : '—'}</td>${mgr() ? `<td class="n">${trd(r.R + r.M + r.Fc)}</td><td class="n">${r.cph ? vnd(r.cph) : '—'}</td>` : ''}<td>${pill(gc2[r.grade], r.grade)}</td></tr>`)));
     return `<section class="hero"><div class="kicker">${fd(F.ef)} – ${fd(F.et)}</div><h1>Hiệu quả đội máy</h1>
-      <div class="figs">${tile(nf(tH), 'giờ máy chạy', '', dd('h', rlist('Giờ chạy từng máy', [...rows].sort((a, b) => b.H - a.H))))}${tile(pct(au), 'hiệu suất sử dụng TB', au < .45 ? 'f-red' : au < .7 ? 'f-amb' : '', dd('u', rlist('Hiệu suất từng máy (thấp đến cao)', [...rows].sort((a, b) => a.util - b.util))))}${tile(pct(av), 'sẵn sàng TB', av < .8 ? 'f-red' : av < .9 ? 'f-amb' : '', dd('a', rlist('Độ sẵn sàng từng máy (thấp đến cao)', [...rows].sort((a, b) => a.avail - b.avail))))}${mgr() ? tile(tH ? nf(tC / tH / 1000) + '<small>k</small>' : '—', 'đồng chi phí mỗi giờ máy', '', dd('c', rlist('Chi phí mỗi giờ máy (cao đến thấp)', [...rows].sort((a, b) => (b.cph || 0) - (a.cph || 0))))) : tile(tH && tL ? nf(tL / tH, 1) : '—', 'lít/giờ')}</div></section>
+      <div class="figs">${tile(nf(tH), 'giờ máy chạy', '', dd('h', rlist('Giờ chạy từng máy', [...rows].sort((a, b) => b.H - a.H))))}${tile(pct(au), `hiệu suất sử dụng TB · ${nOk}/${rows.length} máy có số liệu`, au < .45 ? 'f-red' : au < .7 ? 'f-amb' : '', dd('u', rlist('Hiệu suất từng máy (thấp đến cao)', [...rows].sort((a, b) => a.util - b.util))))}${tile(pct(av), 'sẵn sàng TB', av < .8 ? 'f-red' : av < .9 ? 'f-amb' : '', dd('a', rlist('Độ sẵn sàng từng máy (thấp đến cao)', [...rows].sort((a, b) => a.avail - b.avail))))}${mgr() ? tile(tH ? nf(tC / tH / 1000) + '<small>k</small>' : '—', 'đồng chi phí mỗi giờ máy', '', dd('c', rlist('Chi phí mỗi giờ máy (cao đến thấp)', [...rows].sort((a, b) => (b.cph || 0) - (a.cph || 0))))) : tile(tH && tL ? nf(tL / tH, 1) : '—', 'lít/giờ')}</div></section>
       <div class="bar">${pre.map(([n, a, b]) => `<button class="btn sm ${F.ef === a && F.et === b ? '' : 'ghost'}" data-act="preset" data-a="${a}" data-b="${b}">${n}</button>`).join('')}<label>Từ ngày<input type="date" id="f-ef" data-f="ef" data-load value="${F.ef}"></label><label>Đến ngày<input type="date" id="f-et" data-f="et" data-load value="${F.et}"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label>${mgr() ? `<button class="btn y" data-act="export" data-a="${F.ef}" data-b="${F.et}">Xuất báo cáo Excel cho BLĐ</button>` : ''}</div>
       <div class="dash">
         <div class="panel"><h3>Xếp loại máy</h3>${donut([['Tốt', '--grn'], ['Trung bình', '--amb'], ['Kém', '--red'], ['—', '--mut']].map(([g, c]) => ({ t: g === '—' ? 'Chưa đủ dữ liệu' : g, v: gcnt(g), c, dd: dd('g-' + g, rlist('Máy xếp loại ' + (g === '—' ? 'chưa đủ dữ liệu' : g), rows.filter(r => r.grade === g))) })), String(rows.length), 'máy')}</div>
-        <div class="panel"><h3>Hiệu suất theo nhóm <span class="note">· vạch là mức Tốt 70%</span></h3>${hbars(grp.map(x => ({ h: esc(x.g), v: x.u, max: 1, lvl: x.u >= .7 ? 'ok' : x.u >= .45 ? 'amb' : 'red', lab: pct(x.u), tip: `${x.g}: ${x.a.length} máy, ${nf(x.h)} giờ`, dd: dd('gu-' + x.g, rlist(x.g, x.a)) })), .7)}</div>
+        <div class="panel"><h3>Hiệu suất theo nhóm <span class="note">· vạch là mức Tốt 70%</span></h3>${hbars(grp.map(x => ({ h: esc(x.g), v: x.u, max: 1, lvl: x.nd ? 'na' : x.u >= .7 ? 'ok' : x.u >= .45 ? 'amb' : 'red', lab: x.nd ? 'chưa có số liệu' : pct(x.u), tip: `${x.g}: ${x.a.length} máy, ${nf(x.h)} giờ`, dd: dd('gu-' + x.g, rlist(x.g, x.a)) })), .7)}</div>
         ${worst.length ? `<div class="panel"><h3>5 máy hiệu suất thấp nhất</h3>${hbars(worst.map(r => ({ h: `<a href="#tb-${encodeURIComponent(r.e.code)}">${esc(r.e.code)}</a>`, v: r.util, max: 1, lvl: r.util >= .7 ? 'ok' : r.util >= .45 ? 'amb' : 'red', lab: pct(r.util), tip: `${r.e.code}: ${nf(r.H)} giờ, sẵn sàng ${pct(r.avail)}` })), .7)}</div>` : ''}
         ${mgr() && grp.length ? `<div class="panel wide"><h3>Chi phí theo nhóm máy</h3>${hbarsStack(grp.map(x => ({ dd: dd('gc-' + x.g, rlist('Chi phí ' + x.g, [...x.a].sort((a, b) => (b.R + b.M + b.Fc) - (a.R + a.M + a.Fc)))), h: esc(x.g), parts: [sum(x.a, r => r.R), sum(x.a, r => r.M), sum(x.a, r => r.Fc)], lab: trd(x.c) + (x.h ? ' · ' + nf(x.c / x.h / 1000) + 'k/giờ' : '') })), KEYS)}</div>` : ''}
       </div>
@@ -1408,7 +1412,7 @@ VIEWS['hieu-qua'] = {
       <details class="more"><summary>Cách tính các chỉ số</summary><p class="note">Không tính hiệu suất cho máy bơm vữa, máy phát hàn, máy phát điện, trạm trộn, máy bơm. Hiệu suất sử dụng = giờ chạy / giờ kế hoạch (${nf(c.std_hours)} giờ × số ngày trong kỳ, tức ${nf(plan)} giờ/máy cho kỳ này). Sẵn sàng = số ngày không hỏng / số ngày trong kỳ. Đánh giá Tốt khi hiệu suất từ 70% và sẵn sàng từ 90%, Trung bình khi từ 45% và 80%. MTBF = giờ chạy trung bình giữa hai lần hỏng (càng cao càng tốt). MTTR = số ngày dừng máy trung bình mỗi lần sửa (càng thấp càng tốt).</p></details>
       ${tbl('stack', ['Thiết bị', '#Giờ chạy', 'Hiệu suất sử dụng', '#Sẵn sàng', '#MTBF (giờ)', '#MTTR (ngày)', '#Lít/giờ', ...(mgr() ? ['#Tổng chi phí', '#Chi phí/giờ'] : []), 'Đánh giá'], rows.map(r => `<tr><td style="white-space:nowrap"><a href="#tb-${encodeURIComponent(r.e.code)}"><b>${esc(r.e.code)}</b></a><div class="note" style="white-space:normal;min-width:140px">${esc(r.e.name)}</div></td><td class="n">${nf(r.H)}</td><td><span class="hbar"><i style="width:${Math.min(100, r.util * 100).toFixed(0)}px"></i>${pct(r.util)}</span></td><td class="n">${pct(r.avail)}</td><td class="n">${r.mtbf != null ? nf(r.mtbf) : '<span class="note">không hỏng</span>'}</td><td class="n">${r.mttr != null ? nf(r.mttr, 1) : ''}</td><td class="n">${r.lph != null ? nf(r.lph, 1) : ''}${r.e.fuel_norm && r.lph ? `<div class="note">đm ${nf(r.e.fuel_norm, 1)}</div>` : ''}</td>${mgr() ? `<td class="n" title="Sửa chữa ${vnd(r.R)} · Bảo dưỡng ${vnd(r.M)} · Nhiên liệu ${vnd(r.Fc)}">${r.R + r.M + r.Fc ? trd(r.R + r.M + r.Fc) : '—'}</td><td class="n">${r.cph ? vnd(r.cph) : '—'}</td>` : ''}<td>${pill(gc[r.grade], r.grade)}</td></tr>`))}
       <details class="more"><summary>Bảng số liệu theo nhóm máy</summary>
-      ${tbl('stack', ['Nhóm', '#Số máy', '#Giờ chạy', '#Hiệu suất TB', '#Lít/giờ', ...(mgr() ? ['#Chi phí', '#Chi phí/giờ'] : [])], Object.entries(rows.reduce((g, r) => ((g[r.e.grp || 'Khác'] ??= []).push(r), g), {})).map(([g, a]) => { const h = sum(a, r => r.H), cc = sum(a, r => r.R + r.M + r.Fc), l = sum(a, r => r.L); return `<tr><td>${esc(g)}</td><td class="n">${a.length}</td><td class="n">${nf(h)}</td><td class="n">${pct(sum(a, r => r.util) / a.length)}</td><td class="n">${h && l ? nf(l / h, 1) : ''}</td>${mgr() ? `<td class="n">${vnd(cc)}</td><td class="n">${h ? vnd(cc / h) : ''}</td>` : ''}</tr>`; }))}</details>`;
+      ${tbl('stack', ['Nhóm', '#Số máy', '#Giờ chạy', '#Hiệu suất TB', '#Lít/giờ', ...(mgr() ? ['#Chi phí', '#Chi phí/giờ'] : [])], Object.entries(rows.reduce((g, r) => ((g[r.e.grp || 'Khác'] ??= []).push(r), g), {})).map(([g, a]) => { const h = sum(a, r => r.H), cc = sum(a, r => r.R + r.M + r.Fc), l = sum(a, r => r.L); return `<tr><td>${esc(g)}</td><td class="n">${a.length}</td><td class="n">${nf(h)}</td><td class="n">${a.some(effOk) ? pct(effAvg(a, 'util')) : '—'}</td><td class="n">${h && l ? nf(l / h, 1) : ''}</td>${mgr() ? `<td class="n">${vnd(cc)}</td><td class="n">${h ? vnd(cc / h) : ''}</td>` : ''}</tr>`; }))}</details>`;
   }
 };
 
@@ -1564,7 +1568,7 @@ async function exportAll(from, to) {
   band('3. THEO NHÓM MÁY');
   ws.mergeCells(y, 2, y, 3); head(['', 'Nhóm máy', undefined, 'Số máy', 'Giờ chạy', 'Hiệu suất TB', 'Lít/giờ', '', '', 'Tổng chi phí', 'Chi phí/giờ', 'Tỷ trọng chi phí']);
   const gr = Object.entries(rows.reduce((g, x) => ((g[x.e.grp || 'Khác'] ??= []).push(x), g), {})), tot = sum(rows, x => x.R + x.M + x.Fc) || 1;
-  gr.forEach(([g, a]) => { const hh = sum(a, x => x.H), cc = sum(a, x => x.R + x.M + x.Fc), ll = sum(a, x => x.L); ws.mergeCells(y, 2, y, 3); line(['', g, undefined, a.length, hh, sum(a, x => x.util) / a.length, hh && ll ? ll / hh : null, '', '', cc, hh ? cc / hh : null, cc / tot], [null, null, null, N0, N0, PCT, N1, null, null, VND, VND, PCT]); });
+  gr.forEach(([g, a]) => { const hh = sum(a, x => x.H), cc = sum(a, x => x.R + x.M + x.Fc), ll = sum(a, x => x.L); ws.mergeCells(y, 2, y, 3); line(['', g, undefined, a.length, hh, effAvg(a, 'util'), hh && ll ? ll / hh : null, '', '', cc, hh ? cc / hh : null, cc / tot], [null, null, null, N0, N0, PCT, N1, null, null, VND, VND, PCT]); });
   if (gr.length) ws.addConditionalFormatting({ ref: `L${y - gr.length}:L${y - 1}`, rules: [{ type: 'dataBar', priority: 9, minLength: 0, maxLength: 100, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: { argb: Y }, gradient: false }] });
   y++;
 
