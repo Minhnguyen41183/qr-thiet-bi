@@ -137,7 +137,7 @@ function info(e) {
   const lastPM = s.last_pm_meter != null ? +s.last_pm_meter : (+e.pm0 || +e.meter0 || 0);
   const iv = +e.pm_interval || 250, next = lastPM + iv, remain = next - cur, avg = +s.avg_per_day || 0;
   const eta = avg > 0 && remain > 0 ? addD(t, Math.ceil(remain / avg)) : null;
-  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv, +(e.pm0 ?? e.meter0) || 0) : iv, lastPM, iv, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
+  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, tier: iv === 250 ? tier(next, s, iv, +(e.pm0 ?? e.meter0) || 0) : iv, lastPM, iv, u: e.pm_unit === 'km' ? 'km' : 'h', done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
   const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'red', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
   const active = e.status === 'Hoạt động';
   return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && e.grp !== 'Chi phí chung' && (!s.last_log_date || diff(s.last_log_date, t) >= 2) };
@@ -145,7 +145,7 @@ function info(e) {
 // giá trị máy theo khấu hao đường thẳng
 function worth(e) { const v = +e.value || 0; if (!v) return null; const life = +e.life_years || 10, start = e.buy_date || (e.year ? e.year + '-07-01' : null); const age = start ? Math.max(0, diff(start, today()) / 365) : 0; return { value: v, age, rest: Math.max(0, v * (1 - age / life)), life }; }
 const certTxt = x => x.lvl === 'na' ? 'Không áp dụng' : x.miss ? 'Thiếu hồ sơ: máy phải có giấy nhưng chưa nhập' : x.days < 0 ? `Hết hạn ${-x.days} ngày (${fd(x.exp)})` : `Còn ${x.days} ngày (${fd(x.exp)})`;
-const pmTxt = p => p.remain <= 0 ? `Quá ${nf(-p.remain)} giờ, mốc ${nf(p.next)} h` : `Còn ${nf(p.remain)} giờ, mốc ${nf(p.next)} h` + (p.eta ? `, dự kiến ${fd(p.eta)}` : '');
+const pmTxt = p => { const u = p.u === 'km' ? 'km' : 'giờ', v = p.u || 'h'; return (p.remain <= 0 ? `Quá ${nf(-p.remain)} ${u}, mốc ${nf(p.next)} ${v}` : `Còn ${nf(p.remain)} ${u}, mốc ${nf(p.next)} ${v}`) + (p.eta ? `, dự kiến ${fd(p.eta)}` : ''); };
 function warns(extra = []) {
   const out = [...extra];
   for (const r of S.open || []) { const e = S.byId[r.equipment_id]; if (!e || !inCo(e.id)) continue; const d = diff(r.repair_date, today());
@@ -154,7 +154,7 @@ function warns(extra = []) {
   for (const e of S.eq) {
     if (e.status === 'Dừng sử dụng') continue;
     const f = info(e);
-    if (f.pm.lvl !== 'ok') out.push({ e, lvl: f.pm.lvl, k: 'Bảo dưỡng ' + f.pm.tier + ' h', t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
+    if (f.pm.lvl !== 'ok') out.push({ e, lvl: f.pm.lvl, k: 'Bảo dưỡng ' + nf(f.pm.tier) + ' ' + f.pm.u, t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
     for (const [k, n] of [['kd', 'Kiểm định'], ['bh', 'Bảo hiểm']]) { const x = f[k]; if (x.lvl === 'red' || x.lvl === 'amb') out.push({ e, lvl: x.lvl, k: n, t: certTxt(x), pl: x.miss ? 'Thiếu hồ sơ' : undefined, act: 'add-cert', kind: k.toUpperCase(), o: x.miss ? 9e3 : x.days * 10 }); }
     if (f.stale) stale.push(e);
   }
@@ -254,7 +254,7 @@ VIEWS['tong-quan'] = {
     const wrow = w => `<tr><td>${pill(w.lvl, w.pl)}</td><td>${w.e ? eqName(w.e.id) : `<span class="note">${esc(w.where || 'Kho')}</span>`}</td><td><b>${esc(w.k)}</b><div class="note">${esc(w.t)}</div></td><td>${w.href ? `<a class="btn sm ghost" href="${w.href}">${esc(w.hl || 'Mở kho')}</a>` : w.act && (w.act !== 'add-cert' || M) ? `<button class="btn sm ${w.act === 'approve' ? 'y' : 'ghost'}" data-act="${w.act}" data-id="${w.rid || w.e.id}" data-k="${w.kind || ''}">${w.bl || (w.rid ? 'Cập nhật' : 'Ghi nhận')}</button>` : `<a class="btn sm ghost" href="#gio">Nhập giờ</a>`}</td></tr>`;
     // bảo dưỡng sắp đến
     const fl = S.eq.filter(e => e.status !== 'Dừng sử dụng').map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
-    const pmRow = ({ e, f }) => ({ h: `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a>`, v: f.pm.done, max: 1, lvl: f.pm.lvl, lab: f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' h' : 'còn ' + nf(f.pm.remain) + ' h', tip: `${e.code} · ${e.name}: ${pmTxt(f.pm)}` });
+    const pmRow = ({ e, f }) => ({ h: `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a>`, v: f.pm.done, max: 1, lvl: f.pm.lvl, lab: f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u, tip: `${e.code} · ${e.name}: ${pmTxt(f.pm)}` });
     // nhiên liệu so với định mức
     const fu = FR.filter(x => x.n && x.r != null && x.H >= 10).sort((a, b) => b.r / b.n - a.r / a.n);
     const fmax = Math.max(1.5, ...fu.map(x => x.r / x.n));
@@ -263,7 +263,7 @@ VIEWS['tong-quan'] = {
     const KEYS = [{ c: '--s1', t: 'Sửa chữa' }, { c: '--s2', t: 'Bảo dưỡng' }, { c: '--s3', t: 'Nhiên liệu' }];
     DD = {};
     const wlist = (t, L) => () => showDetail(t, L.length ? tbl('stack todo', ['Mức', 'Thiết bị', 'Việc', ''], L.map(wrow)) : '<p class="note">Không có.</p>');
-    const byStatus = st => () => showDetail(`Máy ${st.toLowerCase()} (${S.eq.filter(e => e.status === st).length})`, eqTable(S.eq.filter(e => e.status === st), ['Đồng hồ (h)', 'Bảo dưỡng'], e => { const f = info(e); return [nf(f.cur), pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' h' : 'còn ' + nf(f.pm.remain) + ' h')]; }));
+    const byStatus = st => () => showDetail(`Máy ${st.toLowerCase()} (${S.eq.filter(e => e.status === st).length})`, eqTable(S.eq.filter(e => e.status === st), ['Đồng hồ (h)', 'Bảo dưỡng'], e => { const f = info(e); return [nf(f.cur), pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)]; }));
     const effList = (rows0, label) => { const rows = (rows0 || []).filter(x => inCo(x.equipment_id)).map(x => ({ e: S.byId[x.equipment_id], R: +x.repair_cost || 0, M: +x.maint_cost || 0, F: (+x.fuel || 0) * fp, H: +x.hours || 0, L: +x.fuel || 0 })).filter(x => x.e).sort((a, b) => (b.R + b.M + b.F) - (a.R + a.M + a.F));
       const T = sum(rows, x => x.R + x.M + x.F);
       return showDetail(label, `<div class="kpis"><div><b>${trd(sum(rows, x => x.R))}</b>sửa chữa</div><div><b>${trd(sum(rows, x => x.M))}</b>bảo dưỡng</div><div><b>${trd(sum(rows, x => x.F))}</b>nhiên liệu</div><div><b>${trd(T)}</b>tổng</div></div>` + tbl('stack', ['Thiết bị', '#Giờ chạy', '#Sửa chữa', '#Bảo dưỡng', '#Nhiên liệu', '#Tổng', '#Tỷ trọng'], rows.filter(x => x.R + x.M + x.F + x.H).map(x => `<tr><td>${eqCell(x.e)}</td><td class="n">${nf(x.H)}</td><td class="n">${trd(x.R)}</td><td class="n">${trd(x.M)}</td><td class="n">${trd(x.F)}</td><td class="n"><b>${trd(x.R + x.M + x.F)}</b></td><td class="n">${T ? pct((x.R + x.M + x.F) / T) : ''}</td></tr>`))); };
@@ -302,7 +302,7 @@ VIEWS['thiet-bi'] = {
     return `<h1 class="pad">Thiết bị</h1>
       <div class="bar"><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên, công trường…"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g, true)}</select></label>
       ${mgr() ? '<button class="btn y" data-act="add-eq">Thêm thiết bị</button>' : ''}<a class="btn ghost" href="#tem-qr">In tem QR</a></div>
-      ${tbl('stack', ['Mã', 'Tên thiết bị', 'Nhóm', 'Công trường', '#Đồng hồ (h)', 'Bảo dưỡng', 'Kiểm định', 'Bảo hiểm', 'Trạng thái'], L.map(e => { const f = info(e); return `<tr class="click" data-go="#tb-${encodeURIComponent(e.code)}"><td><a href="#tb-${encodeURIComponent(e.code)}"><b>${esc(e.code)}</b></a></td><td>${esc(e.name)}<div class="note">${esc([e.brand, e.model].filter(Boolean).join(' '))}</div></td><td>${esc(e.grp)}</td><td>${esc(e.site)}</td><td class="n">${nf(f.cur)}</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' h' : 'Còn ' + nf(f.pm.remain) + ' h')}</td><td>${pill(f.kd.lvl, f.kd.lvl === 'na' ? '—' : f.kd.miss ? 'Chưa có' : fd(f.kd.exp))}</td><td>${pill(f.bh.lvl, f.bh.lvl === 'na' ? '—' : f.bh.miss ? 'Chưa có' : fd(f.bh.exp))}</td><td>${esc(e.status)}</td></tr>`; }))}
+      ${tbl('stack', ['Mã', 'Tên thiết bị', 'Nhóm', 'Công trường', '#Đồng hồ (h)', 'Bảo dưỡng', 'Kiểm định', 'Bảo hiểm', 'Trạng thái'], L.map(e => { const f = info(e); return `<tr class="click" data-go="#tb-${encodeURIComponent(e.code)}"><td><a href="#tb-${encodeURIComponent(e.code)}"><b>${esc(e.code)}</b></a></td><td>${esc(e.name)}<div class="note">${esc([e.brand, e.model].filter(Boolean).join(' '))}</div></td><td>${esc(e.grp)}</td><td>${esc(e.site)}</td><td class="n">${nf(f.cur)}</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'Còn ' + nf(f.pm.remain) + ' ' + f.pm.u)}</td><td>${pill(f.kd.lvl, f.kd.lvl === 'na' ? '—' : f.kd.miss ? 'Chưa có' : fd(f.kd.exp))}</td><td>${pill(f.bh.lvl, f.bh.lvl === 'na' ? '—' : f.bh.miss ? 'Chưa có' : fd(f.bh.exp))}</td><td>${esc(e.status)}</td></tr>`; }))}
       <p class="note">${L.length} / ${S.eq.length} thiết bị</p>`;
   }
 };
@@ -395,7 +395,7 @@ VIEWS['bao-duong'] = {
     return `<h1 class="pad">Bảo dưỡng định kỳ</h1>
       <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="add-maint">Ghi bảo dưỡng</button></div>
       <h2>Lịch bảo dưỡng</h2>
-      ${tbl('stack', ['Thiết bị', '#Lần trước (h)', '#Hiện tại (h)', '#Mốc tiếp theo', 'Cấp', 'Còn lại', 'Dự kiến', ''], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td class="n">${nf(f.pm.lastPM)}</td><td class="n">${nf(f.cur)}</td><td class="n">${nf(f.pm.next)}</td><td>${f.pm.tier} h</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' h' : nf(f.pm.remain) + ' h')}</td><td>${f.pm.eta ? fd(f.pm.eta) : ''}</td><td><button class="btn sm ghost" data-act="add-maint" data-id="${e.id}">Ghi</button></td></tr>`))}
+      ${tbl('stack', ['Thiết bị', '#Lần trước (h)', '#Hiện tại (h)', '#Mốc tiếp theo', 'Cấp', 'Còn lại', 'Dự kiến', ''], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td class="n">${nf(f.pm.lastPM)}</td><td class="n">${nf(f.cur)}</td><td class="n">${nf(f.pm.next)}</td><td>${nf(f.pm.tier)} ${f.pm.u}</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : nf(f.pm.remain) + ' ' + f.pm.u)}</td><td>${f.pm.eta ? fd(f.pm.eta) : ''}</td><td><button class="btn sm ghost" data-act="add-maint" data-id="${e.id}">Ghi</button></td></tr>`))}
       <h2>Lịch sử bảo dưỡng</h2><div class="bar"><label>Thiết bị<select id="f-eq" data-f="eq">${eqOpts(F.eq)}</select></label></div>
       ${maintTable(mt, true)}<p class="note">${mgr() ? `Tổng chi phí: <b>${vnd(sum(mt, m => m.cost))}</b> · ` : ''}${mt.length} lần</p>`;
   }
@@ -962,7 +962,7 @@ VIEWS['tho'] = {
     return `<section class="hero"><div class="kicker">Nhập nhanh tại công trường</div><h1>Chào ${esc((S.prof?.full_name || '').split(' ').pop() || 'bạn')}</h1><p>Chọn máy bạn đang phụ trách, rồi bấm nút việc cần làm bên dưới.</p></section>
       <div class="bar"><label style="flex:1">Máy<select id="f-teq" data-f="teq" class="big-sel"><option value="">Chọn máy…</option>${S.eq.map(x => `<option value="${x.id}" ${x.id === F.teq ? 'selected' : ''}>${esc(x.code + ' · ' + x.name)}</option>`).join('')}</select></label></div>
       ${e ? `<div class="card machine"><div><div class="note">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><b>${esc(e.code)} · ${esc(e.name)}</b>
-          <div class="kv"><span>Đồng hồ <strong>${nf(f.cur, 1)} h</strong></span><span>Bảo dưỡng ${f.pm.tier} h ${pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' h' : 'còn ' + nf(f.pm.remain) + ' h')}</span>${f.last ? `<span>Nhập giờ lần cuối <strong>${fd(f.last)}</strong></span>` : ''}${open.length ? `<span>${pill('red', open.length + ' phiếu chưa sửa xong')}</span>` : ''}</div></div>
+          <div class="kv"><span>Đồng hồ <strong>${nf(f.cur, 1)} h</strong></span><span>Bảo dưỡng ${nf(f.pm.tier)} ${f.pm.u} ${pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)}</span>${f.last ? `<span>Nhập giờ lần cuối <strong>${fd(f.last)}</strong></span>` : ''}${open.length ? `<span>${pill('red', open.length + ' phiếu chưa sửa xong')}</span>` : ''}</div></div>
           <a class="btn sm ghost" href="#tb-${encodeURIComponent(e.code)}">Hồ sơ máy</a></div>
         <div class="big">
           <button class="tile t-y" data-act="tho-hours" data-id="${e.id}">${ICON.clock}<b>Nhập giờ</b><span>Số đồng hồ cuối ngày, nhiên liệu</span></button>
