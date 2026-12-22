@@ -450,7 +450,7 @@ function rate30(id, D) {
 }
 // tình trạng bảo dưỡng của máy tại ngày D
 function pmAt(e, D, r30) {
-  const ms = (V.mtBy?.[e.id] || []).filter(m => m.done_date <= D), last = ms[ms.length - 1];
+  const ms = (V.mtBy?.[e.id] || []).filter(m => m.done_date <= D && +m.meter > 0), last = ms[ms.length - 1];
   const L = (V.hlBy?.[e.id] || []).filter(l => l.log_date <= D && +l.meter > 0);
   const H = last ? +last.meter : (+e.pm0 || 0), cur = Math.max(L.length ? +L[L.length - 1].meter : 0, last && last.done_date === D ? H : 0) || H;
   const lastCap = last?.cap || (last ? (+last.level >= 500 ? 'C2' : 'C1') : 'C2'), cap = lastCap === 'C1' ? 'C2' : 'C1';
@@ -458,6 +458,8 @@ function pmAt(e, D, r30) {
   const dueDate = remain <= 0 ? D : rate > 0 ? runAdd(D, Math.ceil(remain / rate)) : null;
   return { e, site: e.site, last_date: last?.done_date || null, last_meter: last ? H : (e.pm0 != null ? H : null), last_cap: last ? lastCap : null, cur_meter: L.length || last ? cur : null, cap, iv, due_meter: due, used, remain, rate, due_date: e.pm_note ? null : dueDate, note: e.pm_note || capTxt(cap) };
 }
+const isPmPart = n => /^(lõi |phin |bầu )?(dầu|nhớt|lọc|mỡ|dau|nhot|loc|mo)(?=$|[\s,.;:(\/-])/iu.test(String(n || '').trim());
+const isEngOil = n => /^(dầu|nhớt|dau|nhot)/i.test(String(n || '').trim()) && /động cơ|dong co|máy nổ|nhớt|nhot|\b(5|10|15|20)w|cf-?4|ci-?4|ch-?4|cd ?40/i.test(String(n || ''));
 const inPlan = e => e.grp !== 'Chi phí chung' && (e.use_unit || V.capEq?.has(e.id) || V.kitBy?.[e.id]);
 // danh sách kế hoạch của kỳ p: đã chốt thì lấy bản chốt, chưa thì tính theo số liệu
 const planD = p => { const d = F.kd && F.kd.slice(0, 7) >= perAdd(p, -1) && F.kd.slice(0, 7) <= p ? F.kd : planDate(p); return d < today() ? d : today(); };
@@ -466,9 +468,19 @@ function planRows(p, live) {
   // tháng chưa bắt đầu: chỉ cố định khi Quản lý đã tự bấm chốt; bản tạo khi nạp dữ liệu cũ (không có người chốt) thì tính theo số mới
   const fixed = saved.length && (saved.some(x => x.chot_at) || p + '-01' <= today());
   if (fixed && !live) return { saved: true, D: saved[0].plan_date, rows: saved.map(x => ({ ...x, e: S.byId[x.equipment_id], used: x.cur_meter != null && x.last_meter != null ? x.cur_meter - x.last_meter : null })).filter(x => x.e) };
-  const D = planD(p);
-  return { saved: false, D, rows: S.eq.filter(inPlan).map(e => pmFor(e, D, p)).filter(Boolean) };
+  const D = planD(p), A = addD(planDate(perAdd(p, -1)), 0) < D ? planDate(perAdd(p, -1)) : addD(D, -30), off = [], nolog = [];
+  const rows = S.eq.filter(inPlan).map(e => { const h = e.pm_note ? 1 : runIn(e.id, A, D); if (h === 0) { off.push({ e, cur: lastMeter(e.id, D) }); return null; } if (h == null) nolog.push(e); return pmFor(e, D, p); }).filter(Boolean);
+  return { saved: false, D, A, rows, off, nolog };
 }
+// giờ chạy của máy trong kỳ (a, b]: null = không có dòng giờ nào trong kỳ; 0 = có khai báo nhưng đồng hồ không tăng (máy không hoạt động)
+function runIn(id, a, b) {
+  const L = V.hlBy?.[id] || [], inK = L.filter(l => l.log_date > a && l.log_date <= b); if (!inK.length) return null;
+  const mt = inK.filter(l => +l.meter > 0).map(l => +l.meter), base = L.filter(l => l.log_date <= a && +l.meter > 0).pop(), wk = inK.some(l => l.state === 'L');
+  if (base && mt.length) return Math.max(0, Math.max(...mt) - +base.meter);
+  if (!base && mt.length >= 2) return Math.max(...mt) - Math.min(...mt);
+  return wk ? null : 0;
+}
+const lastMeter = (id, D) => { const l = (V.hlBy?.[id] || []).filter(x => x.log_date <= D && +x.meter > 0).pop(); return l ? +l.meter : null; };
 // KH tháng p lập tại ngày D theo giờ thực tế: máy đã quá giờ, hoặc ngày đến hạn dự kiến (giờ còn lại ÷ giờ TB 30 ngày làm việc) không muộn hơn cuối tháng p.
 // Máy đến hạn những ngày cuối tháng lập mà chưa làm vẫn có tên (chưa đủ giờ thì tự sang tháng sau); máy dừng, chưa có giờ vẫn liệt kê.
 function pmFor(e, D, p) {
@@ -570,7 +582,9 @@ VIEWS['ke-hoach-bd'] = {
           <div class="cards"><div class="card"><div class="note">Máy trong kế hoạch</div><b>${rows.length}</b></div><div class="card amb"><div class="note">Đến hạn trong ${perTxt(p).toLowerCase()}</div><b>${due.length}</b>${sum(due, r => r.cap === 'C2')} lần C2 · ${sum(due, r => r.cap === 'C1')} lần C1</div><div class="card red"><div class="note">Đã quá giờ bảo dưỡng</div><b>${over.length}</b></div><div class="card"><div class="note">Dừng chờ, sửa chữa, thanh lý</div><b>${rows.filter(r => r.e.pm_note).length}</b></div></div>
           ${tbl('stack scroll', ['STT', 'Mã TB', 'Tên máy (lái máy)', 'Đơn vị', 'Vị trí', 'Cấp gần nhất', 'Ngày', '#Giờ lúc BD', '#Giờ lúc lập KH', 'Cấp KH', '#Giờ làm BD', '#Đã chạy', 'Dự kiến', 'Ghi chú', ''], rows.map((r, i) => { const ov = r.cur_meter != null && r.due_meter != null && r.cur_meter >= r.due_meter;
             return `<tr><td>${i + 1}</td><td><a href="#tb-${encodeURIComponent(r.e.code)}">${esc(r.e.code)}</a></td><td>${esc(r.e.name)}${r.e.operator ? ` <span class="note">(${esc(r.e.operator)})</span>` : ''}</td><td>${esc(r.e.use_unit || '')}</td><td>${esc(r.site || '')}</td><td>${esc(r.last_cap || '')}</td><td>${fd(r.last_date)}</td><td class="n">${r.last_meter != null ? nf(r.last_meter) : ''}</td><td class="n">${r.cur_meter != null ? nf(r.cur_meter) : ''}</td><td><b>${esc(r.cap || '')}</b></td><td class="n">${nf(r.due_meter)}${unitOf(r.e) === 'km' ? ' km' : ''}</td><td class="n">${r.used != null ? nf(r.used) : ''}</td><td>${r.e.pm_note ? '' : ov ? pill('red', 'Quá ' + nf(r.cur_meter - r.due_meter)) : r.due_date ? fd(r.due_date) : '<span class="note">chưa có giờ</span>'}</td><td>${esc(r.note || '')}</td><td>${m ? `<button class="btn sm ghost" data-act="kit" data-id="${r.e.id}">Vật tư (${(V.kitBy?.[r.e.id] || []).length})</button>` : ''}</td></tr>`; }))}
-          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày của 30 ngày làm việc trước ngày lập, bỏ qua các ngày nghỉ lễ, Tết (sửa ở Quản trị). Máy vào kế hoạch khi đã quá giờ hoặc dự kiến đến hạn trước hết tháng kế hoạch; máy chưa đủ giờ cuối tháng này thì tự sang tháng sau. Đổi ngày lập để xem, xuất kế hoạch theo số giờ đến ngày đó.</p>`;
+          ${P.off?.length ? `<details class="more"><summary><b>${P.off.length} máy không đưa vào kế hoạch</b> vì không hoạt động: giờ máy không tăng từ ${fd(P.A)} đến ${fd(P.D)}</summary>${tbl('stack', ['Mã TB', 'Tên máy', 'Vị trí', '#Giờ đồng hồ'], P.off.map(x => `<tr><td><a href="#tb-${encodeURIComponent(x.e.code)}">${esc(x.e.code)}</a></td><td>${esc(x.e.name)}</td><td>${esc(x.e.site || '')}</td><td class="n">${x.cur != null ? nf(x.cur) : ''}</td></tr>`))}<p class="note">Khi máy được bảo dưỡng để đi làm, ghi vào sửa chữa hoặc bảo dưỡng; máy chạy lại có giờ thì tự vào kế hoạch kỳ sau.</p></details>` : ''}
+          ${P.nolog?.length ? `<details class="more"><summary><b>${P.nolog.length} máy chưa nhập giờ</b> từ ${fd(P.A)} đến ${fd(P.D)}: vẫn để trong kế hoạch, nhờ thư ký nhập giờ để biết máy có chạy hay không</summary><p>${P.nolog.map(e => `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a> ${esc(e.name)}`).join(' · ')}</p></details>` : ''}
+          <p class="note">Máy vào kế hoạch khi có "Đơn vị sử dụng" trong thông tin máy. Máy có khai báo giờ trong kỳ (từ ngày lập kế hoạch tháng trước) mà đồng hồ không tăng thì không đưa vào kế hoạch. Giờ lúc lập KH lấy số đồng hồ gần nhất trước ngày lập. Dự kiến = ngày lập + giờ còn lại ÷ số giờ chạy trung bình/ngày của 30 ngày làm việc trước ngày lập, bỏ qua các ngày nghỉ lễ, Tết (sửa ở Quản trị). Máy vào kế hoạch khi đã quá giờ hoặc dự kiến đến hạn trước hết tháng kế hoạch; máy chưa đủ giờ cuối tháng này thì tự sang tháng sau. Đổi ngày lập để xem, xuất kế hoạch theo số giờ đến ngày đó.</p>`;
       } else {
         const G = reqRows(p, rows), ppl = cfg().pm_people || {};
         body = `${info}<div class="bar">${perSel}${btns}${m ? `<button class="btn y" data-act="vt-save" data-k="${p}">Lưu tồn, ghi chú</button>` : ''}</div>
@@ -1602,6 +1616,12 @@ async function parseImport(file) {
     if (String(r.workshop).trim()) g.workshop = String(r.workshop).trim(); if (String(r.site ?? '').trim()) g.site = String(r.site).trim(); if (String(r.note).trim()) g.note = String(r.note).trim();
     if (String(r.part_name).trim()) g.items.push({ part_name: String(r.part_name).trim(), part_code: String(r.part_code || '').trim() || null, qty: xnum(r.qty) ?? 1, unit: String(r.unit || '').trim() || null, unit_price: xnum(r.unit_price) || 0 });
   }
+  // tách dầu, nhớt, lọc, mỡ ra chi phí bảo dưỡng; phần còn lại giữ là sửa chữa
+  const pmMv = [];
+  for (const [key, g] of Object.entries(reps)) { const pm = g.items.filter(i => isPmPart(i.part_name)); if (!pm.length) continue;
+    const rest = g.items.filter(i => !isPmPart(i.part_name)), all = !rest.length;
+    pmMv.push({ key, code: g.code, done_date: g.repair_date, meter: g.meter, eng: pm.some(i => isEngOil(i.part_name)), cap: pm.some(i => isEngOil(i.part_name)) && pm.some(i => /lọc|loc/i.test(i.part_name)) ? 'C2' : 'C1', items: pm.map(i => `${i.part_name} ${nf(i.qty, 2)} ${i.unit || ''}`.trim()).join('; '), cost: sum(pm, i => i.qty * i.unit_price) + (all ? g.labor_cost : 0), done_by: g.workshop, note: 'Tách từ sửa chữa: ' + g.title, all });
+    g.items = rest; if (all) delete reps[key]; }
   const docs = {};
   for (const r of kx) {
     const d = xdate(r.doc_date), out = /^x/i.test(norm(r.kind)), no = String(r.code).trim(), nm = String(r.part_name || '').trim(), pc = String(r.part_code || '').trim(), qty = xnum(r.qty);
@@ -1615,7 +1635,7 @@ async function parseImport(file) {
   }
   const ns = [...eq.map(o => o.site), ...Object.values(reps).map(g => g.site), ...Object.values(docs).map(g => g.site)].map(x => String(x || '').trim()).filter(Boolean);
   const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x)).map(x => [nk(x), x])).values()] : [];
-  XP = { eq, hours, maint, certs, reps: Object.entries(reps), docs: Object.values(docs), err: [...new Set(err)], name: file.name, newSites };
+  XP = { eq, hours, maint, certs, pmMv, reps: Object.entries(reps), docs: Object.values(docs), err: [...new Set(err)], name: file.name, newSites };
 }
 async function runImport(say) {
   const P = XP; let n = 0;
@@ -1641,6 +1661,12 @@ async function runImport(say) {
     const items = c.flatMap(x => x.items.map(i => ({ ...i, repair_id: byKey[x.row.import_key] })));
     for (const ic of chunks(items, 500)) await q(sb.from('tb_repair_items').insert(ic));
   }
+  if (P.pmMv?.length) { say('Đang tách dầu, lọc sang bảo dưỡng…');
+    const mv = P.pmMv.filter(x => id(x.code)), out = [];
+    for (const x of mv) { let m = x.eng ? x.meter : 0; if (x.eng && m == null) { const h = await q(sb.from('tb_hour_logs').select('meter').eq('equipment_id', id(x.code)).lte('log_date', x.done_date).gt('meter', 0).order('log_date', { ascending: false }).limit(1)); m = h[0] ? +h[0].meter : 0; }
+      out.push({ equipment_id: id(x.code), done_date: x.done_date, meter: m, level: x.cap === 'C2' ? 500 : 250, cap: x.cap, items: x.items, cost: Math.round(x.cost), done_by: x.done_by || null, note: x.note, import_key: 'SCBD|' + x.key }); }
+    for (const c of chunks(out)) await q(sb.from('tb_maintenance').upsert(c, { onConflict: 'import_key' }));
+    const gone = mv.filter(x => x.all).map(x => 'SC|' + x.key); for (const c of chunks(gone, 200)) await q(sb.from('tb_repairs').delete().in('import_key', c)); }
   if (P.docs.length) { say('Đang nhập phiếu kho…');
     const parts = (await q(sb.from('tb_parts').select('id, code, name, unit_price, company_id'))).filter(x => coOk(x.company_id));
     const find = l => parts.find(p => l.code && p.code && norm(p.code) === norm(l.code)) || parts.find(p => norm(p.name) === norm(l.name));
@@ -1659,7 +1685,7 @@ async function runImport(say) {
       await q(sb.from('tb_stock_moves').insert(mv));
     } }
   await loadCore();
-  return `Đã nhập ${n} thiết bị, ${Object.keys(hmap).length} dòng giờ, ${P.maint.length} lần bảo dưỡng, ${P.certs.length} giấy tờ, ${rows.length} lần sửa chữa, ${P.docs.length} phiếu kho.`;
+  return `Đã nhập ${n} thiết bị, ${Object.keys(hmap).length} dòng giờ, ${P.maint.length} lần bảo dưỡng, ${P.certs.length} giấy tờ, ${rows.length} lần sửa chữa${P.pmMv?.length ? ` (${P.pmMv.length} lần thay dầu, lọc chuyển sang chi phí bảo dưỡng)` : ''}, ${P.docs.length} phiếu kho.`;
 }
 VIEWS.excel = {
   draw() {
@@ -1673,6 +1699,7 @@ VIEWS.excel = {
       </div>
       ${P ? `<h2>Kiểm tra trước khi nhập: ${esc(P.name)}</h2>
         <div class="cards"><div class="card"><b>${P.eq.length}</b>thiết bị</div><div class="card"><b>${P.hours.length}</b>dòng giờ</div><div class="card"><b>${P.maint.length}</b>lần bảo dưỡng</div><div class="card"><b>${P.certs.length}</b>giấy tờ</div><div class="card"><b>${P.reps.length}</b>lần sửa chữa (${sum(P.reps, ([, g]) => g.items.length)} phụ tùng)</div><div class="card"><b>${P.docs.length}</b>phiếu kho (${sum(P.docs, g => g.lines.length)} dòng hàng)</div></div>
+        ${P.pmMv?.length ? `<details class="more" open><summary><b>${P.pmMv.length} lần thay dầu, lọc, mỡ</b> tách khỏi sửa chữa, ghi vào chi phí bảo dưỡng: ${vnd(sum(P.pmMv, x => x.cost))}</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung sửa chữa', 'Dầu, lọc tách ra', 'Cấp', '#Chi phí BD'], P.pmMv.slice(0, 100).map(x => `<tr><td>${esc(x.code)}</td><td>${fd(x.done_date)}</td><td>${esc(x.note.replace('Tách từ sửa chữa: ', ''))}${x.all ? '' : ' <span class="note">(phần còn lại vẫn là sửa chữa)</span>'}</td><td>${esc(x.items)}</td><td>${x.eng ? x.cap : '<span class="note">chỉ chi phí</span>'}</td><td class="num">${vnd(x.cost)}</td></tr>`))}<p class="note">Dòng vật tư có tên bắt đầu bằng Dầu, Nhớt, Lọc, Mỡ (cả Lõi lọc, Phin lọc) được tính là bảo dưỡng: có lọc là C2, chỉ dầu, mỡ là C1. Lần sửa chỉ gồm dầu, lọc thì tiền nhân công cũng tính vào bảo dưỡng. Chỉ khi có thay dầu động cơ thì mới tính là một lần bảo dưỡng định kỳ (C1, có thêm lọc là C2) và đếm lại chu kỳ 250 giờ; dầu thủy lực, lọc thay lẻ khi sửa chỉ tính chi phí.</p></details>` : ''}
         ${P.reps.length ? `<details class="more"><summary>Xem các lần sửa chữa sẽ nhập</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Số dòng vật tư', '#Tiền vật tư', '#Nhân công'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
         ${P.docs.length ? `<details class="more"><summary>Xem các phiếu kho sẽ nhập</summary>${tbl('stack', ['Số phiếu', 'Ngày', 'Loại', 'Bên giao, người nhận', 'Hàng'], P.docs.slice(0, 100).map(g => `<tr><td>${esc(g.doc_no)}</td><td>${fd(g.doc_date)}</td><td>${g.kind === 'nhap' ? 'Nhập' : 'Xuất'}</td><td>${esc(g.partner)}</td><td>${g.lines.map(l => `${esc(l.name)} (${esc(l.category)}): ${nf(l.qty, 1)} ${esc(l.unit)}`).join('<br>')}</td></tr>`))}</details>` : ''}
         ${P.newSites?.length ? `<p class="pill amb">${P.newSites.length} tên dự án chưa có trong danh mục, sẽ được thêm khi nhập: ${esc(P.newSites.join(', '))}. Nếu là tên gõ khác của dự án đã có, hãy sửa trong file cho đúng tên trong Danh mục dự án rồi nhập lại.</p>` : ''}
