@@ -73,7 +73,7 @@ let D = {};   // giờ đang nhập dở trên bảng ngày
 // Lãnh đạo xem như quản lý (kể cả chi phí, báo cáo) nhưng không thêm, sửa, xóa
 const ro = () => S.prof?.role === 'lanh_dao';
 const mgr = () => S.prof?.role === 'quan_ly' || ro();
-const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'print', 'export', 'doc-files', 'logout', 'pend-list', 'tpl', 'kt', 'kh-xls', 'kh-live', 'd6-xls', 'gs-xls', 'sc-xls', 'cb-xls', 'tt-xls', 'kdbh-xls', 'gm-xls']);
+const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'net-retry', 'print', 'export', 'doc-files', 'logout', 'pend-list', 'tpl', 'kt', 'kh-xls', 'kh-live', 'd6-xls', 'gs-xls', 'sc-xls', 'cb-xls', 'tt-xls', 'kdbh-xls', 'gm-xls']);
 // lọc theo công ty đang chọn (F.co trống = tất cả công ty được xem)
 const coOk = c => !F.co || !c || c === F.co;
 const inCo = id => { const e = S.byId[id]; return !!e && coOk(e.company_id); };
@@ -85,8 +85,7 @@ const coSel = v => S.cos?.length > 1 ? sel('company_id', 'Công ty', S.cos.map(c
 const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26, fuel_price: 20000, ...S.set });
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
-async function loadCore() {
-  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp, pj] = await Promise.all([
+const fetchCore = () => Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
@@ -102,6 +101,11 @@ async function loadCore() {
     q(sb.from('tb_transfers').select('*').eq('status', 'ke_hoach').order('move_date')).catch(() => []),
     q(sb.from('tb_projects').select('*').order('name')).catch(() => null),
   ]);
+async function loadCore() {
+  let core; const uid = S.user.id;
+  try { if (!navigator.onLine) throw new Error('offline'); core = await fetchCore(); S.off = null; if (S.user?.id === uid) snapPut({ uid, user: { id: uid, email: S.user.email }, prof: S.prof, at: Date.now(), core }); }
+  catch (e) { if (!offline(e)) throw e; const s = await snapGet(); if (s?.uid !== uid) throw e; core = s.core; S.off = s.at; }
+  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp, pj] = core; drawNet();
   [S.rl, S.ck, S.ops, S.pend, S.y12, S.trp] = [rl, ck, ops, pend, y12, trp || []]; S.pj = pj;
   S.open = op; S.tasks = tk || []; S.set = set || {}; S.byId = {}; S.byCode = {}; S.st = {};
   // công ty: người dùng chỉ thấy công ty được giao (máy chủ đã lọc); ô chọn lọc thêm trên giao diện
@@ -114,7 +118,7 @@ async function loadCore() {
   S.allEq = eq; S.eq = eq.filter(e => inCo(e.id));
   S.low = (stk || []).filter(x => +x.on_hand <= +x.min_qty && coOk(x.company_id)); S.ops = (ops || []).filter(o => coOk(o.company_id));
   st.forEach(s => S.st[s.equipment_id] = s);
-  const ttl = coName(F.co) || cfg().company || 'Thiết bị thi công'; $('#company').textContent = ttl; document.title = ttl;
+  const ttl = coName(F.co) || cfg().company || 'Quản lý Thiết bị'; $('#company').textContent = ttl; document.title = ttl;
   const cs = $('#cosel'); if (cs) { cs.hidden = S.cos.length < 2; cs.innerHTML = (S.cos.length > 1 ? `<option value="">Tất cả công ty</option>` : '') + S.cos.map(c => `<option value="${c.id}" ${c.id === F.co ? 'selected' : ''}>${esc(c.name)}</option>`).join(''); }
 }
 
@@ -963,14 +967,14 @@ VIEWS['tho'] = {
       <div class="bar"><label style="flex:1">Máy<select id="f-teq" data-f="teq" class="big-sel"><option value="">Chọn máy…</option>${S.eq.map(x => `<option value="${x.id}" ${x.id === F.teq ? 'selected' : ''}>${esc(x.code + ' · ' + x.name)}</option>`).join('')}</select></label></div>
       ${e ? `<div class="card machine"><div><div class="note">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><b>${esc(e.code)} · ${esc(e.name)}</b>
           <div class="kv"><span>Đồng hồ <strong>${nf(f.cur, 1)} h</strong></span><span>Bảo dưỡng ${nf(f.pm.tier)} ${f.pm.u} ${pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)}</span>${f.last ? `<span>Nhập giờ lần cuối <strong>${fd(f.last)}</strong></span>` : ''}${open.length ? `<span>${pill('red', open.length + ' phiếu chưa sửa xong')}</span>` : ''}</div></div>
-          <a class="btn sm ghost" href="#tb-${encodeURIComponent(e.code)}">Hồ sơ máy</a></div>
+          ${S.off ? '' : `<a class="btn sm ghost" href="#tb-${encodeURIComponent(e.code)}">Hồ sơ máy</a>`}</div>
         <div class="big">
           <button class="tile t-y" data-act="tho-hours" data-id="${e.id}">${ICON.clock}<b>Nhập giờ</b><span>Số đồng hồ cuối ngày, nhiên liệu</span></button>
-          <button class="tile t-r" data-act="report" data-id="${e.id}">${ICON.alert}<b>Báo hỏng</b><span>Mô tả, chụp ảnh hư hỏng</span></button>
+          ${S.off ? '' : `<button class="tile t-r" data-act="report" data-id="${e.id}">${ICON.alert}<b>Báo hỏng</b><span>Mô tả, chụp ảnh hư hỏng</span></button>
           <button class="tile t-g" data-act="add-maint" data-id="${e.id}">${ICON.wrench}<b>Đã bảo dưỡng</b><span>Tích các việc đã làm theo cấp ${f.pm.tier} h</span></button>
-          <button class="tile" data-act="move-out" data-eq="${e.id}">${ICON.box}<b>Lấy phụ tùng</b><span>Ghi xuất kho cho máy này</span></button>
+          <button class="tile" data-act="move-out" data-eq="${e.id}">${ICON.box}<b>Lấy phụ tùng</b><span>Ghi xuất kho cho máy này</span></button>`}
           <button class="tile t-g" data-act="check" data-id="${e.id}">${ICON.check}<b>Kiểm tra trước ca</b><span>${(S.ck || []).some(c => c.equipment_id === e.id && c.check_date === today()) ? 'Hôm nay đã kiểm tra' : 'Chưa kiểm tra hôm nay'}</span></button>
-        </div>${qGet().length ? `<p class="pill amb">${qGet().length} mục đang lưu tạm, sẽ tự gửi khi có mạng</p>` : ''}` : '<p class="note">Chưa chọn máy. Bạn cũng có thể quét tem QR trên máy để mở thẳng hồ sơ.</p>'}`;
+        </div>` : '<p class="note">Chưa chọn máy. Bạn cũng có thể quét tem QR trên máy để mở thẳng hồ sơ.</p>'}`;
   }
 };
 function openHours(eqId) {
@@ -1010,24 +1014,54 @@ function openCheck(eqId) {
     async v => { const okSet = new Set($$('.ck-i:checked').map(x => +x.value)), failed = L.filter((_, i) => !okSet.has(i));
       const row = { equipment_id: e.id, check_date: today(), ok: !failed.length, failed, checked_by: v.checked_by || null, note: v.note || null };
       await saveOrQueue('tb_checks', row);
-      if (failed.length) setTimeout(() => openRep(e.id, null, { status: 'cho', title: 'Kiểm tra trước ca không đạt: ' + failed.join(', ') }), 400);
+      if (failed.length && !navigator.onLine) setTimeout(() => toast('Có mục không đạt: khi có mạng nhớ lập phiếu báo hỏng'), 2700);
+      else if (failed.length) setTimeout(() => openRep(e.id, null, { status: 'cho', title: 'Kiểm tra trước ca không đạt: ' + failed.join(', ') }), 400);
       await loadCore().catch(() => { }); });
 }
 
 // ---------- lưu tạm khi mất sóng ----------
 const QK = 'tb_queue';
 const qGet = () => { try { return JSON.parse(localStorage.getItem(QK) || '[]'); } catch { return []; } };
-const offline = e => !navigator.onLine || /fetch|network|Load failed/i.test(msg(e));
+const qSet = a => localStorage.setItem(QK, JSON.stringify(a));
+const qMine = () => qGet().filter(x => !x.uid || x.uid === S.user?.id); // máy dùng chung: không gửi hộ mục của người khác
+const offline = e => !navigator.onLine || /^offline$|fetch|network|Load failed/i.test(msg(e));
+const qSend = it => q(it.onConflict ? sb.from(it.table).upsert(it.row, { onConflict: it.onConflict }) : sb.from(it.table).insert(it.row));
 async function saveOrQueue(table, row, onConflict) {
-  try { if (!navigator.onLine) throw new Error('offline'); await q(onConflict ? sb.from(table).upsert(row, { onConflict }) : sb.from(table).insert(row)); }
-  catch (e) { if (!offline(e) && msg(e) !== 'offline') throw e; const a = qGet(); a.push({ table, row, onConflict, at: Date.now() }); localStorage.setItem(QK, JSON.stringify(a)); toast('Mất sóng: đã lưu tạm trên máy, sẽ tự gửi khi có mạng'); }
+  if (!onConflict && !row.id) row = { id: crypto.randomUUID(), ...row }; // gửi lại không bị ghi trùng
+  const it = { k: crypto.randomUUID(), uid: S.user?.id, table, row, onConflict, at: Date.now() };
+  try { if (!navigator.onLine) throw new Error('offline'); await qSend(it); }
+  catch (e) { if (!offline(e)) throw e;
+    // cùng máy, cùng ngày nhập lại khi chưa gửi: chỉ giữ số mới nhất
+    const same = x => onConflict && x.table === table && x.uid === it.uid && onConflict.split(',').every(c => x.row[c] === row[c]);
+    qSet([...qGet().filter(x => !same(x)), it]); toast('Mất sóng: đã lưu tạm trên máy, sẽ tự gửi khi có mạng'); drawNet(); }
 }
+let flushing = false;
 async function flushQueue() {
-  const a = qGet(); if (!a.length || !navigator.onLine) return; const left = [];
-  for (const it of a) { try { await q(it.onConflict ? sb.from(it.table).upsert(it.row, { onConflict: it.onConflict }) : sb.from(it.table).insert(it.row)); } catch (e) { if (offline(e)) left.push(it); else console.warn('Bỏ mục lưu tạm lỗi', e); } }
-  localStorage.setItem(QK, JSON.stringify(left)); if (a.length > left.length) { toast(`Đã gửi ${a.length - left.length} mục lưu tạm khi mất sóng`); await loadCore().catch(() => { }); render(true); }
+  if (flushing || !S.prof || !navigator.onLine || !qMine().length) return; flushing = true; let n = 0;
+  try {
+    const old = qGet(); if (old.some(x => !x.k)) qSet(old.map(x => x.k ? x : { ...x, k: crypto.randomUUID() }));
+    for (const it of qMine()) {
+      let err = null; try { await qSend(it); } catch (e) { if (e.code !== '23505' || it.onConflict) { if (offline(e)) break; err = msg(e); } }
+      // đọc lại hàng đợi sau mỗi lần gửi để không mất mục vừa thêm; mục bị từ chối thì giữ lại kèm lý do
+      if (err) qSet(qGet().map(x => x.k === it.k ? { ...x, err } : x)); else { qSet(qGet().filter(x => x.k !== it.k)); n++; }
+    }
+  } finally { flushing = false; drawNet(); }
+  if (n) { toast(`Đã gửi ${n} mục lưu tạm khi mất sóng`); await loadCore().catch(() => { }); if (!M) render(true); }
 }
-addEventListener('online', flushQueue);
+const qName = it => `${it.table === 'tb_checks' ? 'Kiểm tra trước ca' : 'Giờ máy'} · ${S.byId[it.row.equipment_id]?.code || '?'} · ${fd(it.row.log_date || it.row.check_date)}${it.row.meter != null ? ' · ' + nf(it.row.meter, 1) : ''}`;
+function drawNet() {
+  const el = $('#net'); if (!el) return; const L = S.prof ? qMine() : [], bad = L.filter(x => x.err), wait = L.length - bad.length;
+  el.innerHTML = (S.prof && S.off ? `<div><span><b>Đang mất sóng.</b> Dữ liệu lưu lúc ${esc(new Date(S.off).toLocaleString('vi-VN'))}. Vẫn nhập giờ và kiểm tra trước ca được.</span><button class="btn sm ghost" data-act="net-retry">Thử kết nối lại</button></div>` : '')
+    + (wait ? `<div><span>${wait} mục đang lưu tạm trên máy này, sẽ tự gửi khi có mạng.</span></div>` : '')
+    + bad.map(x => `<div class="bad"><span><b>Chưa gửi được:</b> ${esc(qName(x))}<br>${esc(x.err)}</span><button class="btn sm" data-act="q-retry">Gửi lại</button><button class="btn sm ghost" data-act="q-del" data-id="${esc(x.k)}">Bỏ mục này</button></div>`).join('');
+  el.hidden = !el.innerHTML;
+}
+async function backOnline() { if (!S.prof || !navigator.onLine) return; if (S.off) { await loadCore().catch(() => { }); if (!S.off && !M) render(true); } await flushQueue(); }
+// bản sao dữ liệu gần nhất trên máy (IndexedDB) để xem khi mất sóng; xóa khi đăng xuất
+const snapDb = () => new Promise((ok, no) => { const r = indexedDB.open('qltb', 1); r.onupgradeneeded = () => r.result.createObjectStore('snap'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function snapDo(mode, f) { try { const db = await snapDb(); try { return await new Promise((ok, no) => { const t = db.transaction('snap', mode), r = f(t.objectStore('snap')); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } } catch (e) { console.warn('Bản sao ngoại tuyến', e); } }
+const snapPut = v => snapDo('readwrite', o => o.put(v, 'core')), snapGet = () => snapDo('readonly', o => o.get('core')), snapDel = () => snapDo('readwrite', o => o.delete('core'));
+addEventListener('online', backOnline);
 
 // ---------- thợ vận hành, chứng chỉ ----------
 VIEWS['tho-vh'] = {
@@ -1905,15 +1939,16 @@ const SUB = {
   'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng định kỳ'], ['giay-to', 'Kiểm định, bảo hiểm'], ['danh-muc', 'Danh mục bảo dưỡng'], ['kho', 'Kho phụ tùng']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
 };
-function route() { const h = decodeURIComponent(location.hash.slice(1)); if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] && h !== 'tho' ? h : mgr() ? 'tong-quan' : 'gio']; }
+function route() { const h = decodeURIComponent(location.hash.slice(1)); if (S.off) { const e = h.startsWith('tb-') && S.byCode[h.slice(3)]; if (e) F.teq = e.id; return ['tho']; } if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] && h !== 'tho' ? h : mgr() ? 'tong-quan' : 'gio']; }
 let seq = 0;
 async function render(full) {
   if (!S.prof) return;
+  if (full && !navigator.onLine && !S.off) await loadCore().catch(() => { });
   const [r, arg] = route(), v = VIEWS[r], my = ++seq;
   const g = GRP[r] || r;
   $$('#nav a').forEach(a => a.toggleAttribute('aria-current', a.dataset.g === g));
   const main = $('#main');
-  if (full && v.load) { if (!main.dataset.r || main.dataset.r !== location.hash) main.innerHTML = '<p class="note pad">Đang tải…</p>'; try { await v.load(arg); } catch (e) { if (my === seq) main.innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; } }
+  if (full && v.load) { if (!main.dataset.r || main.dataset.r !== location.hash) main.innerHTML = '<p class="note pad">Đang tải…</p>'; try { await v.load(arg); } catch (e) { if (my !== seq) return; if (offline(e) && !S.off) { await loadCore().catch(() => { }); if (S.off) return render(true); } main.innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; } }
   if (my !== seq) return;
   const a = document.activeElement, aid = main.contains(a) ? a.id : null, ss = a?.selectionStart, se = a?.selectionEnd;
   const subs = (SUB[g] || []).filter(x => !x[2] || mgr() && !(ro() && x[0] === 'nguoi-dung'));
@@ -2053,7 +2088,10 @@ document.addEventListener('click', async ev => {
         await q(sb.from('tb_members').update(o).eq('id', id)); toast('Đã cập nhật'); break; }
       case 'co-save': await q(sb.from('tb_companies').update({ name: $('#coname-' + id).value.trim() }).eq('id', id)); await loadCore(); toast('Đã lưu tên công ty'); break;
       case 'co-add': { const n = $('#co-new').value.trim(); if (!n) { toast('Nhập tên công ty'); break; } await q(sb.from('tb_companies').insert({ name: n, sort: (V.cos?.length || 0) + 1 })); await loadCore(); render(true); break; }
-      case 'logout': await sb.auth.signOut(); location.reload(); break;
+      case 'net-retry': b.disabled = true; try { await loadCore(); if (S.off) toast('Vẫn chưa có mạng'); else { await render(true); await flushQueue(); } } finally { b.disabled = false; } break;
+      case 'q-retry': await flushQueue(); break;
+      case 'q-del': confirmBox('Bỏ mục chưa gửi này? Số liệu sẽ không được ghi vào hệ thống.', async () => { qSet(qGet().filter(x => x.k !== id)); drawNet(); }); break;
+      case 'logout': await sb.auth.signOut(); await snapDel(); location.reload(); break;
     }
   } catch (e) { toast(msg(e)); }
 });
@@ -2092,7 +2130,7 @@ async function start(session) {
   if (recovering) return;
   if (!session) { S.prof = null; loginView(); return; }
   S.user = session.user;
-  try { S.prof = await q(sb.from('tb_members').select('*').eq('id', S.user.id).maybeSingle()); } catch (e) { $('#main').innerHTML = `<p class="err pad">${esc(msg(e))}</p>`; return; }
+  try { if (!navigator.onLine) throw new Error('offline'); S.prof = await q(sb.from('tb_members').select('*').eq('id', S.user.id).maybeSingle()); } catch (e) { const s = offline(e) ? await snapGet() : null; if (s?.uid !== S.user.id) { $('#main').innerHTML = `<p class="err pad">${offline(e) ? 'Chưa có mạng và máy này chưa lưu dữ liệu. Hãy mở lại khi có sóng.' : esc(msg(e))}</p>`; return; } S.prof = s.prof; }
   $('#who').innerHTML = `<span>${esc(S.prof?.full_name || S.user.email)} · ${ROLE[S.prof?.role] || ''}</span><button data-act="logout">Đăng xuất</button>`;
   if (!S.prof || S.prof.role === 'cho_duyet') { S.prof = null; $('#main').innerHTML = '<div class="login"><h1>Tài khoản đang chờ duyệt</h1><p>Nhờ quản lý vào mục Người dùng để cấp quyền cho bạn, sau đó tải lại trang.</p></div>'; return; }
   document.body.classList.toggle('ro', ro());
@@ -2103,7 +2141,15 @@ async function start(session) {
   render(true);
 }
 if (!CFG.SUPABASE_KEY) $('#main').innerHTML = '<p class="err pad">Chưa cấu hình khóa Supabase trong config.js.</p>';
-else sb.auth.getSession().then(({ data }) => start(data.session));
-sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; S.prof = null; setTimeout(() => loginView('reset')); } else if (ev === 'SIGNED_OUT') { S.prof = null; loginView(); } });
+else boot();
+async function boot() {
+  // mất sóng: phiên đăng nhập có thể cần gia hạn mà không có mạng, nên dùng tài khoản đã lưu trên máy
+  const saved = async () => { const s = Object.keys(localStorage).some(k => /^sb-.*-auth-token$/.test(k)) ? await snapGet() : null; return s && { user: s.user }; };
+  let s = navigator.onLine ? null : await saved(), err = null;
+  if (!s) { const r = await sb.auth.getSession().catch(error => ({ error })); s = r.data?.session; err = r.error; if (!s && err && offline(err)) s = await saved(); }
+  start(s);
+}
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker', e));
+sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; S.prof = null; setTimeout(() => loginView('reset')); } else if (ev === 'SIGNED_OUT') { S.prof = null; snapDel(); drawNet(); loginView(); } });
 if (/type=recovery/.test(location.hash)) { recovering = true; loginView('reset'); }
 }

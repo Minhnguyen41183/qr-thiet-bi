@@ -3,15 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quản lý thiết bị thi công</title>
+<title>Quản lý Thiết bị</title>
 <meta name="description" content="Web quản lý thiết bị thi công: theo dõi bảo dưỡng định kỳ 250 giờ, kiểm định, bảo hiểm, chi phí sửa chữa, khai báo giờ máy hàng ngày, đánh giá hiệu quả và tem QR cho từng máy.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=48">
+<link rel="stylesheet" href="app.css?v=53">
+<meta name="theme-color" content="#17171b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 </head>
 <body>
 <header class="top no-print"><div class="wrap">
-  <a class="logo" href="#tong-quan"><i></i><span id="company">Thiết bị thi công</span></a>
+  <a class="logo" href="#tong-quan"><i></i><span id="company">Quản lý Thiết bị</span></a>
   <select id="cosel" class="cosel" aria-label="Chọn công ty" hidden></select>
   <span class="who" id="who"></span>
 </div>
@@ -24,6 +28,7 @@
   <a href="#excel" data-g="quan-tri" data-mgr><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2l.4 2.6h4l.4-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg><span>Quản trị</span></a>
 </nav>
 </header>
+<div id="net" class="wrap no-print" role="status" hidden></div>
 <main id="main" class="wrap"><p class="note pad">Đang tải…</p></main>
 <div id="ov" class="ov" hidden></div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -31,6 +36,6 @@
 <script src="config.js"></script>
 <script src="vendor/supabase-2.120.1.js"></script>
 <script src="vendor/qrcode-1.4.4.js"></script>
-<script src="app.js?v=52"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>
