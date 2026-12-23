@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Quản lý Thiết bị",
+  "short_name": "QL Thiết bị",
+  "description": "Nhập giờ máy, dầu và giờ bảo dưỡng; cảnh báo bảo dưỡng và tính định mức dầu cho từng công ty.",
+  "lang": "vi",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#17171b",
+  "theme_color": "#17171b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

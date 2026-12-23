@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý Thiết bị</title>
+<meta name="claude:search" content="App điện thoại quản lý thiết bị thi công cho nhiều công ty, bản xem thử với số liệu mẫu. Thợ nhập giờ máy, dầu và giờ bảo dưỡng; app cảnh báo bảo dưỡng, dự kiến lần tới và tính định mức dầu. Giao diện vàng đen, chữ to, dùng trên điện thoại.">
+<meta name="theme-color" content="#17171b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+<header><i class="mark"></i><b id="co">Quản lý Thiết bị</b><span id="who"></span></header>
+<div id="demo" hidden></div>
+<div id="net" role="status" hidden></div>
+<main id="main"><p class="note">Đang tải…</p></main>
+<nav id="nav" hidden></nav>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="config.js"></script>
+<script src="vendor/supabase-2.120.1.js"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
