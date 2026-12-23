@@ -1,5 +1,5 @@
 // Lưu sẵn giao diện để mở được app khi mất sóng. Dữ liệu Supabase KHÔNG đi qua đây (app.js tự lưu bản sao gần nhất).
-const C = 'qltb-1', HOME = new URL('./', self.location).href;
+const C = 'qltb-web-1', HOME = new URL('./', self.location).href;
 // các tệp mà trang index.html đang dùng (kể cả ?v=…), nên không cần sửa tệp này khi tăng số phiên bản
 const assets = html => [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g)].map(m => new URL(m[1], HOME)).filter(u => u.origin === self.location.origin).map(u => u.href);
 async function savePage(res) {
@@ -12,7 +12,7 @@ async function savePage(res) {
   for (const k of await c.keys()) if (!keep.has(k.url) && !/\/(vendor|logo|icons)\//.test(k.url)) await c.delete(k);
 }
 self.addEventListener('install', ev => { self.skipWaiting(); ev.waitUntil(fetch(HOME, { cache: 'reload' }).then(r => { if (!r.ok) throw new Error('Không tải được trang'); return savePage(r); })); });
-self.addEventListener('activate', ev => ev.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('qltb-') && k !== C) await caches.delete(k); await self.clients.claim(); })()));
+self.addEventListener('activate', ev => ev.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('qltb-web-') && k !== C) await caches.delete(k); await self.clients.claim(); })()));
 // ưu tiên bản trên mạng; mạng lỗi hoặc quá chậm thì dùng bản đã lưu
 async function netFirst(ev, key, onOk) {
   const c = await caches.open(C), old = await c.match(key);
