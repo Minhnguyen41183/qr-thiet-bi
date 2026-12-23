@@ -5,6 +5,7 @@ create table public.companies (
   id uuid primary key default gen_random_uuid(),
   name text not null check (length(btrim(name)) between 2 and 120),
   warn_before numeric not null default 25 check (warn_before >= 0),  -- báo trước bao nhiêu giờ (hoặc km × 10)
+  miss_days int not null default 1 check (miss_days between 1 and 7),  -- thiếu từ mấy ngày trong 7 ngày gần nhất thì cảnh báo
   created_at timestamptz not null default now()
 );
 create table public.members (
@@ -14,7 +15,8 @@ create table public.members (
   phone text,
   role text not null check (role in ('quan_ly', 'tho')),
   active boolean not null default true,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  unique (user_id, company_id)
 );
 create index on public.members (company_id);
 
@@ -37,6 +39,8 @@ create table public.machines (
   fuel_norm numeric check (fuel_norm > 0),                            -- định mức dầu: lít/giờ, xe tính km là lít/100 km
   start_date date not null default (now() at time zone 'Asia/Ho_Chi_Minh')::date,
   active boolean not null default true,
+  operator_id uuid,                                                   -- thợ phụ trách nhập số liệu
+  foreign key (operator_id, company_id) references public.members (user_id, company_id) on delete set null (operator_id),
   unique (id, company_id)
 );
 create unique index machines_code on public.machines (company_id, lower(btrim(code)));
@@ -143,7 +147,7 @@ end $$;
 
 revoke all on all tables in schema public from anon, authenticated;
 grant select on public.companies, public.members, public.machine_status to authenticated;
-grant update (name, warn_before) on public.companies to authenticated;
+grant update (name, warn_before, miss_days) on public.companies to authenticated;
 grant select, insert, update, delete on public.machines, public.logs, public.services to authenticated;
 grant all on all tables in schema public to service_role;
 revoke execute on all functions in schema public from public, anon, authenticated;

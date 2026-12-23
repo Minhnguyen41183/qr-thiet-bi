@@ -41,10 +41,10 @@ const demo = () => {
   const R = [['MX-01', 'Máy xúc Kobelco SK200', 'Máy đào', 'Cầu Bến Mới', 4120, 262, 8, 16.4, 15, 'h', 250], ['KN-02', 'Máy khoan cọc nhồi Bauer BG25', 'Máy khoan', 'Cầu Bến Mới', 9874, 232, 9, 31, 32, 'h', 250], ['ML-03', 'Lu rung Sakai SV520', 'Máy lu', 'Đường ven sông', 2310, 118, 6, 13.6, 12, 'h', 250], ['CX-04', 'Cẩu bánh xích 50 tấn', 'Cẩu', 'Đường ven sông', 6045, 64, 5, 11.2, null, 'h', 250], ['XT-05', 'Xe tải ben Howo', 'Ô tô tải', 'Đường ven sông', 48210, 1390, 95, 33, 35, 'km', 1500]];
   const machines = [], logs = [], services = [];
   R.forEach(([code, name, grp, site, cur, run, day, use, fuel_norm, unit, pm_interval], i) => { const id = 'm' + i, n = 14, per = unit === 'km' ? 100 : 1;
-    machines.push({ id, company_id: c, code, name, grp, site, unit, pm_interval, fuel_norm, start_meter: cur - day * 60, last_pm_meter: null, start_date: add(t, -60), active: true });
-    for (let k = n; k >= (i === 2 ? 0 : 1); k--) logs.push({ id: `l${i}-${k}`, machine_id: id, log_date: add(t, -k), meter: cur - day * (k - (i === 2 ? 0 : 1)), fuel: Math.round(day * use / per), state: 'hoat_dong', note: '', created_by: i % 2 ? 'u3' : 'u2' });
+    machines.push({ id, company_id: c, code, name, grp, site, unit, pm_interval, fuel_norm, start_meter: cur - day * 60, last_pm_meter: null, start_date: add(t, -60), active: true, operator_id: i % 2 ? 'u3' : 'u2' });
+    for (let k = n; k >= (i === 2 ? 0 : 1); k--) if (!(i === 3 && [1, 2, 5].includes(k)) && !(i === 1 && k === 3)) logs.push({ id: `l${i}-${k}`, machine_id: id, log_date: add(t, -k), meter: cur - day * (k - (i === 2 ? 0 : 1)), fuel: Math.round(day * use / per), state: 'hoat_dong', note: '', created_by: i % 2 ? 'u3' : 'u2' });
     services.push({ id: 's' + i, machine_id: id, done_date: add(t, -Math.max(1, Math.round(run / day))), meter: cur - run, note: '', created_by: 'u2' }); });
-  return { me: U[0], co: { id: c, name: 'Công ty Xây dựng Mẫu', warn_before: 25 }, machines, logs, services, members: U, status: [] };
+  return { me: U[0], co: { id: c, name: 'Công ty Xây dựng Mẫu', warn_before: 25, miss_days: 1 }, machines, logs, services, members: U, status: [] };
 };
 const DB = {}; if (DEMO) DB.d = demo();
 const LOCAL = {
@@ -95,8 +95,20 @@ function info(m) {
   const run = a && z ? z.meter - a.meter : 0, days = a && z ? diff(a.log_date, z.log_date) : 0, avg = run > 0 && days > 0 ? run / days : 0;
   // dầu cấp sau mốc đầu tới mốc cuối, chia cho giờ (km) chạy giữa hai mốc
   const F = a && z ? L.filter(l => l.log_date > a.log_date && l.log_date <= z.log_date) : [], fuel = F.reduce((t, l) => t + (+l.fuel || 0), 0), use = run > 0 && fuel > 0 ? fuel / run * (m.unit === 'km' ? 100 : 1) : null;
+  const gap = a && z ? days - F.length : 0;
   const warn = +S.co.warn_before * (m.unit === 'km' ? 10 : 1), reset = cur < pm;
-  return { cur, date: s.cur_date, pm, pmDate: s.pm_date, next, left, u, avg, run, fuel, use, fu: m.unit === 'km' ? 'lít/100 km' : 'lít/giờ', over: use && m.fuel_norm ? (use / m.fuel_norm - 1) * 100 : null, reset, lvl: reset || left <= 0 ? 'red' : left <= warn ? 'amb' : 'ok', eta: !reset && left > 0 && avg > 0 ? add(today(), Math.ceil(left / avg)) : null, pct: Math.min(100, Math.max(3, (cur - pm) / iv * 100)) };
+  return { gap, cur, date: s.cur_date, pm, pmDate: s.pm_date, next, left, u, avg, run, fuel, use, fu: m.unit === 'km' ? 'lít/100 km' : 'lít/giờ', over: use && m.fuel_norm ? (use / m.fuel_norm - 1) * 100 : null, reset, lvl: reset || left <= 0 ? 'red' : left <= warn ? 'amb' : 'ok', eta: !reset && left > 0 && avg > 0 ? add(today(), Math.ceil(left / avg)) : null, pct: Math.min(100, Math.max(3, (cur - pm) / iv * 100)) };
+}
+// ngày thiếu số liệu trong 7 ngày trước hôm nay; hôm nay chưa tính vì thợ có thể nhập cuối ngày
+const has = (id, d) => S.logs.some(l => l.machine_id === id && l.log_date === d);
+const missing = m => [7, 6, 5, 4, 3, 2, 1].map(k => add(today(), -k)).filter(d => d >= m.start_date && !has(m.id, d));
+// máy vẫn chạy nhưng 3 lần nhập gần nhất đều không có dầu
+const noFuel = m => { const L = S.logs.filter(l => l.machine_id === m.id && l.state === 'hoat_dong' && l.log_date >= add(today(), -14)).sort((a, b) => b.log_date.localeCompare(a.log_date)).slice(0, 3); return L.length === 3 && L.every(l => !+l.fuel); };
+// quản lý thấy mọi máy; thợ thấy máy mình phụ trách và máy chưa giao cho ai
+const lax = () => act().filter(m => mgr() || !m.operator_id || m.operator_id === UID).map(m => ({ m, d: missing(m), f: noFuel(m) })).filter(x => x.d.length >= (S.co.miss_days || 1) || x.f).sort((a, b) => b.d.length - a.d.length);
+function laxView() {
+  const L = lax(); if (!L.length) return '';
+  return `<h2>Nhập không đều</h2><div class="box" style="gap:0;padding-block:4px">${L.map(({ m, d, f }) => `<div class="li"><div><b>${esc(m.code)}</b>${d.length ? ` · <b class="red">thiếu ${d.length} ngày</b>` : ''}<br><span class="note">${mgr() ? `Phụ trách: ${m.operator_id ? esc(nameOf(m.operator_id)) : 'chưa giao'}` : esc(m.name)}${f ? '<br>Máy có chạy nhưng 3 lần nhập gần nhất không có dầu' : ''}</span></div>${d.map(x => `<a class="b s" href="#nhap" data-a="pick" data-id="${esc(m.id)}" data-d="${x}" aria-label="Nhập ${esc(m.code)} ngày ${fd(x)}">${fd(x).slice(0, 5)}</a>`).join('')}</div>`).join('')}</div><p class="note" style="margin-top:6px">Bấm vào ngày để nhập bù. Máy nghỉ thì chọn tình trạng Chờ việc.</p>`;
 }
 const stTxt = i => i.reset ? 'Đồng hồ nhỏ hơn mốc bảo dưỡng' : i.left <= 0 ? `Quá ${nf(-i.left)} ${i.u}` : `Còn ${nf(i.left)} ${i.u}`;
 const act = () => S.machines.filter(m => m.active);
@@ -114,19 +126,19 @@ const V = {
         <p class="note">Bảo dưỡng gần nhất: ${i.pmDate ? `${fd(i.pmDate)} ở ` : 'mốc ban đầu '}${nf(i.pm)} ${i.u}. Dầu 30 ngày: ${i.use ? `${nf(i.use)} ${i.fu}` : 'chưa đủ số liệu'}.</p>
         <div class="row" style="margin-top:14px"><a class="b y g" href="#nhap" data-a="pick" data-id="${esc(id)}">Nhập giờ, dầu</a><a class="b g" href="#bao-duong" data-a="pick" data-id="${esc(id)}">Khai báo bảo dưỡng</a>${mgr() ? `<button class="b" data-a="machine" data-id="${esc(id)}">Sửa máy</button>` : ''}</div>
         <h2>Nhật ký 60 ngày</h2><div class="list" style="gap:0">${H.map(h => `<div class="li"><div><b>${fd(h.d)}</b> · ${h.t === 'services' ? 'Đã bảo dưỡng' : esc(STATE[h.state])}<br><span class="note">${h.meter != null ? nf(h.meter) + ' ' + i.u : 'Không có số đồng hồ'}${h.fuel ? ` · ${nf(h.fuel)} lít dầu` : ''} · ${esc(nameOf(h.created_by))}${h.wait ? ' · chờ gửi' : ''}${h.note ? '<br>' + esc(h.note) : ''}</span></div>${!h.wait && (mgr() || h.created_by === S.me.user_id) ? `<button class="b s del" data-a="del" data-t="${h.t}" data-id="${esc(h.id)}">Xóa</button>` : ''}</div>`).join('') || '<p class="note">Chưa có số liệu.</p>'}</div>`; }
-    const L = act().map(m => [m, info(m)]).sort((a, b) => ({ red: 0, amb: 1, ok: 2 })[a[1].lvl] - ({ red: 0, amb: 1, ok: 2 })[b[1].lvl] || a[1].left - b[1].left), c = k => L.filter(x => x[1].lvl === k).length, no = L.filter(([m]) => !S.logs.some(l => l.machine_id === m.id && l.log_date === today())).length;
+    const L = act().map(m => [m, info(m)]).sort((a, b) => ({ red: 0, amb: 1, ok: 2 })[a[1].lvl] - ({ red: 0, amb: 1, ok: 2 })[b[1].lvl] || a[1].left - b[1].left), c = k => L.filter(x => x[1].lvl === k).length, no = lax().length;
     const f = FIND.toLowerCase(), R = L.filter(([m]) => !f || [m.code, m.name, m.site, m.grp].join(' ').toLowerCase().includes(f));
-    return `<h1>Bảo dưỡng</h1><div class="sum"><div><b class="num">${c('red')}</b><span>máy đến hạn</span></div><div><b class="num">${c('amb')}</b><span>máy sắp đến hạn</span></div><div><b class="num">${no}</b><span>máy chưa nhập giờ hôm nay</span></div></div>
-      ${S.machines.length ? `<label style="margin-bottom:12px">Tìm máy<input id="find" type="search" value="${esc(FIND)}" placeholder="Mã, tên hoặc công trường"></label><div class="list">${R.map(x => card(x[0])).join('') || '<p class="note">Không có máy phù hợp.</p>'}</div>` : `<div class="box"><p>Công ty chưa có máy nào.</p>${mgr() ? '<button class="b y" data-a="machine">Thêm máy đầu tiên</button>' : '<p class="note">Nhờ quản lý thêm máy.</p>'}</div>`}`;
+    return `<h1>Bảo dưỡng</h1><div class="sum"><div><b class="num">${c('red')}</b><span>máy đến hạn</span></div><div><b class="num">${c('amb')}</b><span>máy sắp đến hạn</span></div><div><b class="num">${no}</b><span>máy nhập không đều</span></div></div>
+      ${S.machines.length ? `${laxView()}<h2>Tất cả máy</h2><label style="margin-bottom:12px">Tìm máy<input id="find" type="search" value="${esc(FIND)}" placeholder="Mã, tên hoặc công trường"></label><div class="list">${R.map(x => card(x[0])).join('') || '<p class="note">Không có máy phù hợp.</p>'}</div>` : `<div class="box"><p>Công ty chưa có máy nào.</p>${mgr() ? '<button class="b y" data-a="machine">Thêm máy đầu tiên</button>' : '<p class="note">Nhờ quản lý thêm máy.</p>'}</div>`}`;
   },
   nhap() {
-    const o = S.logs.find(l => l.machine_id === M && l.log_date === (V.d || today())), m = by(M), i = m && info(m), miss = act().filter(m => !S.logs.some(l => l.machine_id === m.id && l.log_date === today()));
+    const o = S.logs.find(l => l.machine_id === M && l.log_date === (V.d || today())), m = by(M), i = m && info(m), miss = act().filter(m => !has(m.id, today()));
     return `<h1>Nhập giờ, dầu</h1><form id="f-log" style="margin-top:14px">${mSel(M)}<label>Ngày<input type="date" name="log_date" id="f-ngay" value="${V.d || today()}" max="${today()}" required></label>
       <label class="big">Số đồng hồ cuối ngày (${m?.unit === 'km' ? 'km' : 'giờ'})<input name="meter" id="f-gio" type="number" inputmode="decimal" step="any" min="0" value="${esc(o?.meter ?? '')}"><small>${i ? `Lần gần nhất: ${nf(i.cur)}${i.date ? ` ngày ${fd(i.date)}` : ''}` : 'Chọn máy để xem số lần trước'}</small></label>
       <label class="big">Dầu cấp trong ngày (lít)<input name="fuel" id="f-dau" type="number" inputmode="decimal" step="any" min="0" value="${esc(o?.fuel ?? '')}"><small>Cộng tất cả các lần cấp trong ngày</small></label>
       <label>Tình trạng<select name="state" id="f-tt">${Object.entries(STATE).map(([k, v]) => `<option value="${k}" ${o?.state === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Ghi chú<textarea name="note" id="f-gc">${esc(o?.note)}</textarea></label><p class="err"></p><button class="b y">${o ? 'Lưu lại số đã nhập' : 'Lưu'}</button></form>
-      <h2>Chưa nhập hôm nay</h2><div class="row">${miss.map(m => `<button class="b s" data-a="pick" data-id="${esc(m.id)}">${esc(m.code)}</button>`).join('') || '<p class="note">Tất cả máy đã có số hôm nay.</p>'}</div>`;
+      <h2>Chưa nhập hôm nay</h2><div class="row">${miss.map(m => `<button class="b s" data-a="pick" data-id="${esc(m.id)}">${esc(m.code)}</button>`).join('') || '<p class="note">Tất cả máy đã có số hôm nay.</p>'}</div>${laxView()}`;
   },
   'bao-duong'() {
     const m = by(M), i = m && info(m);
@@ -138,14 +150,14 @@ const V = {
   'dinh-muc'() {
     const L = act().map(m => [m, info(m)]).sort((a, b) => (b[1].over ?? -999) - (a[1].over ?? -999));
     return `<h1>Định mức dầu</h1><p class="note" style="margin:6px 0 14px">Tính từ số đồng hồ và lượng dầu cấp trong 30 ngày gần nhất.</p><div class="list">${L.map(([m, i]) => `<div class="box" style="gap:6px"><div class="row"><b class="g">${esc(m.code)} · ${esc(m.name)}</b><span class="st ${i.over == null ? '' : i.over > 10 ? 'red' : i.over > 0 ? 'amb' : 'ok'}">${i.over == null ? '' : i.over > 0 ? `Vượt ${nf(i.over, 0)}%` : `Trong định mức`}</span></div>
-      <p><b class="num" style="font-size:28px">${i.use ? nf(i.use) : 'Chưa đủ số liệu'}</b> ${i.use ? i.fu : ''}</p><p class="note">Định mức: ${m.fuel_norm ? `${nf(m.fuel_norm)} ${i.fu}` : 'chưa đặt'}${i.use ? ` · ${nf(i.fuel)} lít cho ${nf(i.run)} ${i.u}` : ''}</p>${mgr() ? `<div><button class="b s" data-a="machine" data-id="${esc(m.id)}">Đặt định mức</button></div>` : ''}</div>`).join('') || '<p>Chưa có máy.</p>'}</div>`;
+      <p><b class="num" style="font-size:28px">${i.use ? nf(i.use) : 'Chưa đủ số liệu'}</b> ${i.use ? i.fu : ''}</p><p class="note">Định mức: ${m.fuel_norm ? `${nf(m.fuel_norm)} ${i.fu}` : 'chưa đặt'}${i.use ? ` · ${nf(i.fuel)} lít cho ${nf(i.run)} ${i.u}` : ''}</p>${i.gap > 0 ? `<p class="note amb">Thiếu ${i.gap} ngày số liệu, mức dầu có thể chưa đúng.</p>` : ''}${mgr() ? `<div><button class="b s" data-a="machine" data-id="${esc(m.id)}">Đặt định mức</button></div>` : ''}</div>`).join('') || '<p>Chưa có máy.</p>'}</div>`;
   },
   'cong-ty'() {
     const W = S.members.filter(x => x.role === 'tho'), O = S.machines;
     return `<h1>${esc(S.co.name)}</h1><p class="note">${esc(S.me.full_name)} · ${mgr() ? 'Quản lý' : 'Thợ vận hành'}</p>${mgr() ? `
       <h2>Thợ vận hành</h2>${W.map(w => `<div class="li"><div><b>${esc(w.full_name)}</b>${w.active ? '' : ' · <span class="red">đã khóa</span>'}<br><span class="note">${esc(w.phone)}</span></div><button class="b s" data-a="pass" data-id="${esc(w.user_id)}">Đổi mật khẩu</button><button class="b s" data-a="lock" data-id="${esc(w.user_id)}">${w.active ? 'Khóa' : 'Mở khóa'}</button><button class="b s del" data-a="rmw" data-id="${esc(w.user_id)}">Xóa</button></div>`).join('') || '<p class="note">Chưa có thợ nào.</p>'}<p style="margin-top:12px"><button class="b y" data-a="worker">Tạo tài khoản thợ</button></p>
       <h2>Máy</h2>${O.map(m => `<div class="li"><div><b>${esc(m.code)}</b> · ${esc(m.name)}${m.active ? '' : ' · <span class="note">ngừng dùng</span>'}</div><button class="b s" data-a="machine" data-id="${esc(m.id)}">Sửa</button></div>`).join('')}<p style="margin-top:12px"><button class="b y" data-a="machine">Thêm máy</button></p>
-      <h2>Cài đặt</h2><form id="f-co"><label>Tên công ty<input name="name" id="c-ten" value="${esc(S.co.name)}" minlength="2" maxlength="120" required></label><label>Cảnh báo trước (giờ)<input name="warn_before" id="c-bao" type="number" min="0" step="any" value="${esc(S.co.warn_before)}" required><small>Xe tính km cảnh báo trước số này nhân 10</small></label><p class="err"></p><button class="b y">Lưu cài đặt</button></form>` : ''}
+      <h2>Cài đặt</h2><form id="f-co"><label>Tên công ty<input name="name" id="c-ten" value="${esc(S.co.name)}" minlength="2" maxlength="120" required></label><label>Cảnh báo trước (giờ)<input name="warn_before" id="c-bao" type="number" min="0" step="any" value="${esc(S.co.warn_before)}" required><small>Xe tính km cảnh báo trước số này nhân 10</small></label><label>Cảnh báo nhập không đều khi thiếu từ (ngày)<input name="miss_days" id="c-thieu" type="number" min="1" max="7" step="1" value="${esc(S.co.miss_days || 1)}" required><small>Tính trong 7 ngày trước hôm nay</small></label><p class="err"></p><button class="b y">Lưu cài đặt</button></form>` : ''}
       <h2>Tài khoản</h2><div class="row"><button class="b" data-a="logout">Đăng xuất</button><button class="b del" data-a="rmme">Xóa tài khoản</button></div>`;
   },
 };
@@ -158,7 +170,8 @@ function draw() {
   $('#main').innerHTML = V[r](a);
   if (DEMO) { $('#demo').hidden = false; $('#demo').innerHTML = `<span>Bản xem thử, số liệu mẫu, không lưu lại.</span><span class="seg"><button data-a="as" data-id="u1" aria-pressed="${mgr()}">Quản lý</button><button data-a="as" data-id="u2" aria-pressed="${!mgr()}">Thợ</button></span>`; }
 }
-addEventListener('hashchange', () => { V.d = null; draw(); scrollTo(0, 0); });
+let DAY = null; // ngày cần nhập bù khi chuyển sang trang Nhập giờ
+addEventListener('hashchange', () => { V.d = DAY; DAY = null; draw(); scrollTo(0, 0); });
 const again = async () => { await load(); draw(); };
 
 // ---------- hộp nhập ----------
@@ -173,14 +186,15 @@ function machine(id) {
   dlg(id ? `Sửa máy ${m.code}` : 'Thêm máy', `<div class="two">${inp('code', 'Mã máy', m.code, 'required maxlength="40"')}${inp('name', 'Tên máy', m.name, 'required maxlength="160"')}${inp('grp', 'Nhóm máy', m.grp)}${inp('site', 'Công trường', m.site)}
     <label>Đồng hồ tính theo<select name="unit" id="d-unit"><option value="h">Giờ</option><option value="km" ${m.unit === 'km' ? 'selected' : ''}>Km</option></select></label>${inp('pm_interval', 'Chu kỳ bảo dưỡng', m.pm_interval, 'type="number" min="1" step="any" required')}
     ${inp('fuel_norm', 'Định mức dầu (lít/giờ hoặc lít/100 km)', m.fuel_norm, 'type="number" min="0.01" step="any"')}${inp('start_meter', 'Số đồng hồ khi bắt đầu dùng app', m.start_meter, 'type="number" min="0" step="any" required')}${inp('last_pm_meter', 'Số đồng hồ lần bảo dưỡng gần nhất', m.last_pm_meter, 'type="number" min="0" step="any"')}</div>
+    <label>Thợ phụ trách nhập số liệu<select name="operator_id" id="d-op"><option value="">Chưa giao</option>${S.members.filter(x => x.active || x.user_id === m.operator_id).map(x => `<option value="${esc(x.user_id)}" ${x.user_id === m.operator_id ? 'selected' : ''}>${esc(x.full_name)}</option>`).join('')}</select></label>
     <label style="display:flex;align-items:center"><input type="checkbox" name="active" id="d-active" style="width:24px;min-height:24px" ${m.active ? 'checked' : ''}> Đang sử dụng</label>`, 'Lưu', async v => {
-    const o = { code: v.code.trim(), name: v.name.trim(), grp: v.grp.trim() || null, site: v.site.trim() || null, unit: v.unit, pm_interval: +v.pm_interval, fuel_norm: num(v.fuel_norm), start_meter: +v.start_meter, last_pm_meter: num(v.last_pm_meter), active: !!v.active };
+    const o = { code: v.code.trim(), name: v.name.trim(), grp: v.grp.trim() || null, site: v.site.trim() || null, unit: v.unit, pm_interval: +v.pm_interval, fuel_norm: num(v.fuel_norm), start_meter: +v.start_meter, last_pm_meter: num(v.last_pm_meter), active: !!v.active, operator_id: v.operator_id || null };
     if (id) await api.upd('machines', id, o); else await api.put('machines', o); toast('Đã lưu máy'); await again();
   }, id ? `<button type="button" class="b del" data-a="rmm" data-id="${esc(id)}">Xóa máy và toàn bộ số liệu</button>` : '');
 }
 const ask = (t, body, btn, fn) => dlg(t, `<p>${body}</p>`, btn, fn);
 const ACT = {
-  close: () => $('#dlg').close(), machine: b => machine(b.dataset.id), pick(b) { M = b.dataset.id; V.d = null; if (b.tagName === 'BUTTON') { draw(); scrollTo(0, 0); $('#f-gio')?.focus(); } },
+  close: () => $('#dlg').close(), machine: b => machine(b.dataset.id), pick(b) { M = b.dataset.id; const d = b.dataset.d || null, here = b.tagName === 'BUTTON' || location.hash === b.hash; V.d = d; DAY = here ? null : d; if (here) { draw(); scrollTo(0, 0); $('#f-gio')?.focus(); } },
   retry: async () => { await load(); draw(); if (OFF) toast('Vẫn chưa có mạng'); else flush(); }, flush, drop: b => ask('Bỏ mục chưa gửi?', 'Số liệu này sẽ không được ghi vào hệ thống.', 'Bỏ mục này', async () => { LS.set(QK, queue().filter(x => x.k !== b.dataset.id)); await again(); }),
   del: b => ask('Xóa dòng này?', 'Không khôi phục được sau khi xóa.', 'Xóa', async () => { await api.del(b.dataset.t, b.dataset.id); await again(); }),
   rmm: b => { const m = by(b.dataset.id); dlg(`Xóa máy ${m.code}?`, `<p>Toàn bộ giờ, dầu và bảo dưỡng của máy sẽ mất. Nếu chỉ ngừng dùng, hãy bỏ chọn "Đang sử dụng".</p>${inp('c', 'Gõ mã máy để xác nhận', '', 'required')}`, 'Xóa máy', async v => { if (v.c.trim() !== m.code) throw new Error('Mã máy chưa đúng'); await api.del('machines', m.id); location.hash = 'may'; await again(); }); },
@@ -207,7 +221,7 @@ function check(id, d, v) {
 const FORM = {
   async 'f-log'(v) { const meter = num(v.meter), fuel = num(v.fuel); if (v.state === 'hoat_dong' && meter == null) throw new Error('Nhập số đồng hồ cuối ngày'); check(v.machine_id, v.log_date, meter); await save('logs', { machine_id: v.machine_id, log_date: v.log_date, meter, fuel, state: v.state, note: v.note.trim() || null, created_by: UID, updated_at: new Date().toISOString() }, 'machine_id,log_date'); M = ''; V.d = null; await again(); },
   async 'f-pm'(v) { const meter = +v.meter; check(v.machine_id, v.done_date, meter); await save('services', { id: uuid(), machine_id: v.machine_id, done_date: v.done_date, meter, note: v.note.trim() || null, created_by: UID }); location.hash = 'may-' + v.machine_id; await again(); },
-  async 'f-co'(v) { await api.upd('companies', S.co.id, { name: v.name.trim(), warn_before: +v.warn_before }); toast('Đã lưu cài đặt'); await again(); },
+  async 'f-co'(v) { await api.upd('companies', S.co.id, { name: v.name.trim(), warn_before: +v.warn_before, miss_days: +v.miss_days }); toast('Đã lưu cài đặt'); await again(); },
 };
 document.addEventListener('submit', async ev => { const f = ev.target; if (!FORM[f.id]) return; ev.preventDefault(); const b = $('.b.y', f), er = $('.err', f); b.disabled = true; er.textContent = ''; try { await FORM[f.id](Object.fromEntries(new FormData(f))); } catch (e) { er.textContent = viErr(e); b.disabled = false; } });
 
