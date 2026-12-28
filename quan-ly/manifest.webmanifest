@@ -1,14 +1,14 @@
 {
   "id": "./",
-  "name": "Quản lý Thiết bị",
+  "name": "Quản lý Thiết bị · FECON IC",
   "short_name": "QL Thiết bị",
-  "description": "Nhập giờ máy, kiểm tra trước ca, theo dõi bảo dưỡng và sửa chữa thiết bị thi công.",
+  "description": "Quản lý thiết bị thi công Công ty CP Xây dựng Hạ tầng FECON: giờ máy tuần/ngày, bảo dưỡng C1/C2, kho vật tư theo dự án, kiểm định và báo cáo.",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#17171b",
-  "theme_color": "#17171b",
+  "background_color": "#0F2D52",
+  "theme_color": "#0F2D52",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
