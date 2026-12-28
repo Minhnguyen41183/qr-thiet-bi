@@ -1107,6 +1107,7 @@ function drawML() {
   const bySite = ML_STKS !== null && !!ML_SITE;
   const th = $('#ml-th-stock'); if (th) th.textContent = bySite ? `Tồn tại ${ML_SITE}` : 'Tồn kho toàn Cty';
   tb.innerHTML = ML.map((l, i) => {
+    if (l.free || (!l.part && !MLP.length)) return `<tr><td><input data-ml="${i}|name" value="${esc(l.name || '')}" placeholder="Tên vật tư" ${ro ? 'disabled' : ''} style="min-width:14em">${l.code ? `<div class="note">${esc(l.code)}</div>` : ''}</td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty ?? '')}" ${ro ? 'disabled' : ''} style="width:6em"> <input data-ml="${i}|unit" value="${esc(l.unit || '')}" placeholder="ĐVT" ${ro ? 'disabled' : ''} style="width:4.5em"></td><td class="n"><span class="note">Chưa có trong kho</span></td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
     const p = MLP.find(x => x.id === l.part);
     const sQty = p && bySite ? siteOnHand(p.id, ML_SITE, ML_STKS) : null;
     const avail = p ? (bySite ? sQty : +p.on_hand) : 0;
@@ -1114,7 +1115,7 @@ function drawML() {
     const short = p && need > avail;
     return `<tr><td><select data-ml="${i}|part" ${ro ? 'disabled' : ''}><option value="">Chọn vật tư…</option>${MLP.map(x => { const sq = bySite ? siteOnHand(x.id, ML_SITE, ML_STKS) : +x.on_hand; return `<option value="${x.id}" ${x.id === l.part ? 'selected' : ''}>${esc((x.code ? x.code + ' · ' : '') + x.name)} (tồn ${nf(sq, 1)} ${esc(x.unit)})</option>`; }).join('')}</select></td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty)}" ${ro ? 'disabled' : ''} style="width:7em"></td><td class="n">${p ? `<span class="${short ? 'tred' : ''}"><b>${nf(avail, 1)}</b> ${esc(p.unit)}</span>${short ? '<div class="note tred">Thiếu kho dự án</div>' : bySite && +p.on_hand !== avail ? `<div class="note">Tổng Cty: ${nf(p.on_hand, 1)}</div>` : ''}` : ''}</td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
   }).join('');
-  const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)), n = ML.filter(l => l.part).length;
+  const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)), n = ML.filter(l => l.part || String(l.name || '').trim()).length;
   const src = ML.some(l => l.kit) ? ', tự điền theo định mức C1/C2' : ML.some(l => l.sug) ? ', gợi ý theo lần BD trước' : '';
   $('#ml-sum').textContent = n ? `(${n} loại${mgr() ? ', ' + vnd(val) : ''}${src})` : '';
 }
@@ -2357,11 +2358,11 @@ async function openMaint(eqId, id) {
   const oldMoves = id ? await q(sb.from('tb_stock_moves').select(ML_STKS !== null ? 'part_id,qty,site' : 'part_id,qty').eq('maint_id', id)).catch(() => []) : [];
   const defSite = oldMoves[0]?.site || S.byId[m.equipment_id]?.site || '';
   ML_SITE = defSite;
-  ML = oldMoves.map(x => ({ part: x.part_id, qty: -x.qty, had: -x.qty }));
+  ML = [...oldMoves.map(x => ({ part: x.part_id, qty: -x.qty, had: -x.qty })), ...(m.parts || []).map(x => ({ name: x.name, code: x.code || '', unit: x.unit || '', qty: x.qty, free: 1 }))];
   const extra = m.note ?? (id && !(m.done_tasks || []).length ? m.items : '');
   modal(id ? 'Sửa bảo dưỡng' : 'Ghi bảo dưỡng định kỳ (C1 / C2)', `<div class="grid2">${eqSel(m.equipment_id, true)}${fld('done_date', 'Ngày thực hiện', m.done_date, 'date', 'required')}${fld('meter', 'Đồng hồ lúc bảo dưỡng *', m.meter, 'number', 'required')}${sel('cap', 'Cấp bảo dưỡng *', [['C1', 'C1 · Thay dầu động cơ'], ['C2', 'C2 · Thay dầu + lọc']], m.cap || 'C1')}${pjOn() ? pjSel('site', 'Dự án xuất kho vật tư', defSite) : fld('site', 'Dự án xuất kho vật tư', defSite)}${mgr() ? fld('cost', 'Chi phí (đ, để trống tự tính từ vật tư)', m.cost, 'number') : ''}${fld('done_by', 'Người thực hiện', m.done_by)}</div>
-    <h3 style="margin:14px 0 4px">Vật tư tự xuất kho dự án <span class="note" id="ml-sum"></span></h3>
-    <p class="note" id="ml-hint">Hệ thống tự điền vật tư theo định mức C1/C2 của máy và trừ vào kho dự án đã chọn khi bấm Lưu.</p>
+    <h3 style="margin:14px 0 4px">Vật tư bảo dưỡng <span class="note" id="ml-sum"></span></h3>
+    <p class="note" id="ml-hint">Chọn máy và cấp C1/C2, vật tư theo định mức của máy tự hiện ra, chỉ cần sửa số lượng. Vật tư có trong kho dự án sẽ được trừ kho khi bấm Lưu; vật tư chưa có trong kho vẫn được ghi vào phiếu.</p>
     <p class="note" id="ml-miss"></p>
     <div class="scroll"><table class="lines" id="ml"><thead><tr><th>Vật tư</th><th>Số lượng</th><th id="ml-th-stock" class="n">Tồn dự án</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="ml-add">Thêm vật tư</button></div>
@@ -2371,16 +2372,16 @@ async function openMaint(eqId, id) {
       const done = $$('#pm-list input:checked').map(x => x.value), names = (S.tasks || []).filter(t => done.includes(t.id)).map(t => t.task);
       const cap = v.cap || 'C1', level = cap === 'C2' ? 500 : 250, site = String(v.site || S.byId[v.equipment_id]?.site || '').trim();
       const o = { equipment_id: v.equipment_id, done_date: v.done_date, meter: +v.meter, level, cap, done_by: v.done_by || null, note: v.note || null, done_tasks: done, items: [...names, v.note || capTxt(cap)].filter(Boolean).join('; ') };
-      const lines = ML.filter(l => l.part && +l.qty > 0), canStock = !id || mgr();
+      let lines = ML.filter(l => l.part && +l.qty > 0); const canStock = !id || mgr();
+      const free = ML.filter(l => !l.part && String(l.name || '').trim() && +l.qty > 0).map(l => ({ name: String(l.name).trim(), code: l.code || null, qty: +l.qty, unit: l.unit || null }));
       if (canStock) {
+        // vật tư không đủ tồn kho: không chặn lưu phiếu, chỉ ghi vào phiếu và không trừ kho
         const bySite = ML_STKS !== null && !!site;
-        for (const l of lines) {
-          const p = MLP.find(x => x.id === l.part), had = l.had || 0;
-          if (!p) continue;
-          const avail = bySite ? siteOnHand(p.id, site, ML_STKS) : +p.on_hand;
-          if (+l.qty - had > avail) throw new Error(`${p.name}: ${bySite ? `kho dự án "${site}"` : 'kho'} chỉ còn ${nf(avail, 1)} ${p.unit} (cần xuất ${nf(+l.qty - had, 1)})`);
-        }
+        lines = lines.filter(l => { const p = MLP.find(x => x.id === l.part); if (!p) return false; const avail = bySite ? siteOnHand(p.id, site, ML_STKS) : +p.on_hand; if (+l.qty - (l.had || 0) <= avail) return true; free.push({ name: p.name, code: p.code || null, qty: +l.qty, unit: p.unit || null, short: 1 }); return false; });
       }
+      o.parts = free.length ? free : null;
+      const ptxt = [...lines.map(l => { const p = MLP.find(x => x.id === l.part); return `${p?.name || ''} × ${nf(+l.qty, 1)} ${p?.unit || ''}`.trim(); }), ...free.map(x => `${x.name} × ${nf(x.qty, 1)} ${x.unit || ''}`.trim())];
+      if (ptxt.length) o.items = [o.items, 'Vật tư: ' + ptxt.join(', ')].filter(Boolean).join('; ');
       const stockVal = sum(lines, l => +l.qty * (+MLP.find(x => x.id === l.part)?.unit_price || 0));
       if (mgr()) o.cost = v.cost === '' && stockVal ? stockVal : nn(v.cost) || 0;
       let mid = id; if (id) await q(sb.from('tb_maintenance').update(o).eq('id', id)); else mid = (await q(sb.from('tb_maintenance').insert(o).select('id').single())).id;
@@ -2396,18 +2397,18 @@ async function openMaint(eqId, id) {
   const draw = async (reload) => {
     const eid = $('#mf-equipment_id').value, e = S.byId[eid], meter = +$('#mf-meter').value || 0, cap = $('#mf-cap').value || 'C1', L = cap === 'C2' ? 500 : 250;
     ML_SITE = $('#mf-site')?.value || e?.site || '';
-    if (reload) hist = await q(sb.from('tb_maintenance').select('id,meter,level,cap,done_tasks').eq('equipment_id', eid).order('meter', { ascending: false }).limit(200));
+    if (reload) hist = await q(sb.from('tb_maintenance').select('id,meter,level,cap,done_tasks,parts').eq('equipment_id', eid).order('meter', { ascending: false }).limit(200));
     const missEl = $('#ml-miss');
-    if (!id && !ML.some(l => l.touched)) {
+    if (!id && !ML.some(l => l.touched && !l.extra)) {
       const kit = (S.kitsBy?.[eid] || []).filter(k => +k.qty > 0 && (isOil(k) || String(k.levels || 'C2').includes(cap)));
-      ML = []; const miss = [];
+      const ex = ML.filter(l => l.extra); ML = [];
       if (kit.length) {
-        for (const k of kit) { const p = matchKitPart(k, MLP); if (p) ML.push({ part: p.id, qty: +k.qty, kit: 1 }); else miss.push(`${k.part_name}${k.part_code ? ' (' + k.part_code + ')' : ''} × ${nf(k.qty, 1)} ${k.unit || ''}`); }
+        for (const k of kit) { const p = matchKitPart(k, MLP); ML.push(p ? { part: p.id, qty: +k.qty, kit: 1 } : { name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: +k.qty, kit: 1, free: 1 }); }
       } else {
         const prev = hist.find(h => (h.cap || (+h.level >= 500 ? 'C2' : 'C1')) === cap);
-        if (prev) ML = (await q(sb.from('tb_stock_moves').select('part_id,qty').eq('maint_id', prev.id)).catch(() => [])).map(x => ({ part: x.part_id, qty: -x.qty, sug: 1 }));
+        if (prev) ML = [...(await q(sb.from('tb_stock_moves').select('part_id,qty').eq('maint_id', prev.id)).catch(() => [])).map(x => ({ part: x.part_id, qty: -x.qty, sug: 1 })), ...(prev.parts || []).map(x => ({ name: x.name, code: x.code || '', unit: x.unit || '', qty: x.qty, sug: 1, free: 1 }))];
       }
-      if (missEl) missEl.innerHTML = miss.length ? `<span class="pill amb">Định mức ${cap} chưa khớp mã kho (${miss.length}):</span> ${esc(miss.join('; '))}` : '';
+      ML.push(...ex); if (missEl) missEl.innerHTML = !kit.length && !ML.length ? `<span class="pill amb">Máy này chưa có định mức vật tư ${cap}.</span> Bấm Thêm vật tư để ghi, lần sau sẽ tự gợi ý theo phiếu này. Nên khai định mức ở trang Định mức vật tư.` : '';
       drawML();
     } else {
       if (missEl) missEl.innerHTML = '';
@@ -2423,7 +2424,7 @@ async function openMaint(eqId, id) {
   };
   const cnt = () => { const n = $$('#pm-list input:checked').length; $('#pm-cnt').textContent = `(${n} việc được chọn)`; };
   $('#pm-list').addEventListener('change', cnt);
-  $('#mf-cap').addEventListener('change', () => { usePre = false; draw(false); });
+  $('#mf-cap').addEventListener('change', () => { usePre = false; ML.forEach(l => { if (!l.extra) l.touched = 0; }); draw(false); });
   $('#mf-site')?.addEventListener('change', () => { ML_SITE = $('#mf-site')?.value || ''; drawML(); });
   $('#mf-meter').addEventListener('change', () => draw(false));
   $('#mf-equipment_id').addEventListener('change', () => { const e2 = S.byId[$('#mf-equipment_id').value], f = info(e2); if (!id) { $('#mf-meter').value = Math.round(f.cur); $('#mf-cap').value = f.pm.cap; const stEl = $('#mf-site'); if (stEl && e2?.site) stEl.value = e2.site; ML = []; } usePre = false; draw(true); });
@@ -2546,7 +2547,7 @@ document.addEventListener('input', ev => {
     if (k === 'cat') DL[i].catSet = true;
     $('#dl-sum') && ($('#dl-sum').textContent = `${DL.length} dòng` + (mgr() && $('[data-d2$="|price"]') ? ` · tổng ${vnd(sum(DL, l => (+l.qty || 0) * (+l.price || 0)))}` : '')); }
   if (t.dataset.sm) { const [i, k] = t.dataset.sm.split('|'); SM[i][k] = t.value; if (k === 'name' && !SM[i].unitSet) { const g = guessCat(t.value); SM[i].cat = g.cat; } const st = $('#sm-st-' + i); if (st) st.innerHTML = smStat(SM[i]); }
-  if (t.dataset.ml) { const [i, k] = t.dataset.ml.split('|'); ML[i][k] = t.value; ML[i].touched = 1; if (k === 'part') drawML(); else { const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)); $('#ml-sum').textContent = `(${ML.filter(l => l.part).length} loại${mgr() ? ', ' + vnd(val) : ''})`; } }
+  if (t.dataset.ml) { const [i, k] = t.dataset.ml.split('|'); ML[i][k] = t.value; ML[i].touched = 1; if (k === 'part') drawML(); else { const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)); $('#ml-sum').textContent = `(${ML.filter(l => l.part || String(l.name || '').trim()).length} loại${mgr() && val ? ', ' + vnd(val) : ''})`; } }
   if (t.dataset.kl) { const [i, k] = t.dataset.kl.split('|'); KL[i][k] = t.value; }
   if (t.dataset.l) { const [i, k] = t.dataset.l.split('|'); RL[i][k] = t.value; const el = $('#lt-' + i); if (el) el.textContent = vnd((+RL[i].qty || 0) * (+RL[i].unit_price || 0)); lineTotal(); }
 });
@@ -2645,7 +2646,7 @@ document.addEventListener('click', async ev => {
       case 'tr-cancel': confirmBox('Hủy kế hoạch điều chuyển này?', async () => { await q(sb.from('tb_transfers').update({ status: 'huy' }).eq('id', id)); await loadCore(); }); break;
       case 'approve': await openApprove(id); break;
       case 'pend-list': F.rs = 'appr'; F.from = addD(today(), -730); break;
-      case 'ml-add': ML.push({ qty: '' }); drawML(); break;
+      case 'ml-add': ML.push(MLP.length ? { qty: '', extra: 1 } : { name: '', qty: '', free: 1, extra: 1 }); drawML(); break;
       case 'ml-rm': ML.splice(+k, 1); drawML(); break;
       case 'dl-add': DL.push({ qty: '' }); drawDL(); $$('#dl tbody tr').pop()?.querySelector('input')?.focus(); break;
       case 'dl-rm': DL.splice(+k, 1); if (!DL.length) DL.push({ qty: '' }); drawDL(); break;
