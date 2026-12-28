@@ -1,5 +1,5 @@
 // Lưu sẵn giao diện để mở được app khi mất sóng. Dữ liệu Supabase KHÔNG đi qua đây (app.js tự lưu bản sao gần nhất).
-const C = 'qltb-web-2', HOME = new URL('./', self.location).href;
+const C = 'qltb-web-3', HOME = new URL('./', self.location).href;
 // các tệp mà trang index.html đang dùng (kể cả ?v=…), nên không cần sửa tệp này khi tăng số phiên bản
 const assets = html => [...html.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)="([^"]+)"/g)].map(m => new URL(m[1], HOME)).filter(u => u.origin === self.location.origin).map(u => u.href);
 async function savePage(res) {
@@ -16,7 +16,7 @@ self.addEventListener('activate', ev => ev.waitUntil((async () => { for (const k
 // ưu tiên bản trên mạng; mạng lỗi hoặc quá chậm thì dùng bản đã lưu
 async function netFirst(ev, key, onOk, noCache) {
   const c = await caches.open(C), old = await c.match(key);
-  const net = fetch(noCache ? new Request(ev.request, { cache: 'no-cache' }) : ev.request).then(r => { if (r.ok) ev.waitUntil(onOk(r.clone(), c).catch(() => { })); return r; });
+  const net = fetch(noCache ? key : ev.request, noCache ? { cache: 'no-cache' } : undefined).then(r => { if (r.ok) ev.waitUntil(onOk(r.clone(), c).catch(() => { })); return r; });
   if (!old) return net;
   ev.waitUntil(net.catch(() => { }));
   return Promise.race([net.then(r => r.ok ? r : old, () => old), new Promise(ok => setTimeout(() => ok(old), 5000))]);
