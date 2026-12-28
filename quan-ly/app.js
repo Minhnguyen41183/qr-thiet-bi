@@ -1675,22 +1675,43 @@ VIEWS['tem-qr'] = {
 const XS = {
   ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Dự án, công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['value', 'Nguyên giá (đ)'], ['buy_date', 'Ngày đưa vào sử dụng'], ['life_years', 'Thời gian khấu hao (năm)'], ['rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)'], ['note', 'Ghi chú']],
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
-  BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (giờ)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
+  BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (C1/C2)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
   SuaChua: [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['site', 'Công trường, dự án'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']],
   NhapXuatKho: [['code', 'Số phiếu'], ['doc_date', 'Ngày'], ['kind', 'Loại (N/X)'], ['partner', 'Bên giao, người nhận'], ['site', 'Công trường'], ['part_code', 'Mã hàng'], ['part_name', 'Tên hàng'], ['category', 'Loại hàng'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['unit_price', 'Đơn giá'], ['eq', 'Mã TB nhận (khi xuất)'], ['note', 'Ghi chú']],
 };
 const EX = {
-  ThietBi: [['DX-01', 'Máy đào bánh xích', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, '']],
-  GioHoatDong: [['DX-01', '19/12/2026', 12508, 'L', 140, '']],
-  BaoDuong: [['DX-01', '15/12/2026', 12250, 250, 'Thay dầu động cơ, lọc dầu, lọc nhiên liệu', 3500000, 'Tổ sửa chữa']],
-  KiemDinh_BaoHiem: [['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000]],
-  SuaChua: [['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Bơm thủy lực chính', '708-2L-00300', 1, 'cái', 85000000, 5000000, 'Xưởng công ty', 3, ''], ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Dầu thủy lực', 'HO46', 200, 'lít', 65000, '', '', '', ''], ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Lọc dầu hồi thủy lực', '207-60-71182', 2, 'cái', 1350000, '', '', '', ''], ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Gioăng phớt bơm', '', 1, 'bộ', 2400000, '', '', '', '']],
-  NhapXuatKho: [['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Kho công ty', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 209, 62000, '', 'Biên bản giao nhận số 12'], ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Kho công ty', '', 'Mỡ bò chịu nhiệt', 'Dầu mỡ', 'kg', 36, 85000, '', ''], ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Kho công ty', '', 'Găng tay bảo hộ', 'Đồ dùng chung, dụng cụ', 'đôi', 50, 15000, '', ''], ['PX-001', '08/12/2026', 'X', 'Nguyễn Văn A', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', '', 'lít', 28, '', 'DX-01', 'Thay dầu BD 250h']],
+  ThietBi: [
+    ['DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, 'Dòng ví dụ — xóa trước khi nhập'],
+    ['CX-01', 'Cẩu bánh xích Kobelco 7055', 'Cẩu bánh xích', 'Kobelco', '7055', 'JC05-1234', 2019, 'Gói thầu 3', 'Trần Văn B', 'Hoạt động', 8400, 8250, 250, 'C', 'C', 14, 5800000000, '20/06/2019', 12, 1450000, 'Dòng ví dụ — xóa trước khi nhập'],
+  ],
+  GioHoatDong: [
+    ['DX-01', '23/12/2026', 12548, 'L', 210, 'Chốt cuối Tuần 3 (BM04a)'],
+    ['CX-01', '23/12/2026', 8436, 'L', 145, 'Chốt cuối Tuần 3 (BM04a)'],
+  ],
+  BaoDuong: [
+    ['DX-01', '15/12/2026', 12250, 'C1', 'Thay dầu động cơ 15W40', 2200000, 'Tổ sửa chữa'],
+    ['CX-01', '18/12/2026', 8250, 'C2', 'Thay dầu động cơ + bộ lọc dầu, lọc nhiên liệu', 4850000, 'Tổ sửa chữa'],
+  ],
+  KiemDinh_BaoHiem: [
+    ['CX-01', 'KD', 'KD-2026-018', 'Trung tâm Kiểm định II', '10/01/2026', '10/01/2027', 4500000],
+    ['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000],
+  ],
+  SuaChua: [
+    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Bơm thủy lực chính', '708-2L-00300', 1, 'cái', 85000000, 5000000, 'Xưởng công ty', 'Gói thầu 3', 3, 'Hỏng bơm chính'],
+    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Gioăng phớt bơm', '', 1, 'bộ', 2400000, '', '', '', '', ''],
+    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Dầu thủy lực', 'HO46', 200, 'lít', 65000, '', '', '', '', 'Dầu/lọc hệ thống tự tách sang chi phí BD'],
+  ],
+  NhapXuatKho: [
+    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 209, 62000, '', 'Nhập tồn kho dự án Gói thầu 3'],
+    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'LF-9009', 'Lọc nhớt động cơ', 'Lọc', 'cái', 10, 420000, '', ''],
+    ['PX-001', '15/12/2026', 'X', 'Nguyễn Văn A', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 24, '', 'DX-01', 'Xuất thay dầu BD C1'],
+  ],
 };
 async function xlsxLib() { if (window.XLSX) return; await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/xlsx-0.18.5.mini.min.js'; s.onload = ok; s.onerror = () => no(new Error('Không tải được thư viện Excel')); document.head.append(s); }); }
 function xdate(v) {
   if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v)) return v.getUTCFullYear() + '-' + pad(v.getUTCMonth() + 1) + '-' + pad(v.getUTCDate());
   if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 864e5)); return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
   const s = String(v).trim(); let m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/); if (m) return m[3] + '-' + pad(m[2]) + '-' + pad(m[1]);
   m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/); return m ? m[1] + '-' + pad(m[2]) + '-' + pad(m[3]) : '';
@@ -1699,16 +1720,263 @@ function xnum(v) { if (typeof v === 'number') return v; let s = String(v ?? '').
 const yes = v => !/^(k|khong|no|n|0|false)$/.test(norm(v));
 function readSheet(wb, name) {
   const sn = wb.SheetNames.find(n => norm(n) === norm(name)); if (!sn) return [];
-  const rows = XLSX.utils.sheet_to_json(wb.Sheets[sn], { defval: '', raw: true });
-  return rows.map(r => { const o = {}; const keys = Object.keys(r); for (const [k, h] of XS[name]) { const hk = keys.find(x => norm(x) === norm(h)) || keys.find(x => norm(x.split('(')[0]) === norm(h.split('(')[0])); o[k] = hk ? r[hk] : ''; } return o; }).filter(o => String(o.code).trim());
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: true });
+  const cols = XS[name], hMatch = (cell, h) => { const a = norm(cell), b = norm(h); return a && (a === b || norm(String(cell || '').split('(')[0]) === norm(h.split('(')[0])); };
+  // tự tìm dòng tiêu đề trong 10 dòng đầu (hỗ trợ cả file mẫu cũ dòng 1 và file mẫu mới có banner ở dòng 1-2)
+  let hIdx = -1, map = [];
+  for (let i = 0; i < Math.min(10, aoa.length); i++) {
+    const r = aoa[i] || [];
+    const m = cols.map(([k, h]) => [k, r.findIndex(c => hMatch(c, h))]);
+    if (m[0][1] >= 0 && m.filter(([, j]) => j >= 0).length >= 2) { hIdx = i; map = m; break; }
+  }
+  if (hIdx < 0) return [];
+  const out = [];
+  for (let i = hIdx + 1; i < aoa.length; i++) {
+    const r = aoa[i] || [], o = {};
+    for (const [k, j] of map) o[k] = j >= 0 ? (r[j] ?? '') : '';
+    const c0 = String(o.code ?? '').trim();
+    if (!c0 || /^\(?\s*bắt buộc\b/i.test(c0)) continue; // tự bỏ qua dòng trống và dòng hướng dẫn định dạng
+    out.push(o);
+  }
+  return out;
 }
 async function saveFile(name, wb) { await xlsxLib(); XLSX.writeFile(wb, name); }
 async function template() {
-  await xlsxLib(); const wb = XLSX.utils.book_new();
-  const guide = [['HƯỚNG DẪN NHẬP DỮ LIỆU'], ['Mỗi sheet là một loại dữ liệu. Giữ nguyên dòng tiêu đề, xóa dòng ví dụ rồi điền dữ liệu của bạn.'], ['Ngày ghi dạng dd/mm/yyyy. Số tiền ghi bằng số, không cần chữ đ.'], ['ThietBi: Mã TB là duy nhất cho mỗi máy. Nhập lại cùng mã sẽ cập nhật thông tin máy.'], ['GioHoatDong: số đồng hồ giờ cuối mỗi ngày. Tình trạng: L hoạt động, C chờ việc, H sửa chữa, B bảo dưỡng.'], ['BaoDuong: mỗi lần bảo dưỡng một dòng. Cấp BD: 250, 500, 1000 hoặc 2000.'], ['KiemDinh_BaoHiem: Loại ghi KD (kiểm định) hoặc BH (bảo hiểm).'], ['SuaChua: mỗi phụ tùng một dòng. Các dòng cùng Mã TB, Ngày và Nội dung sửa chữa được gộp thành một lần sửa. Nhân công ghi ở một dòng.'], ['NhapXuatKho: phiếu nhập, xuất, biên bản giao nhận dầu mỡ, vật tư, đồ dùng chung. Mỗi mặt hàng một dòng; các dòng cùng Số phiếu, Ngày, Loại gộp thành một phiếu. Loại: N nhập, X xuất. Loại hàng để trống thì hệ thống tự nhận theo tên. Hàng chưa có mã sẽ tự tạo mới.'], ['Nhập lại cùng số phiếu sẽ thay phiếu cũ, không tạo bản trùng.']];
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(guide), 'HuongDan');
-  for (const [n, cols] of Object.entries(XS)) { const ws = XLSX.utils.aoa_to_sheet([cols.map(c => c[1]), ...EX[n]]); ws['!cols'] = cols.map(c => ({ wch: Math.max(12, c[1].length + 2) })); XLSX.utils.book_append_sheet(wb, ws, n); }
-  await saveFile('mau-nhap-thiet-bi.xlsx', wb);
+  toast('Đang tạo file mẫu chuẩn FECON…');
+  await exjLib();
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Công ty CP Xây dựng Hạ tầng FECON · QLTB';
+  wb.created = new Date();
+  await xlLogos(wb);
+
+  const FNT = 'Times New Roman';
+  const NAVY = 'FF0F2D52', NAVY2 = 'FF1B4B82', GOLD = 'FFC8922A', ICE = 'FFEAF1FA', CREAM = 'FFFFF9EB', SUB = 'FFF1F5F9', MUT = 'FF475569', BDR = 'FFCBD5E1';
+  const fillOf = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+  const thinB = { top: { style: 'thin', color: { argb: BDR } }, left: { style: 'thin', color: { argb: BDR } }, bottom: { style: 'thin', color: { argb: BDR } }, right: { style: 'thin', color: { argb: BDR } } };
+  const headB = { top: { style: 'thin', color: { argb: NAVY } }, left: { style: 'thin', color: { argb: 'FF3B6998' } }, bottom: { style: 'medium', color: { argb: GOLD } }, right: { style: 'thin', color: { argb: 'FF3B6998' } } };
+  const parseExDate = s => { const d = xdate(s); return d ? pd(d) : s; };
+
+  // ===== Sheet 1: HuongDan =====
+  const g = wb.addWorksheet('HuongDan', {
+    views: [{ showGridLines: true }],
+    properties: { tabColor: { argb: NAVY } },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .35, right: .35, top: .4, bottom: .4, header: .2, footer: .2 } }
+  });
+  g.columns = [{ width: 22 }, { width: 28 }, { width: 28 }, { width: 32 }, { width: 44 }];
+  g.getRow(1).height = 30; g.getRow(2).height = 22; g.getRow(3).height = 5;
+  g.mergeCells('A1:A2');
+  const lc = g.getCell('A1');
+  lc.value = LOGO_B64.fecon ? null : 'FECON IC';
+  lc.font = { name: FNT, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+  lc.fill = fillOf('FFFFFFFF'); lc.alignment = { vertical: 'middle', horizontal: 'center' };
+  lc.border = thinB; g.getCell('A2').border = thinB;
+  xlPic(g, 'fecon', 1, 1, 1, 2, 4);
+
+  g.mergeCells('B1:E1');
+  Object.assign(g.getCell('B1'), { value: 'HƯỚNG DẪN NHẬP DỮ LIỆU QUẢN LÝ THIẾT BỊ — CÔNG TY CP XÂY DỰNG HẠ TẦNG FECON', font: { name: FNT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+  g.mergeCells('B2:E2');
+  Object.assign(g.getCell('B2'), { value: 'Biểu mẫu chuẩn để upload vào mục Quản trị → Nhập, xuất Excel trên hệ thống QLTB (hỗ trợ nhập mới, cập nhật định kỳ & tách chi phí bảo dưỡng).', font: { name: FNT, size: 10.5, italic: true, color: { argb: 'FFE2E8F0' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+  g.mergeCells('A3:E3'); g.getCell('A3').fill = fillOf(GOLD);
+
+  let r = 5;
+  const secBar = title => {
+    g.mergeCells(r, 1, r, 5);
+    const c = g.getCell(r, 1);
+    c.value = title;
+    c.font = { name: FNT, size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
+    c.fill = fillOf(NAVY2);
+    c.alignment = { vertical: 'middle', indent: 1 };
+    g.getRow(r).height = 24;
+    r++;
+  };
+  const tblHead = heads => {
+    heads.forEach((t, i) => {
+      const c = g.getCell(r, i + 1);
+      c.value = t; c.font = { name: FNT, size: 10.5, bold: true, color: { argb: NAVY } };
+      c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
+    });
+    g.getRow(r).height = 24; r++;
+  };
+  const tblRow = (vals, bg, h = 30) => {
+    vals.forEach((v, i) => {
+      const c = g.getCell(r, i + 1);
+      c.value = v; c.font = { name: FNT, size: 10.5, bold: i === 0, color: { argb: 'FF0F172A' } };
+      if (bg) c.fill = fillOf(bg);
+      c.alignment = { vertical: 'middle', wrapText: true, horizontal: i === 0 ? 'left' : 'left' };
+      c.border = thinB;
+    });
+    g.getRow(r).height = h; r++;
+  };
+
+  secBar('I. QUY TRÌNH 5 BƯỚC NHẬP DỮ LIỆU AN TOÀN');
+  tblHead(['Bước', 'Thao tác thực hiện', 'Chi tiết cần lưu ý', '', '']);
+  g.mergeCells(r - 1, 3, r - 1, 5);
+  [
+    ['Bước 1', 'Chuẩn hóa Danh mục dự án trước', 'Vào Thiết bị → Danh mục dự án trên web để khai báo đúng tên tất cả dự án đang chạy. Khi upload Excel, hệ thống sẽ chặn nếu gặp tên dự án lạ để tránh trùng/lệch tên dự án.'],
+    ['Bước 2', 'Giữ nguyên cấu trúc file mẫu', 'KHÔNG đổi tên sheet, KHÔNG xóa hoặc đổi tên cột ở dòng tiêu đề (dòng 3). Dòng hướng dẫn định dạng màu xanh nhạt (dòng 4) hệ thống tự động bỏ qua khi đọc file.'],
+    ['Bước 3', 'Xóa dòng ví dụ màu vàng & nhập liệu', 'Xóa các dòng ví dụ nền vàng kem (từ dòng 5) rồi nhập hoặc dán (Paste Values) dữ liệu thật của công ty. Có thể chỉ nhập 1 hoặc vài sheet cần cập nhật, các sheet khác để trống.'],
+    ['Bước 4', 'Kiểm tra bản xem trước trên Web', 'Vào Quản trị → Nhập, xuất Excel → chọn file Excel này. Hệ thống tự phân tích và hiển thị rõ số dòng mới, số dòng sửa chữa đã có (tự bỏ qua) và cảnh báo lỗi (nếu có).'],
+    ['Bước 5', 'Xác nhận nhập vào hệ thống', 'Sau khi kiểm tra không còn dòng lỗi, bấm nút "Nhập dữ liệu mới vào hệ thống" và chờ thông báo hoàn tất.'],
+  ].forEach(([b, t, d], idx) => {
+    g.mergeCells(r, 3, r, 5);
+    tblRow([b, t, d], idx % 2 ? 'FFF8FAFC' : null, 34);
+    for (let k = 3; k <= 5; k++) g.getCell(r - 1, k).border = thinB;
+  });
+
+  r++;
+  secBar('II. QUY TẮC ĐỊNH DẠNG DỮ LIỆU CHUNG');
+  tblHead(['Hạng mục', 'Quy cách chuẩn', 'Ví dụ đúng', 'Tránh nhập sai', 'Ghi chú áp dụng']);
+  [
+    ['Ngày tháng', 'dd/mm/yyyy hoặc Date Excel', '15/12/2026', '15-12-26 hoặc 12/15/2026', 'Thống nhất ngày/tháng/năm. Cột ngày đã định dạng sẵn dd/mm/yyyy.'],
+    ['Số tiền (VNĐ)', 'Chỉ nhập số nguyên', '85000000', '85.000.000 đ hoặc 85tr', 'Excel tự hiển thị dấu phân cách nghìn; không gõ thêm chữ "đ" hay "VNĐ".'],
+    ['Giờ máy / Số lượng', 'Nhập số thập phân bình thường', '12500 hoặc 24.5', '12.500 h hoặc 24 lít', 'Không gõ đơn vị vào ô số (đơn vị đã tách sang cột ĐVT).'],
+    ['Mã thiết bị (Mã TB)', 'Khớp chính xác với danh mục', 'DX-01 hoặc 110480', 'DX 01 (dư dấu cách)', 'Các sheet phụ bắt buộc dùng đúng Mã TB đã có ở sheet ThietBi hoặc trên web.'],
+    ['Tên dự án / công trường', 'Khớp Danh mục dự án trên web', 'Gói thầu 3', 'Goi thau 3 / GT3', 'Nhất quán để tổng hợp chi phí & xuất kho vật tư bảo dưỡng theo đúng dự án.'],
+    ['Thiết bị phụ trợ', 'Vẫn nhập ở ThietBi để quản lý TS', 'Máy hàn, bơm vữa, trạm trộn, máy phát nhỏ', '—', 'Hệ thống tự loại khỏi bảng nhập giờ & bảo dưỡng C1/C2, vẫn theo dõi sửa chữa & KĐ/BH.'],
+  ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 32));
+
+  r++;
+  secBar('III. CHI TIẾT 6 SHEET DỮ LIỆU & QUY TẮC CHỐNG TRÙNG KHI UPLOAD LẠI');
+  tblHead(['Tên sheet', 'Mục đích sử dụng', 'Cột bắt buộc phải có', 'Khi upload lại cùng dữ liệu', 'Lưu ý quan trọng khi điền']);
+  [
+    ['ThietBi', 'Danh mục tài sản máy móc', 'Mã TB, Tên thiết bị', 'Cập nhật thông tin theo Mã TB (không tạo trùng)', 'Nhập Giờ đồng hồ hiện tại, Giờ BD gần nhất lúc khởi tạo. Nhập Nguyên giá để cảnh báo máy sửa chữa vượt 30%.'],
+    ['GioHoatDong', 'Nhập giờ hoạt động & dầu (ngày hoặc tuần BM04a)', 'Mã TB, Ngày, Đồng hồ giờ', 'Cập nhật theo khóa Mã TB + Ngày', 'Có thể nhập theo ngày hoặc chốt 1 lần cuối tuần (ngày 8, 16, 23, cuối tháng). Chọn tình trạng L/C/H/B.'],
+    ['BaoDuong', 'Lịch sử bảo dưỡng định kỳ C1/C2', 'Mã TB, Ngày, Đồng hồ giờ, Cấp BD', 'Cập nhật theo Mã TB + Ngày + Đồng hồ + Cấp', 'Cấp BD chọn C1 (thay dầu, 250h) hoặc C2 (thay dầu + lọc, 500h). Hệ thống vẫn hiểu số 250/500 nếu file cũ.'],
+    ['KiemDinh_BaoHiem', 'Theo dõi hạn kiểm định & bảo hiểm', 'Mã TB, Loại (KD/BH), Ngày hết hạn', 'Cập nhật theo Mã TB + Loại + Số giấy + Hết hạn', 'Loại chọn KD (Kiểm định an toàn) hoặc BH (Bảo hiểm). Hệ thống tự cảnh báo trước 30 ngày.'],
+    ['SuaChua', 'Upload định kỳ chi phí sửa chữa (từ bảng kê kế toán / P.QLTB)', 'Mã TB, Ngày, Nội dung sửa chữa', 'CHỈ NHẬP MỤC MỚI — tự bỏ qua phiếu đã có, KHÔNG ghi đè', 'Mỗi vật tư 1 dòng. Các dòng cùng Mã TB + Ngày + Nội dung tự gộp thành 1 phiếu; tiền Nhân công chỉ ghi 1 dòng. Dầu/nhớt/lọc/mỡ tự tách sang chi phí BD.'],
+    ['NhapXuatKho', 'Nhập tồn đầu kỳ & phiếu nhập/xuất vật tư theo dự án', 'Số phiếu, Ngày, Loại (N/X), Tên hàng, Số lượng', 'Thay thế phiếu trùng Số phiếu + Ngày + Loại', 'Điền đúng cột Công trường (tên dự án) để ghi nhận tồn kho riêng cho dự án, phục vụ bảo dưỡng C1/C2 tự xuất kho.'],
+  ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 46));
+
+  r++;
+  secBar('IV. BẢNG MÃ QUY ƯỚC (CÓ SẴN DANH SÁCH CHỌN DROPDOWN TRÊN TỪNG SHEET)');
+  tblHead(['Cột dữ liệu', 'Sheet áp dụng', 'Các giá trị hợp lệ', 'Ý nghĩa chi tiết', '']);
+  g.mergeCells(r - 1, 4, r - 1, 5);
+  [
+    ['Trạng thái', 'ThietBi', 'Hoạt động | Chờ việc | Đang sửa chữa | Dừng sử dụng', 'Máy "Dừng sử dụng" sẽ không còn hiện cảnh báo nhập giờ & bảo dưỡng.'],
+    ['Cần kiểm định / bảo hiểm', 'ThietBi', 'C | K', 'C = Có bắt buộc (hệ thống cảnh báo nếu thiếu/hết hạn); K = Không áp dụng.'],
+    ['Tình trạng (L/C/H/B)', 'GioHoatDong', 'L | C | H | B', 'L = Hoạt động · C = Chờ việc · H = Sửa chữa · B = Bảo dưỡng.'],
+    ['Cấp BD (C1/C2)', 'BaoDuong', 'C1 | C2', 'C1 = Bảo dưỡng thay dầu động cơ (250h) · C2 = Thay dầu + thay lọc (500h).'],
+    ['Loại (KD/BH)', 'KiemDinh_BaoHiem', 'KD | BH', 'KD = Kiểm định an toàn kỹ thuật · BH = Bảo hiểm máy móc/TNDS.'],
+    ['Loại (N/X)', 'NhapXuatKho', 'N | X', 'N = Phiếu nhập kho dự án · X = Phiếu xuất kho (nếu xuất cho máy, điền thêm Mã TB nhận).'],
+  ].forEach(([a, b, c, d], idx) => {
+    g.mergeCells(r, 4, r, 5);
+    tblRow([a, b, c, d], idx % 2 ? 'FFF8FAFC' : null, 28);
+    for (let k = 4; k <= 5; k++) g.getCell(r - 1, k).border = thinB;
+  });
+
+  // ===== Sheets 2-7: 6 sheet nhập liệu chuẩn =====
+  const META = {
+    ThietBi: {
+      title: 'DANH SÁCH THIẾT BỊ THI CÔNG (Sheet: ThietBi)',
+      note: 'Giữ nguyên tiêu đề dòng 3. Dòng xanh nhạt (dòng 4) là hướng dẫn định dạng, hệ thống tự bỏ qua. Xóa 2 dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      tab: 'FF1B5698',
+      widths: [13, 30, 20, 14, 15, 16, 10, 22, 18, 16, 16, 16, 14, 14, 14, 16, 18, 16, 14, 18, 26],
+      hints: ['(Bắt buộc) Mã duy nhất', 'Bắt buộc', 'VD: Máy đào, Cẩu...', 'Hãng SX', 'Đời máy', 'Số khung/serial', 'Số năm (4 chữ số)', 'Khớp Danh mục dự án', 'Họ tên lái máy', 'Chọn danh sách', 'Số giờ lúc bắt đầu', 'Số giờ lần BD cuối', 'Mặc định 250', 'Chọn C hoặc K', 'Chọn C hoặc K', 'Số lít/giờ', 'Số VNĐ (không chữ đ)', 'dd/mm/yyyy', 'Số năm (VD: 10)', 'Số VNĐ/giờ', 'Ghi chú thêm'],
+      dd: { 10: '"Hoạt động,Chờ việc,Đang sửa chữa,Dừng sử dụng"', 14: '"C,K"', 15: '"C,K"' },
+      dates: [18], money: [17, 20], nums: [7, 11, 12, 13, 16, 19], center: [1, 7, 10, 14, 15, 18],
+    },
+    GioHoatDong: {
+      title: 'NHẬT TRÌNH GIỜ HOẠT ĐỘNG & NHIÊN LIỆU (Sheet: GioHoatDong)',
+      note: 'Nhập hàng ngày hoặc chốt 1 lần cuối tuần BM04a (ngày 8, 16, 23, cuối tháng). Xóa dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      tab: 'FF0F766E',
+      widths: [15, 15, 18, 20, 18, 36],
+      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số đồng hồ giờ cuối kỳ', 'Chọn: L / C / H / B', 'Số lít dầu đã cấp', 'Ghi chú ca máy / tuần'],
+      dd: { 4: '"L,C,H,B"' },
+      dates: [2], money: [], nums: [3, 5], center: [1, 2, 4],
+    },
+    BaoDuong: {
+      title: 'LỊCH SỬ BẢO DƯỠNG ĐỊNH KỲ C1 / C2 (Sheet: BaoDuong)',
+      note: 'Mỗi lần bảo dưỡng ghi 1 dòng. Chọn C1 (thay dầu động cơ) hoặc C2 (thay dầu + lọc). Xóa dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      tab: 'FFC8922A',
+      widths: [15, 15, 18, 18, 42, 18, 22],
+      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số giờ lúc bảo dưỡng', 'Chọn: C1 hoặc C2', 'Mô tả dầu, lọc, hạng mục', 'Số VNĐ (không chữ đ)', 'Tổ/người thực hiện'],
+      dd: { 4: '"C1,C2"' },
+      dates: [2], money: [6], nums: [3], center: [1, 2, 4],
+    },
+    KiemDinh_BaoHiem: {
+      title: 'THEO DÕI KIỂM ĐỊNH & BẢO HIỂM THIẾT BỊ (Sheet: KiemDinh_BaoHiem)',
+      note: 'Mỗi giấy kiểm định (KD) hoặc hợp đồng bảo hiểm (BH) ghi 1 dòng. Hệ thống tự cảnh báo trước khi hết hạn 30 ngày. Xóa dòng ví dụ màu vàng trước khi nhập.',
+      tab: 'FF15803D',
+      widths: [15, 16, 20, 28, 16, 16, 18],
+      hints: ['(Bắt buộc) Khớp ThietBi', 'Chọn: KD hoặc BH', 'Số giấy / số HĐ', 'Đơn vị kiểm định / BH', 'dd/mm/yyyy', 'Bắt buộc · dd/mm/yyyy', 'Số VNĐ (không chữ đ)'],
+      dd: { 2: '"KD,BH"' },
+      dates: [5, 6], money: [7], nums: [], center: [1, 2, 5, 6],
+    },
+    SuaChua: {
+      title: 'CHI PHÍ SỬA CHỮA & VẬT TƯ THAY THẾ (Sheet: SuaChua)',
+      note: 'Upload lại nhiều lần an toàn: hệ thống CHỈ NHẬP PHIẾU MỚI, tự bỏ qua phiếu đã có. Các dòng cùng Mã TB + Ngày + Nội dung tự gộp 1 phiếu; tiền Nhân công chỉ điền ở dòng đầu.',
+      tab: 'FFB91C1C',
+      widths: [14, 14, 15, 30, 26, 16, 11, 10, 16, 16, 20, 22, 14, 28],
+      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Giờ đồng hồ lúc sửa', 'Bắt buộc · Tên hỏng hóc', 'Tên vật tư/phụ tùng', 'Mã vật tư (nếu có)', 'Chỉ nhập số', 'cái, bộ, lít...', 'Số VNĐ/đơn vị', 'Ghi 1 lần ở dòng đầu', 'Xưởng / nhà cung cấp', 'Khớp Danh mục dự án', 'Số ngày dừng', 'Ghi chú thêm'],
+      dd: {},
+      dates: [2], money: [9, 10], nums: [3, 7, 13], center: [1, 2, 8, 13],
+    },
+    NhapXuatKho: {
+      title: 'PHIẾU NHẬP – XUẤT KHO VẬT TƯ THEO DỰ ÁN (Sheet: NhapXuatKho)',
+      note: 'Dùng để nhập tồn đầu kỳ hoặc phiếu nhập/xuất theo từng dự án. Các dòng cùng Số phiếu + Ngày + Loại tự gộp thành 1 phiếu. Xóa dòng ví dụ màu vàng trước khi nhập.',
+      tab: 'FF334155',
+      widths: [14, 14, 14, 24, 22, 15, 26, 18, 10, 12, 16, 18, 28],
+      hints: ['(Bắt buộc) Số phiếu', 'Bắt buộc · dd/mm/yyyy', 'Chọn: N hoặc X', 'NCC giao / Người nhận', 'Khớp Danh mục dự án', 'Mã vật tư (nếu có)', 'Bắt buộc · Tên hàng', 'Dầu mỡ, Phụ tùng...', 'lít, cái, kg...', 'Bắt buộc · > 0', 'Số VNĐ/đơn vị', 'Điền Mã TB nếu xuất', 'Số BB / ghi chú'],
+      dd: { 3: '"N,X"', 8: '"Dầu mỡ,Phụ tùng,Vật tư tiêu hao,Đồ dùng chung"' },
+      dates: [2], money: [11], nums: [10], center: [1, 2, 3, 9, 12],
+    },
+  };
+
+  for (const [n, cols] of Object.entries(XS)) {
+    const M = META[n], nc = cols.length;
+    const ws = wb.addWorksheet(n, {
+      views: [{ state: 'frozen', ySplit: 4 }],
+      properties: { tabColor: { argb: M.tab } },
+      pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .3, right: .3, top: .35, bottom: .35, header: .2, footer: .2 } }
+    });
+    ws.columns = M.widths.map(w => ({ width: w }));
+    // Dòng 1: Banner tiêu đề
+    ws.mergeCells(1, 1, 1, nc);
+    Object.assign(ws.getCell(1, 1), { value: M.title, font: { name: FNT, size: 13, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1 } });
+    ws.getRow(1).height = 28;
+    // Dòng 2: Ghi chú nhanh
+    ws.mergeCells(2, 1, 2, nc);
+    Object.assign(ws.getCell(2, 1), { value: 'Lưu ý: ' + M.note, font: { name: FNT, size: 10, italic: true, color: { argb: MUT } }, fill: fillOf(SUB), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+    ws.getRow(2).height = 24;
+    // Dòng 3: Tiêu đề cột
+    ws.getRow(3).height = 32;
+    cols.forEach(([, h], i) => {
+      const c = ws.getCell(3, i + 1);
+      c.value = h; c.font = { name: FNT, size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
+      c.fill = fillOf(NAVY2); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = headB;
+    });
+    ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: nc } };
+    // Dòng 4: Hướng dẫn định dạng từng cột (tự động bỏ qua khi upload)
+    ws.getRow(4).height = 28;
+    M.hints.forEach((h, i) => {
+      const c = ws.getCell(4, i + 1);
+      c.value = h; c.font = { name: FNT, size: 9.5, italic: true, color: { argb: 'FF1E3A5F' } };
+      c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
+    });
+    // Dòng 5+: Dòng ví dụ nền vàng kem + 30 dòng trống định dạng sẵn
+    const exRows = EX[n] || [], totalRows = exRows.length + 30;
+    for (let idx = 0; idx < totalRows; idx++) {
+      const rr = 5 + idx, isEx = idx < exRows.length, vals = isEx ? exRows[idx] : [];
+      ws.getRow(rr).height = 22;
+      for (let j = 1; j <= nc; j++) {
+        const c = ws.getCell(rr, j);
+        let v = isEx ? vals[j - 1] : null;
+        if (v === '') v = null;
+        if (v != null && M.dates.includes(j) && typeof v === 'string') v = parseExDate(v);
+        c.value = v;
+        c.font = { name: FNT, size: 10.5, italic: isEx, color: { argb: isEx ? 'FF713F12' : 'FF0F172A' } };
+        if (isEx) c.fill = fillOf(CREAM);
+        c.border = thinB;
+        const hz = M.center.includes(j) ? 'center' : (M.money.includes(j) || M.nums.includes(j)) ? 'right' : 'left';
+        c.alignment = { vertical: 'middle', horizontal: hz, wrapText: true };
+        if (M.dates.includes(j)) c.numFmt = 'dd/mm/yyyy';
+        else if (M.money.includes(j)) c.numFmt = '#,##0';
+        else if (M.nums.includes(j)) c.numFmt = '#,##0.##';
+        if (M.dd[j]) c.dataValidation = { type: 'list', allowBlank: true, formulae: [M.dd[j]], showErrorMessage: false };
+      }
+    }
+  }
+  await saveXlsx(wb, 'mau-nhap-thiet-bi.xlsx');
 }
 async function exjLib() { if (window.ExcelJS) return; await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/exceljs-4.4.0.min.js'; s.onload = ok; s.onerror = () => no(new Error('Không tải được thư viện Excel')); document.head.append(s); }); }
 // Báo cáo Excel: trang Dashboard cho Ban lãnh đạo + các sheet dữ liệu (cùng tiêu đề với file mẫu, nhập lại được)
@@ -1795,7 +2063,7 @@ async function exportAll(from, to) {
   const data = {
     ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.value == null ? null : +e.value, dt(e.buy_date), e.life_years == null ? null : +e.life_years, e.rate_hour == null ? null : +e.rate_hour, e.note]),
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
-    BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.level, x.items, +x.cost, x.done_by]),
+    BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.cap || (+x.level >= 500 ? 'C2' : 'C1'), x.items, +x.cost, x.done_by]),
     KiemDinh_BaoHiem: c.map(x => [code(x.equipment_id), x.kind, x.number, x.issuer, dt(x.issue_date), dt(x.expiry_date), +x.cost]),
     SuaChua: r.flatMap(x => { const it = x.repair_items?.length ? x.repair_items : [{}]; return it.map((i, k) => [code(x.equipment_id), dt(x.repair_date), x.meter == null ? null : +x.meter, x.title, i.part_name, i.part_code, i.qty == null ? null : +i.qty, i.unit, i.unit_price == null ? null : +i.unit_price, k ? null : +x.labor_cost || 0, k ? '' : x.workshop, k ? '' : x.site, k ? null : x.down_days, k ? '' : x.note]); }),
     NhapXuatKho: (() => { const byP = Object.fromEntries((stock || []).map(x => [x.id, x])); return (kmv || []).map(x => { const p = byP[x.part_id] || {}, d = x.doc || {}; return [d.doc_no || '', dt(x.move_date), x.qty < 0 ? 'X' : 'N', d.partner || x.receiver || '', d.site || '', p.code, p.name, p.category, p.unit, Math.abs(+x.qty), x.unit_price == null ? null : +x.unit_price, x.equipment_id ? code(x.equipment_id) : '', x.note]; }); })(),
@@ -1825,7 +2093,8 @@ async function parseImport(file) {
   const err = [], ok = r => { const c = String(r.code).trim(); if (!codes.has(c)) { err.push(`Mã TB "${c}" chưa có trong danh sách thiết bị`); return false; } return true; };
   const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm', 'value', 'life_years', 'rate_hour'].includes(k) ? xnum(v) : k === 'buy_date' ? xdate(v) || null : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
   const hours = gio.filter(ok).map(r => ({ code: String(r.code).trim(), log_date: xdate(r.log_date), meter: xnum(r.meter), state: /^[LCHB]$/i.test(String(r.state).trim()) ? String(r.state).trim().toUpperCase() : 'L', fuel: xnum(r.fuel), note: String(r.note || '') || null })).filter(r => r.log_date || err.push(`Giờ hoạt động của ${r.code}: ngày không hợp lệ`) && false);
-  const maint = bd.filter(ok).map(r => ({ code: String(r.code).trim(), done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: xnum(r.level) || 250, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null })).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
+  const parseCap = v => { const s = String(v ?? '').trim().toUpperCase(); if (s === 'C1') return { cap: 'C1', level: 250 }; if (s === 'C2') return { cap: 'C2', level: 500 }; const n = xnum(v) || 250; return { cap: n >= 500 ? 'C2' : 'C1', level: n }; };
+  const maint = bd.filter(ok).map(r => { const cl = parseCap(r.level); return { code: String(r.code).trim(), done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: cl.level, cap: cl.cap, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null }; }).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
   const certs = gt.filter(ok).map(r => ({ code: String(r.code).trim(), kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
   const reps = {};
   for (const r of sc.filter(ok)) {
@@ -1867,7 +2136,7 @@ async function parseImport(file) {
     const ec = String(r.eq || '').trim(); if (ec && !codes.has(ec)) err.push(`Phiếu kho ${no}: Mã TB "${ec}" chưa có, dòng vẫn nhập nhưng không gắn máy`);
     const g = docs[no + '|' + d + '|' + (out ? 'X' : 'N')] ??= { doc_no: no, doc_date: d, kind: out ? 'xuat' : 'nhap', partner: String(r.partner || '').trim() || null, site: String(r.site || '').trim() || null, note: null, lines: [] };
     if (String(r.note).trim() && !g.note) g.note = String(r.note).trim();
-    const gc = guessCat(nm); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => norm(c) === norm(r.category)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: codes.has(ec) ? ec : null });
+    const gc = guessCat(nm); const rc = norm(r.category); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: codes.has(ec) ? ec : null });
   }
   const ns = [...eq.map(o => o.site), ...repsNew.map(([, g]) => g.site), ...Object.values(docs).map(g => g.site)].map(x => String(x || '').trim()).filter(Boolean);
   const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x)).map(x => [nk(x), x])).values()] : [];
