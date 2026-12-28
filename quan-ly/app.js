@@ -350,14 +350,14 @@ VIEWS['tong-quan'] = {
         <div class="panel click" ${dd('fuel', fuelList)}><h3>Nhiên liệu tháng ${today().slice(5, 7)} ${arrow(cm.L, cp.L)}</h3><div class="big-num"><b>${nf(cm.L)}</b> lít · ${trd(cm.L * fp)}<br><b>${cm.H ? nf(cm.L / cm.H, 1) : '—'}</b> lít/giờ TB<br><b class="${FR.some(x => x.lvl === 'red' || x.lvl === 'amb') ? 'tred' : ''}">${FR.filter(x => x.lvl === 'red' || x.lvl === 'amb').length}</b> máy vượt định mức</div></div>
         <div class="panel wide"><h3>Chi phí 6 tháng <span class="note">· từ đầu năm <a href="javascript:void 0" ${dd('year', () => effList(V.y, 'Chi phí từ đầu năm theo máy'))}>${trd(tot(cy))}</a> · bấm cột để xem chi tiết</span></h3>${stackCols((V.mo || []).map(x => { const c = ag(x.r), t = x.a.slice(5, 7) + '/' + x.a.slice(2, 4); return { t, parts: [c.R, c.M, c.L * fp], dd: dd('mo-' + t, () => effList(x.r, 'Chi phí tháng ' + t)) }; }), KEYS, trd)}</div>`
         : `<div class="panel"><h3>Nhiên liệu tháng ${today().slice(5, 7)}</h3><div class="big-num"><b>${nf(cm.L)}</b> lít<br><b>${cm.H ? nf(cm.L / cm.H, 1) : '—'}</b> lít/giờ</div></div>`}
+        <div class="panel wide"><h3>Bảo dưỡng sắp đến (C1 / C2) <span class="note">· thanh đầy là đến mốc</span></h3>${hbars(fl.slice(0, 8).map(pmRow))}${fl.length > 8 ? `<details class="more"><summary>Xem tất cả ${fl.length} máy</summary>${hbars(fl.slice(8).map(pmRow))}</details>` : ''}</div>
+        ${M && top.length ? `<div class="panel wide"><h3>5 máy tốn nhất từ đầu năm</h3>${hbarsStack(top.map(x => ({ h: eqLab(x.e), parts: [x.R, x.Mt, x.F], lab: trd(x.R + x.Mt + x.F) })), KEYS)}</div>` : ''}
       </div>
       <h2>Việc cần xử lý</h2>
       <div class="chips"><button class="chip ${!F.wc ? 'on' : ''}" data-act="wc" data-k="">Tất cả <b>${W.length}</b></button>${Object.entries(cats).sort((a, b) => b[1].red - a[1].red || b[1].n - a[1].n).map(([k, c]) => `<button class="chip ${F.wc === k ? 'on' : ''} ${c.red ? 'r' : ''}" data-act="wc" data-k="${esc(k)}">${esc(k)} <b>${c.n}</b></button>`).join('')}</div>
       ${W.length ? tbl('stack todo', ['Mức', 'Thiết bị', 'Việc', ''], wsel.slice(0, 8).map(wrow)) + (wsel.length > 8 ? `<details class="more"><summary>Xem thêm ${wsel.length - 8} việc</summary>${tbl('stack todo', ['Mức', 'Thiết bị', 'Việc', ''], wsel.slice(8).map(wrow))}</details>` : '') : '<p class="pill ok">Không có việc nào cần xử lý</p>'}
       <div class="dash">
-        <div class="panel wide"><h3>Bảo dưỡng sắp đến (C1 / C2) <span class="note">· thanh đầy là đến mốc</span></h3>${hbars(fl.slice(0, 8).map(pmRow))}${fl.length > 8 ? `<details class="more"><summary>Xem tất cả ${fl.length} máy</summary>${hbars(fl.slice(8).map(pmRow))}</details>` : ''}</div>
         ${fu.length ? `<div class="panel wide"><h3>Nhiên liệu so với định mức <span class="note">· vạch đứng là 100% định mức</span></h3>${hbars(fu.slice(0, 8).map(fuRow), 1)}${fu.length > 8 ? `<details class="more"><summary>Xem tất cả ${fu.length} máy</summary>${hbars(fu.slice(8).map(fuRow), 1)}</details>` : ''}</div>` : ''}
-        ${M && top.length ? `<div class="panel wide"><h3>5 máy tốn nhất từ đầu năm</h3>${hbarsStack(top.map(x => ({ h: eqLab(x.e), parts: [x.R, x.Mt, x.F], lab: trd(x.R + x.Mt + x.F) })), KEYS)}</div>` : ''}
       </div>`;
   }
 };
