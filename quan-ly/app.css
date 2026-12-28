@@ -292,8 +292,8 @@ a.card{text-decoration:none;color:inherit;display:block}a.card:hover{box-shadow:
 .cols+.lg{margin-top:28px}
 .col:hover .stk{filter:brightness(1.08)}
 .hb{display:grid;gap:7px}
-.hb-r{display:grid;grid-template-columns:minmax(64px,112px) 1fr 86px;gap:10px;align-items:center;font-size:13px}
-.hb-l{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.hb-l a{font-weight:600;color:var(--brand);text-decoration:none}
+.hb-r{display:grid;grid-template-columns:minmax(120px,210px) 1fr 86px;gap:10px;align-items:center;font-size:13px}
+.hb-l{overflow:hidden;line-height:1.25;min-width:0}.hb-l a{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hb-l .hb-n{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut);font-size:11.5px}.hb-l a{font-weight:600;color:var(--brand);text-decoration:none}
 .hb-t{position:relative;height:9px;background:var(--card);border-radius:5px;overflow:visible}
 .hb-t i{display:block;height:100%;border-radius:5px;background:var(--grn)}
 .hb-t i.amb{background:var(--amb)}.hb-t i.red{background:var(--red)}.hb-t i.ok{background:var(--grn)}
@@ -309,7 +309,7 @@ a.card{text-decoration:none;color:inherit;display:block}a.card:hover{box-shadow:
 .chg{font-size:12px;font-weight:700}.chg.up{color:var(--red)}.chg.dn{color:var(--grn)}
 .big-num{font-size:14px;color:var(--mut);line-height:2}.big-num b{font-size:26px;color:var(--ink);font-weight:800}
 table.todo td:nth-child(3) .note{margin-top:2px}
-@media (max-width:700px){.hb-r{grid-template-columns:70px 1fr 70px}.donut svg{width:120px;height:120px}}
+@media (max-width:700px){.hb-r{grid-template-columns:128px 1fr 72px}.donut svg{width:120px;height:120px}}
 .tred{color:var(--red)!important}
 @media (max-width:700px){table.todo td::before{display:none!important}table.todo td{padding-top:2px!important;padding-bottom:2px!important}table.todo tr{padding:10px 12px!important}}
 @media (max-width:700px){table.todo td{padding-inline-start:0!important}table.todo tr{grid-template-columns:auto 1fr;gap:2px 10px}table.todo td:nth-child(3),table.todo td:nth-child(4){grid-column:1/-1}}

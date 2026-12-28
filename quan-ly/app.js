@@ -284,6 +284,7 @@ function stackCols(cols, keys, fmt, cls = '') {
     <ul class="lg row">${keys.map(k => `<li><i style="background:var(${k.c})"></i><span>${esc(k.t)}</span></li>`).join('')}</ul>`;
 }
 // thanh ngang: rows [{h (nhãn HTML), v, max, lvl, lab, mark}] mark = vạch mốc (VD định mức 100%)
+const eqLab = e => `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a><small class="hb-n">${esc(e.name || '')}</small>`;
 const hbars = (rows, mark) => `<div class="hb">${rows.map(r => `<div class="hb-r" ${r.dd || ''} title="${esc(r.tip || '')}"><div class="hb-l">${r.h}</div><div class="hb-t"><i class="${r.lvl || ''}" style="width:${Math.min(100, r.v / r.max * 100).toFixed(1)}%"></i>${mark != null ? `<b style="left:${Math.min(100, mark / r.max * 100).toFixed(1)}%"></b>` : ''}</div><div class="hb-v">${esc(r.lab)}</div></div>`).join('')}</div>`;
 const tile = (n, t, cls = '', attrs = '') => `<div class="${cls} ${attrs ? 'click' : ''}" ${attrs}><b>${n}</b><span>${esc(t)}</span></div>`;
 const WCAT = w => /Bảo dưỡng/.test(w.k) ? 'Bảo dưỡng' : /Kiểm định|Bảo hiểm/.test(w.k) ? 'Kiểm định, bảo hiểm' : /duyệt/.test(w.k) ? 'Duyệt chi phí' : /hỏng|sửa/i.test(w.k) ? 'Sửa chữa' : /Kiểm tra|Chứng chỉ/.test(w.k) ? 'An toàn' : /Phụ tùng/.test(w.k) ? 'Kho' : /Nhiên liệu/.test(w.k) ? 'Nhiên liệu' : /Giờ|Đồng hồ/.test(w.k) ? 'Giờ máy' : 'Khác';
@@ -315,11 +316,11 @@ VIEWS['tong-quan'] = {
     const wrow = w => `<tr><td>${pill(w.lvl, w.pl)}</td><td>${w.e ? eqName(w.e.id) : `<span class="note">${esc(w.where || 'Kho')}</span>`}</td><td><b>${esc(w.k)}</b><div class="note">${esc(w.t)}</div></td><td>${w.href ? `<a class="btn sm ghost" href="${w.href}">${esc(w.hl || 'Mở kho')}</a>` : w.act && (w.act !== 'add-cert' || M) ? `<button class="btn sm ${w.act === 'approve' || w.act === 'gio-wk' ? 'y' : 'ghost'}" data-act="${w.act}" data-id="${w.rid || w.e?.id || ''}" data-k="${esc(w.k2 || w.kind || '')}">${w.bl || (w.rid ? 'Cập nhật' : 'Ghi nhận')}</button>` : `<a class="btn sm ghost" href="#gio">Nhập giờ</a>`}</td></tr>`;
     // bảo dưỡng sắp đến
     const fl = EQ.filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e)).map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
-    const pmRow = ({ e, f }) => ({ h: `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a>`, v: f.pm.done, max: 1, lvl: f.pm.lvl, lab: f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u, tip: `${e.code} · ${e.name}: ${pmTxt(f.pm)}` });
+    const pmRow = ({ e, f }) => ({ h: eqLab(e), v: f.pm.done, max: 1, lvl: f.pm.lvl, lab: f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u, tip: `${e.code} · ${e.name}: ${pmTxt(f.pm)}` });
     // nhiên liệu so với định mức
     const fu = FR.filter(x => x.n && x.r != null && x.H >= 10).sort((a, b) => b.r / b.n - a.r / a.n);
     const fmax = Math.max(1.5, ...fu.map(x => x.r / x.n));
-    const fuRow = x => ({ h: `<a href="#tb-${encodeURIComponent(x.e.code)}">${esc(x.e.code)}</a>`, v: x.r / x.n, max: fmax, lvl: x.lvl === 'ok' ? 'ok' : x.lvl, lab: (x.r > x.n ? '+' : '') + pct(x.r / x.n - 1), tip: `${x.e.code}: ${nf(x.r, 1)} lít/giờ, định mức ${nf(x.n, 1)}` });
+    const fuRow = x => ({ h: eqLab(x.e), v: x.r / x.n, max: fmax, lvl: x.lvl === 'ok' ? 'ok' : x.lvl, lab: (x.r > x.n ? '+' : '') + pct(x.r / x.n - 1), tip: `${x.e.code}: ${nf(x.r, 1)} lít/giờ, định mức ${nf(x.n, 1)}` });
     const top = (V.y || []).filter(x => inCo(x.equipment_id)).map(x => ({ e: S.byId[x.equipment_id], R: +x.repair_cost, Mt: +x.maint_cost, F: x.fuel * fp })).filter(x => x.e && x.R + x.Mt + x.F > 0).sort((a, b) => (b.R + b.Mt + b.F) - (a.R + a.Mt + a.F)).slice(0, 5);
     const KEYS = [{ c: '--s1', t: 'Sửa chữa' }, { c: '--s2', t: 'Bảo dưỡng' }, { c: '--s3', t: 'Nhiên liệu' }];
     DD = {};
@@ -329,7 +330,7 @@ VIEWS['tong-quan'] = {
       const T = sum(rows, x => x.R + x.M + x.F);
       return showDetail(label, `<div class="kpis"><div><b>${trd(sum(rows, x => x.R))}</b>sửa chữa</div><div><b>${trd(sum(rows, x => x.M))}</b>bảo dưỡng</div><div><b>${trd(sum(rows, x => x.F))}</b>nhiên liệu</div><div><b>${trd(T)}</b>tổng</div></div>` + tbl('stack', ['Thiết bị', '#Giờ chạy', '#Sửa chữa', '#Bảo dưỡng', '#Nhiên liệu', '#Tổng', '#Tỷ trọng'], rows.filter(x => x.R + x.M + x.F + x.H).map(x => `<tr><td>${eqCell(x.e)}</td><td class="n">${nf(x.H)}</td><td class="n">${trd(x.R)}</td><td class="n">${trd(x.M)}</td><td class="n">${trd(x.F)}</td><td class="n"><b>${trd(x.R + x.M + x.F)}</b></td><td class="n">${T ? pct((x.R + x.M + x.F) / T) : ''}</td></tr>`))); };
     const catList = (k, t) => () => { const rows = (V.m || []).filter(x => inCo(x.equipment_id)).map(x => ({ e: S.byId[x.equipment_id], v: k === 'F' ? (+x.fuel || 0) * fp : +x[k] || 0 })).filter(x => x.e && x.v > 0).sort((a, b) => b.v - a.v), T = sum(rows, x => x.v);
-      showDetail(`${t} tháng ${today().slice(5, 7)}: ${trd(T)}`, hbars(rows.map(x => ({ h: `<a href="#tb-${encodeURIComponent(x.e.code)}">${esc(x.e.code)}</a>`, v: x.v, max: rows[0]?.v || 1, lvl: 'ok', lab: trd(x.v) + ' · ' + pct(x.v / (T || 1)), tip: x.e.name }))) || '<p class="note">Chưa có chi phí.</p>'); };
+      showDetail(`${t} tháng ${today().slice(5, 7)}: ${trd(T)}`, hbars(rows.map(x => ({ h: eqLab(x.e), v: x.v, max: rows[0]?.v || 1, lvl: 'ok', lab: trd(x.v) + ' · ' + pct(x.v / (T || 1)), tip: x.e.name }))) || '<p class="note">Chưa có chi phí.</p>'); };
     const fuelList = () => { const list = FR.filter(x => x.L || x.H).sort((a, b) => (b.n ? b.r / b.n : 0) - (a.n ? a.r / a.n : 0)); const overVnd = sum(list, x => x.n && x.r > x.n ? (x.L - x.H * x.n) * fp : 0);
       return showDetail(`Nhiên liệu tháng ${today().slice(5, 7)}${overVnd > 0 ? ' · vượt định mức ' + trd(overVnd) : ''}`, tbl('stack', ['Thiết bị', '#Giờ chạy', '#Lít', '#Lít/giờ', '#Định mức', ...(M ? ['#Vượt đ/m (đ)'] : []), 'Đánh giá'], list.map(x => { const ov = x.n && x.r > x.n ? (x.L - x.H * x.n) * fp : 0; return `<tr><td>${eqCell(x.e)}</td><td class="n">${nf(x.H)}</td><td class="n">${nf(x.L)}</td><td class="n">${x.r != null ? nf(x.r, 1) : ''}</td><td class="n">${x.n ? nf(x.n, 1) : '—'}</td>${M ? `<td class="n">${ov > 0 ? `<span class="tred">${vnd(ov)}</span>` : '—'}</td>` : ''}<td>${pill(x.lvl, x.lvl === 'na' ? 'Chưa đủ dữ liệu' : x.lvl === 'ok' ? 'Đạt' : 'Vượt ' + pct(x.r / x.n - 1))}</td></tr>`; }))); };
     const fleet = EQST.map(st => ({ t: st, v: EQ.filter(e => e.status === st).length, c: STC[st], dd: dd('st-' + st, byStatus(st)) }));
@@ -348,7 +349,7 @@ VIEWS['tong-quan'] = {
       <div class="dash">
         <div class="panel wide"><h3>Bảo dưỡng sắp đến (C1 / C2) <span class="note">· thanh đầy là đến mốc</span></h3>${hbars(fl.slice(0, 8).map(pmRow))}${fl.length > 8 ? `<details class="more"><summary>Xem tất cả ${fl.length} máy</summary>${hbars(fl.slice(8).map(pmRow))}</details>` : ''}</div>
         ${fu.length ? `<div class="panel wide"><h3>Nhiên liệu so với định mức <span class="note">· vạch đứng là 100% định mức</span></h3>${hbars(fu.slice(0, 8).map(fuRow), 1)}${fu.length > 8 ? `<details class="more"><summary>Xem tất cả ${fu.length} máy</summary>${hbars(fu.slice(8).map(fuRow), 1)}</details>` : ''}</div>` : ''}
-        ${M && top.length ? `<div class="panel wide"><h3>5 máy tốn nhất từ đầu năm</h3>${hbarsStack(top.map(x => ({ h: `<a href="#tb-${encodeURIComponent(x.e.code)}">${esc(x.e.code)}</a>`, parts: [x.R, x.Mt, x.F], lab: trd(x.R + x.Mt + x.F) })), KEYS)}</div>` : ''}
+        ${M && top.length ? `<div class="panel wide"><h3>5 máy tốn nhất từ đầu năm</h3>${hbarsStack(top.map(x => ({ h: eqLab(x.e), parts: [x.R, x.Mt, x.F], lab: trd(x.R + x.Mt + x.F) })), KEYS)}</div>` : ''}
       </div>`;
   }
 };
@@ -1606,7 +1607,7 @@ VIEWS['hieu-qua'] = {
       <div class="dash">
         <div class="panel"><h3>Xếp loại máy</h3>${donut([['Tốt', '--grn'], ['Trung bình', '--amb'], ['Kém', '--red'], ['Chờ việc', '--blu'], ['—', '--mut']].map(([g, c]) => ({ t: g === '—' ? 'Chưa đủ dữ liệu' : g, v: gcnt(g), c, dd: dd('g-' + g, rlist('Máy xếp loại ' + (g === '—' ? 'chưa đủ dữ liệu' : g), rows.filter(r => r.grade === g))) })), String(rows.length), 'máy')}</div>
         <div class="panel"><h3>Hiệu suất theo nhóm <span class="note">· vạch là mức Tốt 70%</span></h3>${hbars(grp.map(x => ({ h: esc(x.g), v: x.u, max: 1, lvl: x.nd ? 'na' : x.u >= .7 ? 'ok' : x.u >= .45 ? 'amb' : 'red', lab: x.nd ? 'chưa có số liệu' : pct(x.u), tip: `${x.g}: ${x.a.length} máy, ${nf(x.h)} giờ`, dd: dd('gu-' + x.g, rlist(x.g, x.a)) })), .7)}</div>
-        ${worst.length ? `<div class="panel"><h3>5 máy hiệu suất thấp nhất</h3>${hbars(worst.map(r => ({ h: `<a href="#tb-${encodeURIComponent(r.e.code)}">${esc(r.e.code)}</a>`, v: r.util, max: 1, lvl: r.util >= .7 ? 'ok' : r.util >= .45 ? 'amb' : 'red', lab: pct(r.util), tip: `${r.e.code}: ${nf(r.H)} giờ, sẵn sàng ${pct(r.avail)}` })), .7)}</div>` : ''}
+        ${worst.length ? `<div class="panel"><h3>5 máy hiệu suất thấp nhất</h3>${hbars(worst.map(r => ({ h: eqLab(r.e), v: r.util, max: 1, lvl: r.util >= .7 ? 'ok' : r.util >= .45 ? 'amb' : 'red', lab: pct(r.util), tip: `${r.e.code}: ${nf(r.H)} giờ, sẵn sàng ${pct(r.avail)}` })), .7)}</div>` : ''}
         ${mgr() && grp.length ? `<div class="panel wide"><h3>Chi phí theo nhóm máy</h3>${hbarsStack(grp.map(x => ({ dd: dd('gc-' + x.g, rlist('Chi phí ' + x.g, [...x.a].sort((a, b) => (b.R + b.M + b.Fc) - (a.R + a.M + a.Fc)))), h: esc(x.g), parts: [sum(x.a, r => r.R), sum(x.a, r => r.M), sum(x.a, r => r.Fc)], lab: trd(x.c) + (x.h ? ' · ' + nf(x.c / x.h / 1000) + 'k/giờ' : '') })), KEYS)}</div>` : ''}
       </div>
       <h2>Chi tiết từng máy</h2>
