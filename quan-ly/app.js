@@ -137,12 +137,24 @@ function hasLogBetween(eid, a, b) {
   return !!(ld && ld >= a && ld <= b);
 }
 const isKhoSite = s => !String(s || '').trim() || /^(kho|xưởng|bãi|chờ thanh lý)/i.test(String(s || '').trim());
+// máy phụ trợ không theo dõi giờ hàng ngày/tuần và không bảo dưỡng định kỳ C1/C2
+function noTrack(e) {
+  if (!e) return true;
+  const g = String(e.grp || '').trim(), n = String(e.name || '').trim();
+  if (/^(chi phí chung|máy bơm vữa|máy bơm|máy phát hàn|máy hàn|trạm trộn)$/i.test(g)) return true;
+  if (/máy phát hàn|máy hàn|bơm vữa|trạm trộn|máy phát nhỏ/i.test(n)) return true;
+  if (/^máy phát điện$/i.test(g)) {
+    const kva = (n.match(/(\d+)\s*kva/i) || [])[1];
+    return !kva || +kva < 100;
+  }
+  return false;
+}
 function bm04Status() {
   const t = today(), mo = t.slice(0, 7), wks = weeksOf(mo), wi = curWkIdx(t), [ws, we] = wks[wi], left = diff(t, we);
   const pmo = wi > 0 ? mo : ymd(new Date(+mo.slice(0, 4), +mo.slice(5, 7) - 2, 1)).slice(0, 7), pwi = wi > 0 ? wi - 1 : 3;
   const [pws, pwe] = weeksOf(pmo)[pwi], past = diff(pwe, t);
-  const bmPool = S.eq.filter(e => e.use_unit && e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung' && !isKhoSite(e.site));
-  const act = bmPool.length ? bmPool : S.eq.filter(e => e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung' && !isKhoSite(e.site));
+  const bmPool = S.eq.filter(e => e.use_unit && e.status !== 'Dừng sử dụng' && !noTrack(e) && !isKhoSite(e.site));
+  const act = bmPool.length ? bmPool : S.eq.filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e) && !isKhoSite(e.site));
   const curMiss = act.filter(e => !hasLogBetween(e.id, ws, we));
   const prevMiss = past >= 1 && past <= 3 ? act.filter(e => !hasLogBetween(e.id, pws, pwe)) : [];
   return { mo, wi, ws, we, left, curMiss, total: act.length, pmo, pwi, pws, pwe, past, prevMiss };
@@ -169,21 +181,23 @@ const tkey = g => { const x = ' ' + String(g || '').toLowerCase() + ' '; return 
 const brandOk = (t, e) => { const b = String(t.brands || '').trim(); if (!b) return true; const neg = b[0] === '!', L = b.replace(/^!/, '').split(',').map(x => norm(x)).filter(Boolean), hit = L.some(x => norm(e?.brand).includes(x)); return neg ? !hit : hit; };
 const tasksFor = e => (S.tasks || []).filter(t => (t.grp_key === 'chung' || t.grp_key === tkey(e?.grp)) && brandOk(t, e)).sort((a, b) => a.interval_h - b.interval_h || (a.grp_key === 'chung') - (b.grp_key === 'chung') || a.sort - b.sort);
 function info(e) {
-  const c = cfg(), s = S.st[e.id] || {}, t = today();
+  const c = cfg(), s = S.st[e.id] || {}, t = today(), nt = noTrack(e), u = e.pm_unit === 'km' ? 'km' : 'h';
   const cur = +s.cur_meter || +e.meter0 || 0;
   const lastPM = s.last_pm_meter != null ? +s.last_pm_meter : (+e.pm0 || +e.meter0 || 0);
   const iv = +e.pm_interval || 250, next = lastPM + iv, remain = next - cur, avg = +s.avg_per_day || 0;
   const eta = avg > 0 && remain > 0 ? addD(t, Math.ceil(remain / avg)) : null;
   const cap = nextCapOf(e.id);
-  const pm = { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, cap, tier: cap === 'C2' ? 500 : 250, lastPM, iv, u: e.pm_unit === 'km' ? 'km' : 'h', done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
+  const pm = nt
+    ? { lvl: 'na', next: 0, remain: 0, eta: null, cap: '', tier: 250, lastPM: 0, iv: 0, u, done: 0, na: 1 }
+    : { lvl: remain <= 0 ? 'red' : remain <= c.warn_hours ? 'amb' : 'ok', next, remain, eta, cap, tier: cap === 'C2' ? 500 : 250, lastPM, iv, u, done: Math.min(1, Math.max(0, (cur - lastPM) / iv)) };
   const cert = (need, exp, no) => { if (!need) return { lvl: 'na' }; if (!exp) return { lvl: 'red', miss: 1 }; const d = diff(t, exp); return { lvl: d < 0 ? 'red' : d <= c.warn_days ? 'amb' : 'ok', days: d, exp, no }; };
   const active = e.status === 'Hoạt động';
-  return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && e.grp !== 'Chi phí chung' && (!s.last_log_date || diff(s.last_log_date, t) >= 8) };
+  return { cur, avg, pm, kd: cert(e.need_kd, s.kd_expiry, s.kd_number), bh: cert(e.need_bh, s.bh_expiry, s.bh_number), last: s.last_log_date, stale: active && !nt && (!s.last_log_date || diff(s.last_log_date, t) >= 8) };
 }
 // giá trị máy theo khấu hao đường thẳng
 function worth(e) { const v = +e.value || 0; if (!v) return null; const life = +e.life_years || 10, start = e.buy_date || (e.year ? e.year + '-07-01' : null); const age = start ? Math.max(0, diff(start, today()) / 365) : 0; return { value: v, age, rest: Math.max(0, v * (1 - age / life)), life }; }
 const certTxt = x => x.lvl === 'na' ? 'Không áp dụng' : x.miss ? 'Thiếu hồ sơ: máy phải có giấy nhưng chưa nhập' : x.days < 0 ? `Hết hạn ${-x.days} ngày (${fd(x.exp)})` : `Còn ${x.days} ngày (${fd(x.exp)})`;
-const pmTxt = p => { const u = p.u === 'km' ? 'km' : 'giờ', v = p.u || 'h'; return (p.remain <= 0 ? `Quá ${nf(-p.remain)} ${u}, mốc ${nf(p.next)} ${v}` : `Còn ${nf(p.remain)} ${u}, mốc ${nf(p.next)} ${v}`) + (p.eta ? `, dự kiến ${fd(p.eta)}` : ''); };
+const pmTxt = p => { if (p.lvl === 'na') return 'Không áp dụng'; const u = p.u === 'km' ? 'km' : 'giờ', v = p.u || 'h'; return (p.remain <= 0 ? `Quá ${nf(-p.remain)} ${u}, mốc ${nf(p.next)} ${v}` : `Còn ${nf(p.remain)} ${u}, mốc ${nf(p.next)} ${v}`) + (p.eta ? `, dự kiến ${fd(p.eta)}` : ''); };
 function warns(extra = []) {
   const out = [...extra];
   for (const r of S.open || []) { const e = S.byId[r.equipment_id]; if (!e || !inCo(e.id)) continue; const d = diff(r.repair_date, today());
@@ -192,7 +206,7 @@ function warns(extra = []) {
   for (const e of S.eq) {
     if (e.status === 'Dừng sử dụng') continue;
     const f = info(e);
-    if (f.pm.lvl !== 'ok') out.push({ e, lvl: f.pm.lvl, k: `Bảo dưỡng ${f.pm.cap} (${f.pm.cap === 'C2' ? 'dầu + lọc' : 'thay dầu'})`, t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
+    if (f.pm.lvl !== 'ok' && f.pm.lvl !== 'na') out.push({ e, lvl: f.pm.lvl, k: `Bảo dưỡng ${f.pm.cap} (${f.pm.cap === 'C2' ? 'dầu + lọc' : 'thay dầu'})`, t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
     for (const [k, n] of [['kd', 'Kiểm định'], ['bh', 'Bảo hiểm']]) { const x = f[k]; if (x.lvl === 'red' || x.lvl === 'amb') out.push({ e, lvl: x.lvl, k: n, t: certTxt(x), pl: x.miss ? 'Thiếu hồ sơ' : undefined, act: 'add-cert', kind: k.toUpperCase(), o: x.miss ? 9e3 : x.days * 10 }); }
     if (f.stale) stale.push(e);
   }
@@ -226,8 +240,8 @@ function warns(extra = []) {
   return out.filter(w => mgr() || !['approve'].includes(w.act) && !/đại tu|Chi phí sửa chữa cao/.test(w.k)).sort((a, b) => r[a.lvl] - r[b.lvl] || a.o - b.o);
 }
 const pill = (lvl, t) => `<span class="pill ${lvl}">${esc(t ?? LVL[lvl])}</span>`;
-const eqOpts = (v, blank = 'Tất cả thiết bị') => `<option value="">${blank}</option>` + S.eq.map(e => `<option value="${e.id}" ${e.id === v ? 'selected' : ''}>${esc(e.code + ' · ' + e.name)}</option>`).join('');
-const grpOpts = (v, all) => `<option value="">Tất cả nhóm</option>` + [...new Set(S.eq.map(e => e.grp).filter(g => g && (all || g !== 'Chi phí chung')))].sort().map(g => `<option ${g === v ? 'selected' : ''}>${esc(g)}</option>`).join('');
+const eqOpts = (v, blank = 'Tất cả thiết bị', tracked) => `<option value="">${blank}</option>` + (tracked ? S.eq.filter(e => !noTrack(e) || e.id === v) : S.eq).map(e => `<option value="${e.id}" ${e.id === v ? 'selected' : ''}>${esc(e.code + ' · ' + e.name)}</option>`).join('');
+const grpOpts = (v, all, tracked) => `<option value="">Tất cả nhóm</option>` + [...new Set((tracked ? S.eq.filter(e => !noTrack(e)) : S.eq).map(e => e.grp).filter(g => g && (all || g !== 'Chi phí chung')))].sort().map(g => `<option ${g === v ? 'selected' : ''}>${esc(g)}</option>`).join('');
 const eqName = id => { const e = S.byId[id]; return e ? `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a> ${esc(e.name)}` : '—'; };
 const filtEq = () => S.eq.filter(e => (!F.g || e.grp === F.g) && (!F.q || norm(e.code + e.name + e.site + e.operator + e.model).includes(norm(F.q))));
 const tbl = (cls, heads, rows) => `<div class="tw ${cls.includes('scroll') ? 'scroll' : ''}"><table class="${cls}"><thead><tr>${heads.map(h => `<th${h.startsWith('#') ? ' class=n' : ''}>${esc(h.replace(/^#/, ''))}</th>`).join('')}</tr></thead><tbody>${rows.join('') || `<tr><td colspan=${heads.length} class=note>Chưa có dữ liệu.</td></tr>`}</tbody></table></div>`;
@@ -294,7 +308,7 @@ VIEWS['tong-quan'] = {
     const wsel = F.wc ? W.filter(w => WCAT(w) === F.wc) : W;
     const wrow = w => `<tr><td>${pill(w.lvl, w.pl)}</td><td>${w.e ? eqName(w.e.id) : `<span class="note">${esc(w.where || 'Kho')}</span>`}</td><td><b>${esc(w.k)}</b><div class="note">${esc(w.t)}</div></td><td>${w.href ? `<a class="btn sm ghost" href="${w.href}">${esc(w.hl || 'Mở kho')}</a>` : w.act && (w.act !== 'add-cert' || M) ? `<button class="btn sm ${w.act === 'approve' || w.act === 'gio-wk' ? 'y' : 'ghost'}" data-act="${w.act}" data-id="${w.rid || w.e?.id || ''}" data-k="${esc(w.k2 || w.kind || '')}">${w.bl || (w.rid ? 'Cập nhật' : 'Ghi nhận')}</button>` : `<a class="btn sm ghost" href="#gio">Nhập giờ</a>`}</td></tr>`;
     // bảo dưỡng sắp đến
-    const fl = S.eq.filter(e => e.status !== 'Dừng sử dụng').map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
+    const fl = S.eq.filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e)).map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
     const pmRow = ({ e, f }) => ({ h: `<a href="#tb-${encodeURIComponent(e.code)}">${esc(e.code)}</a>`, v: f.pm.done, max: 1, lvl: f.pm.lvl, lab: f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u, tip: `${e.code} · ${e.name}: ${pmTxt(f.pm)}` });
     // nhiên liệu so với định mức
     const fu = FR.filter(x => x.n && x.r != null && x.H >= 10).sort((a, b) => b.r / b.n - a.r / a.n);
@@ -304,7 +318,7 @@ VIEWS['tong-quan'] = {
     const KEYS = [{ c: '--s1', t: 'Sửa chữa' }, { c: '--s2', t: 'Bảo dưỡng' }, { c: '--s3', t: 'Nhiên liệu' }];
     DD = {};
     const wlist = (t, L) => () => showDetail(t, L.length ? tbl('stack todo', ['Mức', 'Thiết bị', 'Việc', ''], L.map(wrow)) : '<p class="note">Không có.</p>');
-    const byStatus = st => () => showDetail(`Máy ${st.toLowerCase()} (${S.eq.filter(e => e.status === st).length})`, eqTable(S.eq.filter(e => e.status === st), ['Đồng hồ (h)', 'Bảo dưỡng'], e => { const f = info(e); return [nf(f.cur), pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)]; }));
+    const byStatus = st => () => showDetail(`Máy ${st.toLowerCase()} (${S.eq.filter(e => e.status === st).length})`, eqTable(S.eq.filter(e => e.status === st), ['Đồng hồ (h)', 'Bảo dưỡng'], e => { const f = info(e); return [f.pm.lvl === 'na' && !f.cur ? '—' : nf(f.cur), f.pm.lvl === 'na' ? pill('na', 'Không áp dụng') : pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)]; }));
     const effList = (rows0, label) => { const rows = (rows0 || []).filter(x => inCo(x.equipment_id)).map(x => ({ e: S.byId[x.equipment_id], R: +x.repair_cost || 0, M: +x.maint_cost || 0, F: (+x.fuel || 0) * fp, H: +x.hours || 0, L: +x.fuel || 0 })).filter(x => x.e).sort((a, b) => (b.R + b.M + b.F) - (a.R + a.M + a.F));
       const T = sum(rows, x => x.R + x.M + x.F);
       return showDetail(label, `<div class="kpis"><div><b>${trd(sum(rows, x => x.R))}</b>sửa chữa</div><div><b>${trd(sum(rows, x => x.M))}</b>bảo dưỡng</div><div><b>${trd(sum(rows, x => x.F))}</b>nhiên liệu</div><div><b>${trd(T)}</b>tổng</div></div>` + tbl('stack', ['Thiết bị', '#Giờ chạy', '#Sửa chữa', '#Bảo dưỡng', '#Nhiên liệu', '#Tổng', '#Tỷ trọng'], rows.filter(x => x.R + x.M + x.F + x.H).map(x => `<tr><td>${eqCell(x.e)}</td><td class="n">${nf(x.H)}</td><td class="n">${trd(x.R)}</td><td class="n">${trd(x.M)}</td><td class="n">${trd(x.F)}</td><td class="n"><b>${trd(x.R + x.M + x.F)}</b></td><td class="n">${T ? pct((x.R + x.M + x.F) / T) : ''}</td></tr>`))); };
@@ -314,7 +328,7 @@ VIEWS['tong-quan'] = {
       return showDetail(`Nhiên liệu tháng ${today().slice(5, 7)}${overVnd > 0 ? ' · vượt định mức ' + trd(overVnd) : ''}`, tbl('stack', ['Thiết bị', '#Giờ chạy', '#Lít', '#Lít/giờ', '#Định mức', ...(M ? ['#Vượt đ/m (đ)'] : []), 'Đánh giá'], list.map(x => { const ov = x.n && x.r > x.n ? (x.L - x.H * x.n) * fp : 0; return `<tr><td>${eqCell(x.e)}</td><td class="n">${nf(x.H)}</td><td class="n">${nf(x.L)}</td><td class="n">${x.r != null ? nf(x.r, 1) : ''}</td><td class="n">${x.n ? nf(x.n, 1) : '—'}</td>${M ? `<td class="n">${ov > 0 ? `<span class="tred">${vnd(ov)}</span>` : '—'}</td>` : ''}<td>${pill(x.lvl, x.lvl === 'na' ? 'Chưa đủ dữ liệu' : x.lvl === 'ok' ? 'Đạt' : 'Vượt ' + pct(x.r / x.n - 1))}</td></tr>`; }))); };
     const fleet = EQST.map(st => ({ t: st, v: S.eq.filter(e => e.status === st).length, c: STC[st], dd: dd('st-' + st, byStatus(st)) }));
     return `<section class="hero"><h1>${esc(title)}</h1>
-      <div class="figs">${tile(`${act}<small>/${S.eq.length}</small>`, 'máy đang hoạt động', '', dd('act', () => showDetail('Tình trạng từng máy', eqTable(S.eq, ['Đồng hồ (h)', 'Nhập giờ lần cuối'], e => { const f = info(e); return [nf(f.cur), f.last ? fd(f.last) : '—']; }))))}${tile(red, 'quá hạn', red ? 'f-red' : '', dd('red', wlist('Việc quá hạn', W.filter(w => w.lvl === 'red'))))}${tile(amb, 'sắp đến hạn', amb ? 'f-amb' : '', dd('amb', wlist('Việc sắp đến hạn', W.filter(w => w.lvl === 'amb'))))}${M ? tile(pend.length, 'phiếu chờ duyệt chi phí', pend.length ? 'f-amb' : '', dd('pend', () => showDetail(`Chờ duyệt chi phí: ${trd(sum(pend, rTotal))}`, tbl('stack', ['Ngày', 'Thiết bị', 'Nội dung', '#Chi phí', ''], pend.map(r => `<tr><td>${fd(r.repair_date)}</td><td>${eqCell(S.byId[r.equipment_id])}</td><td>${esc(r.title)}</td><td class="n"><b>${vnd(rTotal(r))}</b></td><td><button class="btn sm y" data-act="approve" data-id="${r.id}">Duyệt</button></td></tr>`))))) : tile(W.filter(w => w.lvl === 'info').length, 'việc cần nhập', '', dd('info', wlist('Việc cần nhập', W.filter(w => w.lvl === 'info'))))}</div></section>
+      <div class="figs">${tile(`${act}<small>/${S.eq.length}</small>`, 'máy đang hoạt động', '', dd('act', () => showDetail('Tình trạng từng máy', eqTable(S.eq, ['Đồng hồ (h)', 'Nhập giờ lần cuối'], e => { const f = info(e); return [f.pm.lvl === 'na' && !f.cur ? '—' : nf(f.cur), f.last ? fd(f.last) : '—']; }))))}${tile(red, 'quá hạn', red ? 'f-red' : '', dd('red', wlist('Việc quá hạn', W.filter(w => w.lvl === 'red'))))}${tile(amb, 'sắp đến hạn', amb ? 'f-amb' : '', dd('amb', wlist('Việc sắp đến hạn', W.filter(w => w.lvl === 'amb'))))}${M ? tile(pend.length, 'phiếu chờ duyệt chi phí', pend.length ? 'f-amb' : '', dd('pend', () => showDetail(`Chờ duyệt chi phí: ${trd(sum(pend, rTotal))}`, tbl('stack', ['Ngày', 'Thiết bị', 'Nội dung', '#Chi phí', ''], pend.map(r => `<tr><td>${fd(r.repair_date)}</td><td>${eqCell(S.byId[r.equipment_id])}</td><td>${esc(r.title)}</td><td class="n"><b>${vnd(rTotal(r))}</b></td><td><button class="btn sm y" data-act="approve" data-id="${r.id}">Duyệt</button></td></tr>`))))) : tile(W.filter(w => w.lvl === 'info').length, 'việc cần nhập', '', dd('info', wlist('Việc cần nhập', W.filter(w => w.lvl === 'info'))))}</div></section>
       <div class="dash">
         <div class="panel"><h3>Đội máy</h3>${donut(fleet, String(S.eq.length), 'máy')}</div>
         ${M ? `<div class="panel"><h3>Chi phí tháng ${today().slice(5, 7)} ${arrow(tot(cm), tot(cp))}</h3>${donut([{ t: 'Sửa chữa', v: cm.R, c: '--s1', lab: trd(cm.R), dd: dd('cR', catList('repair_cost', 'Sửa chữa')) }, { t: 'Bảo dưỡng', v: cm.M, c: '--s2', lab: trd(cm.M), dd: dd('cM', catList('maint_cost', 'Bảo dưỡng')) }, { t: 'Nhiên liệu', v: cm.L * fp, c: '--s3', lab: trd(cm.L * fp), dd: dd('cF', catList('F', 'Nhiên liệu')) }], trd(tot(cm)), 'tổng')}</div>
@@ -344,7 +358,7 @@ VIEWS['thiet-bi'] = {
     return `<h1 class="pad">Thiết bị</h1>
       <div class="bar"><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên, công trường…"></label><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g, true)}</select></label>
       ${mgr() ? '<button class="btn y" data-act="add-eq">Thêm thiết bị</button>' : ''}<a class="btn ghost" href="#tem-qr">In tem QR</a></div>
-      ${tbl('stack', ['Mã', 'Tên thiết bị', 'Nhóm', 'Dự án', '#Đồng hồ', 'Bảo dưỡng (C1/C2)', 'Kiểm định', 'Bảo hiểm', 'Trạng thái'], L.map(e => { const f = info(e); return `<tr class="click" data-go="#tb-${encodeURIComponent(e.code)}"><td><a href="#tb-${encodeURIComponent(e.code)}"><b>${esc(e.code)}</b></a></td><td>${esc(e.name)}<div class="note">${esc([e.brand, e.model].filter(Boolean).join(' '))}</div></td><td>${esc(e.grp)}</td><td>${esc(e.site)}</td><td class="n">${nf(f.cur)} ${f.pm.u}</td><td>${pill(f.pm.lvl, f.pm.cap + ' · ' + (f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) : 'Còn ' + nf(f.pm.remain)) + ' ' + f.pm.u)}</td><td>${pill(f.kd.lvl, f.kd.lvl === 'na' ? '—' : f.kd.miss ? 'Chưa có' : fd(f.kd.exp))}</td><td>${pill(f.bh.lvl, f.bh.lvl === 'na' ? '—' : f.bh.miss ? 'Chưa có' : fd(f.bh.exp))}</td><td>${esc(e.status)}</td></tr>`; }))}
+      ${tbl('stack', ['Mã', 'Tên thiết bị', 'Nhóm', 'Dự án', '#Đồng hồ', 'Bảo dưỡng (C1/C2)', 'Kiểm định', 'Bảo hiểm', 'Trạng thái'], L.map(e => { const f = info(e); return `<tr class="click" data-go="#tb-${encodeURIComponent(e.code)}"><td><a href="#tb-${encodeURIComponent(e.code)}"><b>${esc(e.code)}</b></a></td><td>${esc(e.name)}<div class="note">${esc([e.brand, e.model].filter(Boolean).join(' '))}</div></td><td>${esc(e.grp)}</td><td>${esc(e.site)}</td><td class="n">${f.pm.lvl === 'na' && !f.cur ? '—' : nf(f.cur) + ' ' + f.pm.u}</td><td>${f.pm.lvl === 'na' ? pill('na', 'Không áp dụng') : pill(f.pm.lvl, f.pm.cap + ' · ' + (f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) : 'Còn ' + nf(f.pm.remain)) + ' ' + f.pm.u)}</td><td>${pill(f.kd.lvl, f.kd.lvl === 'na' ? '—' : f.kd.miss ? 'Chưa có' : fd(f.kd.exp))}</td><td>${pill(f.bh.lvl, f.bh.lvl === 'na' ? '—' : f.bh.miss ? 'Chưa có' : fd(f.bh.exp))}</td><td>${esc(e.status)}</td></tr>`; }))}
       <p class="note">${L.length} / ${S.eq.length} thiết bị</p>`;
   }
 };
@@ -368,7 +382,7 @@ VIEWS.tb = {
   draw(code) {
     const e = S.byCode[code];
     if (!e) return `<p class="pad">Không tìm thấy thiết bị mã <b>${esc(code)}</b>. <a href="#thiet-bi">Xem danh sách thiết bị</a></p>`;
-    const f = info(e), { logs = [], mt = [], ct = [], rp = [], mh = [], fl = [], cks = [], trs = [] } = V.e === e ? V : {};
+    const f = info(e), nt = noTrack(e), { logs = [], mt = [], ct = [], rp = [], mh = [], fl = [], cks = [], trs = [] } = V.e === e ? V : {};
     const w = worth(e), r12 = mgr() ? +((S.y12 || []).find(x => x.equipment_id === e.id)?.repair_cost || 0) : 0, redLim = (+cfg().replace_pct || 30) / 100, warnLim = Math.min(0.15, redLim / 2), ratio = w ? r12 / w.value : 0;
     const d30 = addD(today(), -30), l30 = logs.filter(l => l.log_date >= d30), fuel30 = sum(l30, l => l.fuel);
     const mIn30 = l30.filter(l => +l.meter > 0), mPrev30 = logs.find(l => l.log_date < d30 && +l.meter > 0);
@@ -378,25 +392,27 @@ VIEWS.tb = {
     const cFiles = {}; fl.filter(x => x.ref_table === 'tb_certificates' && x.ref_id).forEach(x => (cFiles[x.ref_id] ??= []).push(x));
     return `<section class="hero"><div class="kicker">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><h1>${esc(e.code)} · ${esc(e.name)}</h1>
       <p>${esc([e.brand, e.model, e.year && 'SX ' + e.year, e.serial && 'Số ' + e.serial].filter(Boolean).join(' · '))}${e.operator ? ' · Vận hành: ' + esc(e.operator) : ''} · ${esc(e.status)}</p>
-      <div class="figs"><div><b>${nf(f.cur)}<small>${f.pm.u}</small></b><span>đồng hồ hiện tại</span></div><div><b>${nf(f.avg, 1)}</b><span>${f.pm.u}/ngày TB (30 ngày)</span></div>${mgr() ? `<div><b>${trd(repCost)}</b><span>chi phí sửa chữa đã ghi</span></div>` : ''}<div><b>${fuel30 && h30 > 0 ? nf(fuel30 / h30, 1) : '—'}</b><span>lít/${f.pm.u} (30 ngày)${e.fuel_norm ? ', định mức ' + nf(e.fuel_norm, 1) : ''}</span></div></div></section>
-      <form class="quick" id="quick"><label>Ngày chốt<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ hiện tại (${f.pm.u})<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Nhiên liệu cấp (lít)<input type="number" step="1" inputmode="decimal" id="qk-f"></label><label>Ghi chú<input id="qk-n"></label><button class="btn y">Lưu giờ</button><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button></form>
+      <div class="figs">${nt ? '' : `<div><b>${nf(f.cur)}<small>${f.pm.u}</small></b><span>đồng hồ hiện tại</span></div><div><b>${nf(f.avg, 1)}</b><span>${f.pm.u}/ngày TB (30 ngày)</span></div>`}${mgr() ? `<div><b>${trd(repCost)}</b><span>chi phí sửa chữa đã ghi</span></div>` : ''}${nt ? '' : `<div><b>${fuel30 && h30 > 0 ? nf(fuel30 / h30, 1) : '—'}</b><span>lít/${f.pm.u} (30 ngày)${e.fuel_norm ? ', định mức ' + nf(e.fuel_norm, 1) : ''}</span></div>`}</div></section>
+      ${nt
+        ? `<div class="bar"><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button><span class="note">Thiết bị phụ trợ — không nhập giờ hàng ngày/tuần và không thuộc diện bảo dưỡng định kỳ C1/C2.</span></div>`
+        : `<form class="quick" id="quick"><label>Ngày chốt<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ hiện tại (${f.pm.u})<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label><label>Nhiên liệu cấp (lít)<input type="number" step="1" inputmode="decimal" id="qk-f"></label><label>Ghi chú<input id="qk-n"></label><button class="btn y">Lưu giờ</button><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button></form>`}
       <div class="cards">
-        <div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo · Cấp ${f.pm.cap} (${capTxt(f.pm.cap)})</div><b>${nf(f.pm.next)} ${f.pm.u}</b>${esc(pmTxt(f.pm))}<div class="note">Lần trước: ${nf(f.pm.lastPM)} ${f.pm.u}</div><p><button class="btn sm y" data-act="add-maint" data-id="${e.id}">Ghi bảo dưỡng ${f.pm.cap}</button></p></div>
+        ${nt
+          ? `<div class="card"><div class="note">Bảo dưỡng định kỳ (C1 / C2)</div><b>Không áp dụng</b><div class="note">Đã loại trừ khỏi lịch bảo dưỡng định kỳ (máy hàn, máy phát nhỏ, máy bơm vữa, trạm trộn).</div></div>`
+          : `<div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo · Cấp ${f.pm.cap} (${capTxt(f.pm.cap)})</div><b>${nf(f.pm.next)} ${f.pm.u}</b>${esc(pmTxt(f.pm))}<div class="note">Lần trước: ${nf(f.pm.lastPM)} ${f.pm.u}</div><p><button class="btn sm y" data-act="add-maint" data-id="${e.id}">Ghi bảo dưỡng ${f.pm.cap}</button></p></div>`}
         <div class="card ${f.kd.lvl === 'na' ? '' : f.kd.lvl}"><div class="note">Kiểm định</div><b>${f.kd.exp ? fd(f.kd.exp) : '—'}</b>${esc(certTxt(f.kd))}${mgr() && e.need_kd ? `<p><button class="btn sm ghost" data-act="add-cert" data-id="${e.id}" data-k="KD">Thêm kiểm định</button></p>` : ''}</div>
         <div class="card ${f.bh.lvl === 'na' ? '' : f.bh.lvl}"><div class="note">Bảo hiểm</div><b>${f.bh.exp ? fd(f.bh.exp) : '—'}</b>${esc(certTxt(f.bh))}${mgr() && e.need_bh ? `<p><button class="btn sm ghost" data-act="add-cert" data-id="${e.id}" data-k="BH">Thêm bảo hiểm</button></p>` : ''}</div>
       </div>
       ${mgr() ? `<div class="cards"><div class="card ${w && ratio > redLim ? 'red' : w && ratio > warnLim ? 'amb' : ''}"><div class="note">Hiệu quả tài sản &amp; Nguyên giá</div>${w ? `<b>${trd(w.value)}</b>nguyên giá · còn lại ${trd(w.rest)} (${nf(w.age, 1)}/${nf(w.life)} năm)<div class="note">Sửa chữa 12 tháng: <b>${trd(r12)}</b> = <b>${pct(ratio)}</b> nguyên giá${ratio > redLim ? ' · <b class="tred">Vượt ' + pct(redLim) + ', sửa chữa không hiệu quả — cân nhắc đại tu/thanh lý.</b>' : ratio > warnLim ? ' · Vượt mức theo dõi ' + pct(warnLim) + '.' : ' · Trong ngưỡng an toàn.'}</div>` : '<b>—</b><span class="note">Chưa nhập nguyên giá. Bấm Sửa thông tin máy để nhập.</span>'}</div>
         <div class="card"><div class="note">Đơn giá giờ máy nội bộ</div><b>${e.rate_hour ? vnd(e.rate_hour) : '—'}</b><span class="note">dùng để đối chiếu doanh thu ca máy &amp; chi phí công trình</span></div></div>` : ''}
       <div class="bar"><button class="btn y" data-act="add-rep" data-id="${e.id}">Ghi sửa chữa</button><button class="btn ghost" data-act="check" data-id="${e.id}">Kiểm tra trước ca</button>${mgr() ? `<button class="btn ghost" data-act="transfer" data-id="${e.id}">Điều chuyển</button><button class="btn ghost" data-act="edit-eq" data-id="${e.id}">Sửa thông tin máy</button><button class="btn del" data-act="del-eq" data-id="${e.id}">Xóa máy</button>` : ''}</div>
-      <h2>Giờ chạy 12 tháng gần nhất</h2>
-      <div class="months">${mh.map(m => `<div><em>${+m.hours ? nf(m.hours) : ''}</em><i style="height:${(+m.hours / mx * 100).toFixed(1)}%"></i>${m.month.slice(5, 7)}/${m.month.slice(2, 4)}</div>`).join('')}</div>
+      ${nt && !mh.some(m => +m.hours > 0) ? '' : `<h2>Giờ chạy 12 tháng gần nhất</h2><div class="months">${mh.map(m => `<div><em>${+m.hours ? nf(m.hours) : ''}</em><i style="height:${(+m.hours / mx * 100).toFixed(1)}%"></i>${m.month.slice(5, 7)}/${m.month.slice(2, 4)}</div>`).join('')}</div>`}
       <h2>Sửa chữa và thay thế</h2>${repTable(rp, false)}
-      <h2>Bảo dưỡng (C1 / C2)</h2>${maintTable(mt, false)}
+      ${nt && !mt.length ? '' : `<h2>Bảo dưỡng (C1 / C2)</h2>${maintTable(mt, false)}`}
       <h2>Kiểm định, bảo hiểm</h2>${certTable(ct, false, cFiles)}
       <h2>Kiểm tra trước ca</h2>${tbl('stack', ['Ngày', 'Kết quả', 'Mục không đạt', 'Người kiểm tra'], cks.slice(0, 10).map(c => `<tr><td>${fd(c.check_date)}</td><td>${pill(c.ok ? 'ok' : 'red', c.ok ? 'Đạt' : 'Không đạt')}</td><td>${esc((c.failed || []).join(', '))}${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}</td><td>${esc(c.checked_by)}</td></tr>`))}
       ${trs.length ? `<h2>Lịch sử điều chuyển</h2>${tbl('stack', ['Ngày', 'Từ', 'Đến', '#Đồng hồ', 'Ghi chú'], trs.filter(t => (t.status || 'xong') === 'xong').map(t => `<tr><td>${fd(t.move_date)}</td><td>${esc(t.from_site)}</td><td>${esc(t.to_site)}</td><td class="n">${t.meter != null ? nf(t.meter) : ''}</td><td>${esc(t.note)}</td></tr>`))}` : ''}
-      <h2>Giờ đã nhập gần đây</h2>
-      ${(() => { const H = ['Ngày', '#Đồng hồ', '#Chênh lệch', 'Tình trạng', '#Nhiên liệu (lít)', 'Ghi chú'], rows = logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.note)}</td></tr>`; });
+      ${nt && !logs.length ? '' : `<h2>Giờ đã nhập gần đây</h2>` + (() => { const H = ['Ngày', '#Đồng hồ', '#Chênh lệch', 'Tình trạng', '#Nhiên liệu (lít)', 'Ghi chú'], rows = logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.note)}</td></tr>`; });
         return tbl('stack', H, rows.slice(0, 10)) + (rows.length > 10 ? `<details class="more"><summary>Xem thêm ${rows.length - 10} lượt nhập</summary>${tbl('stack', H, rows.slice(10))}</details>` : ''); })()}
       <h2>Ảnh, chứng từ</h2><div class="bar"><label class="btn ghost" style="cursor:pointer">Thêm ảnh, file<input type="file" id="up-eq" data-eq="${e.id}" accept="image/*,application/pdf" multiple hidden></label><span class="note" id="up-msg">Ảnh được thu nhỏ tự động trước khi tải lên.</span></div>
       <div class="files">${fl.map(x => `<div class="file"><a href="${esc(/^https:/.test(x.url || '') ? x.url : '#')}" target="_blank" rel="noopener">${/^image/.test(x.mime || '') && x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<i>PDF</i>'}<span>${esc(x.name)}</span><span class="note">${fd(x.created_at.slice(0, 10))}${x.ref_table === 'tb_repairs' ? ' · sửa chữa' : x.ref_table === 'tb_certificates' ? ' · KĐ/BH' : ''}</span></a>${mgr() || x.created_by === S.user.id ? `<button class="btn sm del" data-act="del-file" data-id="${x.id}" aria-label="Xóa tệp">×</button>` : ''}</div>`).join('') || '<p class="note">Chưa có tệp nào.</p>'}</div>
@@ -422,7 +438,7 @@ VIEWS.gio = {
   draw() {
     const isWk = F.gioMode !== 'day', mo = F.gmo || today().slice(0, 7), wks = weeksOf(mo), wi = F.gwk ?? curWkIdx(today()), wk = wks[wi] || wks[0], d = gioDate();
     const bm = bm04Status();
-    const A = filtEq().filter(e => e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung'), sites = [...new Set(A.map(e => e.site || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
+    const A = filtEq().filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e)), sites = [...new Set(A.map(e => e.site || ''))].sort((a, b) => a.localeCompare(b, 'vi'));
     const hasInWk = e => { const r = V.rows?.[e.id] || {}, x = D[e.id] || {}; return (x.m ?? r.meter) !== '' && (x.m ?? r.meter) != null || (r.prev_date && r.prev_date >= wk[0] && r.prev_date <= wk[1]) || hasLogBetween(e.id, wk[0], wk[1]); };
     const L0 = A.filter(e => !F.gs || (e.site || '') === F.gs).sort((a, b) => (a.site || '').localeCompare(b.site || '', 'vi') || (a.code || '').localeCompare(b.code || ''));
     const missInView = L0.filter(e => !hasInWk(e)).length;
@@ -441,7 +457,7 @@ VIEWS.gio = {
             : `<b>Lịch BM04a · Tuần ${bm.wi + 1} (${fd(bm.ws).slice(0, 5)}–${fd(bm.we).slice(0, 5)}):</b> còn ${bm.left} ngày đến hạn chốt cuối tuần (${fd(bm.we)}) · đã có ${doneCur}/${bm.total} máy.`;
     return `<h1 class="pad">Nhập giờ hoạt động &amp; nhiên liệu</h1>
       <div class="bm04-bar ${bmLvl}">
-        <div class="bm04-t">${bmMsg}<div class="note">Anh/chị có thể nhập vào bất kỳ ngày nào hoặc chốt 1 lần vào cuối tuần — hệ thống tự tổng hợp lên báo cáo BM04a (4 tuần/tháng: 1–8, 9–16, 17–23, 24–cuối tháng).</div></div>
+        <div class="bm04-t">${bmMsg}<div class="note">Anh/chị có thể nhập vào bất kỳ ngày nào hoặc chốt 1 lần vào cuối tuần — hệ thống tự tổng hợp lên báo cáo BM04a (4 tuần/tháng: 1–8, 9–16, 17–23, 24–cuối tháng). Đã tự động loại trừ máy hàn, máy phát nhỏ, máy bơm vữa, trạm trộn.</div></div>
         <div class="bm04-acts">
           ${bm.prevMiss.length ? `<button type="button" class="btn sm y" data-act="gio-wk" data-k="${bm.pmo}|${bm.pwi}">Chốt bổ sung Tuần ${bm.pwi + 1} (${bm.prevMiss.length})</button>` : ''}
           ${missInView ? `<button type="button" class="btn sm ${F.gmiss ? 'y' : 'ghost'}" data-act="gio-miss">${F.gmiss ? `Đang lọc: chưa nhập (${missInView}) ×` : `Chỉ xem máy chưa nhập tuần (${missInView})`}</button>` : ''}
@@ -455,7 +471,7 @@ VIEWS.gio = {
         ? `<label>Tháng<input type="month" id="f-gmo" data-f="gmo" data-load value="${mo}" max="${today().slice(0, 7)}"></label><label>Tuần báo cáo<select id="f-gwk" data-f="gwk" data-load>${wks.map((w, i) => `<option value="${i}" ${i === wi ? 'selected' : ''}>Tuần ${i + 1} (${fd(w[0]).slice(0, 5)} – ${fd(w[1]).slice(0, 5)})</option>`).join('')}</select></label>`
         : `<label>Ngày<input type="date" id="f-date" data-f="date" data-load value="${F.date}" max="${today()}"></label>`}
         <label>Dự án<select id="f-gs" data-f="gs"><option value="">Tất cả (${A.length} máy)</option>${sites.map(x => `<option value="${esc(x)}" ${x === F.gs ? 'selected' : ''}>${esc(x || 'Chưa có dự án')} (${A.filter(e => (e.site || '') === x).length})</option>`).join('')}</select></label>
-        <label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label>
+        <label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g, false, true)}</select></label>
         <label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên máy…"></label>
         <button class="btn y" data-act="save-day">Lưu tất cả</button></div>
       ${tbl('stack sheet', ['Thiết bị', 'Dự án', isWk ? 'Lần chốt gần nhất' : 'Lần trước', isWk ? '#Đồng hồ cuối tuần' : '#Đồng hồ hôm nay', isWk ? '#Chạy trong tuần' : '#Giờ chạy', isWk ? '#Tổng dầu tuần (lít)' : '#Nhiên liệu (lít)', 'Tình trạng', 'Ghi chú'], L.map(e => { const r = V.rows?.[e.id] || {}, x = D[e.id] || {}, u = unitOf(e); const m = x.m ?? (r.meter ?? ''); const st = x.s ?? (r.state || 'L'); const inW = isWk && hasInWk(e);
@@ -468,14 +484,14 @@ function hc(prev, m, prevDate, curDate, isKm) { if (m === '' || m == null || pre
 VIEWS['bao-duong'] = {
   async load() { V = { mt: await q(sb.from('tb_maintenance').select('*').order('done_date', { ascending: false }).limit(1000)) }; },
   draw() {
-    const L = filtEq().filter(e => e.status !== 'Dừng sử dụng').map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
+    const L = filtEq().filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e)).map(e => ({ e, f: info(e) })).sort((a, b) => a.f.pm.remain - b.f.pm.remain);
     const mt = (V.mt || []).filter(m => inCo(m.equipment_id) && (!F.eq || m.equipment_id === F.eq));
     return `<h1 class="pad">Bảo dưỡng định kỳ (C1 / C2)</h1>
-      <p class="note">Luân phiên C1 (thay dầu động cơ) và C2 (thay dầu + lọc) theo chu kỳ máy. Khi ghi bảo dưỡng và chọn C1/C2, vật tư theo định mức máy tự động xuất từ kho dự án máy đang đứng.</p>
-      <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="add-maint">Ghi bảo dưỡng C1/C2</button></div>
+      <p class="note">Luân phiên C1 (thay dầu động cơ) và C2 (thay dầu + lọc) theo chu kỳ máy. Khi ghi bảo dưỡng và chọn C1/C2, vật tư theo định mức máy tự động xuất từ kho dự án máy đang đứng. Đã tự động loại trừ máy hàn, máy phát nhỏ, máy bơm vữa, trạm trộn.</p>
+      <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g, false, true)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label><button class="btn y" data-act="add-maint">Ghi bảo dưỡng C1/C2</button></div>
       <h2>Lịch bảo dưỡng sắp tới</h2>
       ${tbl('stack', ['Thiết bị', 'Dự án', '#Lần trước', '#Hiện tại', '#Mốc tới', 'Cấp tới', 'Còn lại', 'Dự kiến', ''], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${esc(e.site || '')}</td><td class="n">${nf(f.pm.lastPM)} ${f.pm.u}</td><td class="n">${nf(f.cur)} ${f.pm.u}</td><td class="n">${nf(f.pm.next)} ${f.pm.u}</td><td>${pill(f.pm.cap === 'C2' ? 'amb' : 'info', f.pm.cap)}</td><td>${pill(f.pm.lvl, f.pm.remain <= 0 ? 'Quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : nf(f.pm.remain) + ' ' + f.pm.u)}</td><td>${f.pm.eta ? fd(f.pm.eta) : ''}</td><td><button class="btn sm y" data-act="add-maint" data-id="${e.id}">Ghi ${f.pm.cap}</button></td></tr>`))}
-      <h2>Lịch sử bảo dưỡng</h2><div class="bar"><label>Thiết bị<select id="f-eq" data-f="eq">${eqOpts(F.eq)}</select></label></div>
+      <h2>Lịch sử bảo dưỡng</h2><div class="bar"><label>Thiết bị<select id="f-eq" data-f="eq">${eqOpts(F.eq, 'Tất cả thiết bị', true)}</select></label></div>
       ${maintTable(mt, true)}<p class="note">${mgr() ? `Tổng chi phí: <b>${vnd(sum(mt, m => m.cost))}</b> · ` : ''}${mt.length} lần</p>`;
   }
 };
@@ -541,7 +557,7 @@ function pmAt(e, D, r30) {
 }
 const isPmPart = n => { const x = String(n || '').trim().toLowerCase(); return /^((đntt\s+)?(cp|chi phí)\s*)?(mua\s+)?(bộ |lõi |phin |bầu )?(dầu|nhớt|lọc|mỡ)(?=$|[\s,.;:(\/+-])/u.test(x) || /^(cước|phí|chi phí|cp|nhận)/u.test(x) && /(^|\s)lọc(?=$|[\s,.;:(\/+-])/u.test(x); };
 const isEngOil = n => { const x = String(n || '').trim().toLowerCase(); return /^(dầu|nhớt)/u.test(x) && /động cơ|máy nổ|\b(5|10|15|20)w|cf-?4|ci-?4|ch-?4|cd ?40/u.test(x); };
-const inPlan = e => e.grp !== 'Chi phí chung' && (e.use_unit || V.capEq?.has(e.id) || V.kitBy?.[e.id]);
+const inPlan = e => !noTrack(e) && (e.use_unit || V.capEq?.has(e.id) || V.kitBy?.[e.id]);
 // danh sách kế hoạch của kỳ p: đã chốt thì lấy bản chốt, chưa thì tính theo số liệu
 const planD = p => { const d = F.kd && F.kd.slice(0, 7) >= perAdd(p, -1) && F.kd.slice(0, 7) <= p ? F.kd : planDate(p); return d < today() ? d : today(); };
 function planRows(p, live) {
@@ -940,7 +956,7 @@ const isKho = s => /^(kho|xưởng|bãi|chờ thanh lý)/i.test((s || '').trim()
 const CL = g => /lu|đầm/i.test(g) ? 'Máy lu Đầm rung' : /đào|xúc/i.test(g) ? 'Máy đào, máy xúc' : /san/i.test(g) ? 'Máy san' : /ủi/i.test(g) ? 'Máy ủi' : /ô tô|xe/i.test(g) ? 'Xe ben, xe tưới nước' : 'Máy thi công cơ giới';
 function gmRows(mo) {
   const end = perEnd(mo), days = +end.slice(8), plan = (+cfg().std_hours || 8) * days, wk = [[mo + '-01', mo + '-08'], [mo + '-09', mo + '-16'], [mo + '-17', mo + '-23'], [mo + '-24', end]];
-  const rows = S.eq.filter(e => inCo(e.id) && e.use_unit && e.grp !== 'Chi phí chung').map(e => {
+  const rows = S.eq.filter(e => inCo(e.id) && e.use_unit && !noTrack(e)).map(e => {
     const L = (V.hlBy?.[e.id] || []).filter(h => h.meter != null), at = d => { let m = null; for (const h of L) { if (h.log_date <= d) m = +h.meter; else break; } return m; };
     let prev = at(perAdd(mo, -1) + '-' + perEnd(perAdd(mo, -1)).slice(8)); if (prev == null) prev = L.find(h => h.log_date >= wk[0][0] && h.log_date <= end)?.meter ?? null; if (prev != null) prev = +prev;
     const w = wk.map(([, b]) => { const s0 = prev, v = at(b) ?? s0; prev = v; return { s: s0, e: v, h: s0 != null && v != null ? Math.max(0, Math.round((v - s0) * 10) / 10) : null }; });
@@ -1057,16 +1073,16 @@ const ICON = {
 VIEWS['tho'] = {
   draw() {
     if (!F.teq) F.teq = localStorage.getItem('tb_eq') || ''; const e = S.byId[F.teq]; if (e) localStorage.setItem('tb_eq', e.id);
-    const f = e && info(e), open = e ? (S.open || []).filter(r => r.equipment_id === e.id) : [];
+    const f = e && info(e), nt = e && noTrack(e), open = e ? (S.open || []).filter(r => r.equipment_id === e.id) : [];
     return `<section class="hero"><div class="kicker">Nhập nhanh tại công trường</div><h1>Chào ${esc((S.prof?.full_name || '').split(' ').pop() || 'bạn')}</h1><p>Chọn máy bạn đang phụ trách, rồi bấm nút việc cần làm bên dưới.</p></section>
       <div class="bar"><label style="flex:1">Máy<select id="f-teq" data-f="teq" class="big-sel"><option value="">Chọn máy…</option>${S.eq.map(x => `<option value="${x.id}" ${x.id === F.teq ? 'selected' : ''}>${esc(x.code + ' · ' + x.name)}</option>`).join('')}</select></label></div>
       ${e ? `<div class="card machine"><div><div class="note">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><b>${esc(e.code)} · ${esc(e.name)}</b>
-          <div class="kv"><span>Đồng hồ <strong>${nf(f.cur, 1)} ${f.pm.u}</strong></span><span>Bảo dưỡng ${f.pm.cap} (${capTxt(f.pm.cap)}) ${pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)}</span>${f.last ? `<span>Nhập giờ lần cuối <strong>${fd(f.last)}</strong></span>` : ''}${open.length ? `<span>${pill('red', open.length + ' phiếu chưa sửa xong')}</span>` : ''}</div></div>
+          <div class="kv">${nt ? `<span>Bảo dưỡng ${pill('na', 'Không áp dụng')}</span>` : `<span>Đồng hồ <strong>${nf(f.cur, 1)} ${f.pm.u}</strong></span><span>Bảo dưỡng ${f.pm.cap} (${capTxt(f.pm.cap)}) ${pill(f.pm.lvl, f.pm.remain <= 0 ? 'quá ' + nf(-f.pm.remain) + ' ' + f.pm.u : 'còn ' + nf(f.pm.remain) + ' ' + f.pm.u)}</span>${f.last ? `<span>Nhập giờ lần cuối <strong>${fd(f.last)}</strong></span>` : ''}`}${open.length ? `<span>${pill('red', open.length + ' phiếu chưa sửa xong')}</span>` : ''}</div></div>
           ${S.off ? '' : `<a class="btn sm ghost" href="#tb-${encodeURIComponent(e.code)}">Hồ sơ máy</a>`}</div>
         <div class="big">
-          <button class="tile t-y" data-act="tho-hours" data-id="${e.id}">${ICON.clock}<b>Nhập giờ</b><span>Số đồng hồ cuối tuần/ngày, nhiên liệu</span></button>
+          ${nt ? '' : `<button class="tile t-y" data-act="tho-hours" data-id="${e.id}">${ICON.clock}<b>Nhập giờ</b><span>Số đồng hồ cuối tuần/ngày, nhiên liệu</span></button>`}
           ${S.off ? '' : `<button class="tile t-r" data-act="report" data-id="${e.id}">${ICON.alert}<b>Báo hỏng</b><span>Mô tả, chụp ảnh hư hỏng</span></button>
-          <button class="tile t-g" data-act="add-maint" data-id="${e.id}">${ICON.wrench}<b>Đã bảo dưỡng ${f.pm.cap}</b><span>Ghi giờ BD, tự xuất kho vật tư dự án</span></button>
+          ${nt ? '' : `<button class="tile t-g" data-act="add-maint" data-id="${e.id}">${ICON.wrench}<b>Đã bảo dưỡng ${f.pm.cap}</b><span>Ghi giờ BD, tự xuất kho vật tư dự án</span></button>`}
           <button class="tile" data-act="move-out" data-eq="${e.id}">${ICON.box}<b>Lấy phụ tùng</b><span>Ghi xuất kho cho máy này</span></button>`}
           <button class="tile t-g" data-act="check" data-id="${e.id}">${ICON.check}<b>Kiểm tra trước ca</b><span>${(S.ck || []).some(c => c.equipment_id === e.id && c.check_date === today()) ? 'Hôm nay đã kiểm tra' : 'Chưa kiểm tra hôm nay'}</span></button>
         </div>` : '<p class="note">Chưa chọn máy. Bạn cũng có thể quét tem QR trên máy để mở thẳng hồ sơ.</p>'}`;
@@ -1974,7 +1990,7 @@ VIEWS['nguoi-dung'] = {
 let M = null, RL = [];
 const fld = (n, l, v = '', t = 'text', x = '') => `<label>${l}<input name="${n}" id="mf-${n}" type="${t}" value="${esc(v ?? '')}" ${t === 'number' ? 'step="any" inputmode="decimal"' : ''} ${x}></label>`;
 const sel = (n, l, opts, v) => `<label>${l}<select name="${n}" id="mf-${n}">${opts.map(o => Array.isArray(o) ? o : [o, o]).map(([k, t]) => `<option value="${esc(k)}" ${String(k) === String(v ?? '') ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
-const eqSel = v => sel('equipment_id', 'Thiết bị', S.eq.map(e => [e.id, e.code + ' · ' + e.name]), v);
+const eqSel = (v, tracked) => sel('equipment_id', 'Thiết bị', (tracked ? S.eq.filter(e => !noTrack(e) || e.id === v) : S.eq).map(e => [e.id, e.code + ' · ' + e.name]), v);
 function modal(title, body, save, wide) {
   M = { save }; const ov = $('#ov');
   ov.innerHTML = `<form class="box" id="mf" ${wide ? 'style="width:min(1000px,100%)"' : ''}><h2>${esc(title)}</h2>${body}<p class="err" id="merr"></p><div class="row"><button type="button" class="btn ghost" data-act="close">Hủy</button><button class="btn y" id="msave">Lưu</button></div></form>`;
@@ -1999,8 +2015,9 @@ async function openEq(id) {
       await loadCore(); if (!id || e.code !== o.code) location.hash = 'tb-' + encodeURIComponent(o.code); });
 }
 async function openMaint(eqId, id) {
-  const m = id ? await q(sb.from('tb_maintenance').select('*').eq('id', id).single()) : { equipment_id: eqId || F.eq || S.eq[0]?.id, done_date: today(), done_tasks: [] };
-  if (!id && m.equipment_id) { const f = info(S.byId[m.equipment_id]); m.meter = Math.round(f.cur); m.cap = f.pm.cap; m.level = m.cap === 'C2' ? 500 : 250; }
+  const defEq = eqId || (F.eq && !noTrack(S.byId[F.eq]) ? F.eq : null) || S.eq.find(e => !noTrack(e))?.id || S.eq[0]?.id;
+  const m = id ? await q(sb.from('tb_maintenance').select('*').eq('id', id).single()) : { equipment_id: defEq, done_date: today(), done_tasks: [] };
+  if (!id && m.equipment_id) { const f = info(S.byId[m.equipment_id]); m.meter = Math.round(f.cur); m.cap = f.pm.cap || 'C1'; m.level = m.cap === 'C2' ? 500 : 250; }
   else if (id) { m.cap = m.cap || (+m.level >= 500 ? 'C2' : 'C1'); }
   const [stk0, ss0] = await Promise.all([
     q(sb.from('tb_v_stock').select('*').order('name')).catch(() => []),
@@ -2013,7 +2030,7 @@ async function openMaint(eqId, id) {
   ML_SITE = defSite;
   ML = oldMoves.map(x => ({ part: x.part_id, qty: -x.qty, had: -x.qty }));
   const extra = m.note ?? (id && !(m.done_tasks || []).length ? m.items : '');
-  modal(id ? 'Sửa bảo dưỡng' : 'Ghi bảo dưỡng định kỳ (C1 / C2)', `<div class="grid2">${eqSel(m.equipment_id)}${fld('done_date', 'Ngày thực hiện', m.done_date, 'date', 'required')}${fld('meter', 'Đồng hồ lúc bảo dưỡng *', m.meter, 'number', 'required')}${sel('cap', 'Cấp bảo dưỡng *', [['C1', 'C1 · Thay dầu động cơ'], ['C2', 'C2 · Thay dầu + lọc']], m.cap || 'C1')}${pjOn() ? pjSel('site', 'Dự án xuất kho vật tư', defSite) : fld('site', 'Dự án xuất kho vật tư', defSite)}${mgr() ? fld('cost', 'Chi phí (đ, để trống tự tính từ vật tư)', m.cost, 'number') : ''}${fld('done_by', 'Người thực hiện', m.done_by)}</div>
+  modal(id ? 'Sửa bảo dưỡng' : 'Ghi bảo dưỡng định kỳ (C1 / C2)', `<div class="grid2">${eqSel(m.equipment_id, true)}${fld('done_date', 'Ngày thực hiện', m.done_date, 'date', 'required')}${fld('meter', 'Đồng hồ lúc bảo dưỡng *', m.meter, 'number', 'required')}${sel('cap', 'Cấp bảo dưỡng *', [['C1', 'C1 · Thay dầu động cơ'], ['C2', 'C2 · Thay dầu + lọc']], m.cap || 'C1')}${pjOn() ? pjSel('site', 'Dự án xuất kho vật tư', defSite) : fld('site', 'Dự án xuất kho vật tư', defSite)}${mgr() ? fld('cost', 'Chi phí (đ, để trống tự tính từ vật tư)', m.cost, 'number') : ''}${fld('done_by', 'Người thực hiện', m.done_by)}</div>
     <h3 style="margin:14px 0 4px">Vật tư tự xuất kho dự án <span class="note" id="ml-sum"></span></h3>
     <p class="note" id="ml-hint">Hệ thống tự điền vật tư theo định mức C1/C2 của máy và trừ vào kho dự án đã chọn khi bấm Lưu.</p>
     <p class="note" id="ml-miss"></p>
