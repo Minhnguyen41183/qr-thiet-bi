@@ -140,6 +140,8 @@ const isKhoSite = s => !String(s || '').trim() || /^(kho|xưởng|bãi|chờ tha
 // máy phụ trợ không theo dõi giờ hàng ngày/tuần và không bảo dưỡng định kỳ C1/C2
 function noTrack(e) {
   if (!e) return true;
+  // có danh mục thiết bị chính (BM04a) thì chỉ máy trong danh mục mới theo dõi giờ, nhiên liệu, bảo dưỡng và báo cáo
+  if (S.eq.some(x => x.is_main)) return !e.is_main;
   const g = String(e.grp || '').trim(), n = String(e.name || '').trim();
   if (/^(chi phí chung|máy bơm vữa|máy bơm|máy phát hàn|máy hàn|trạm trộn)$/i.test(g)) return true;
   if (/máy phát hàn|máy hàn|bơm vữa|trạm trộn|máy phát nhỏ/i.test(n)) return true;
@@ -641,7 +643,7 @@ const repTot = r => sum(r.repair_items || [], i => (+i.qty || 0) * (+i.unit_pric
 // BM.02 bảng tổng hợp tình trạng thiết bị: tính từ trạng thái hàng ngày (L hoạt động, C chờ việc, H sửa chữa, B bảo dưỡng), phiếu sửa chữa và bảo dưỡng trong khoảng ngày
 function bm02Rows(a, z) {
   const RP = (V.rep || []).filter(r => r.repair_date <= z && (r.repair_date >= a || (r.status || 'xong') !== 'xong' || (r.done_date && r.done_date >= a)));
-  return S.eq.filter(e => inCo(e.id) && e.grp !== 'Chi phí chung' && (e.use_unit || RP.some(r => r.equipment_id === e.id))).map(e => {
+  return S.eq.filter(e => inCo(e.id) && e.grp !== 'Chi phí chung' && !noTrack(e) && (e.use_unit || RP.some(r => r.equipment_id === e.id))).map(e => {
     const L = (V.hlBy?.[e.id] || []).filter(h => h.log_date >= a && h.log_date <= z), n = st => L.filter(h => (h.state || 'L') === st).length, last = L[L.length - 1]?.state;
     const rp = RP.filter(r => r.equipment_id === e.id), open = rp.filter(r => (r.status || 'xong') !== 'xong'), mt = (V.mtBy?.[e.id] || []).filter(m => +m.meter > 0 && m.done_date >= a && m.done_date <= z);
     const act = e.status === 'Đang sửa chữa' || open.some(r => r.status === 'dang') ? 'Đang sửa chữa' : open.length || last === 'H' ? 'Máy hỏng, chờ sửa' : last === 'B' ? 'Đang bảo dưỡng' : e.status === 'Chờ việc' || last === 'C' ? 'Dừng chờ' : e.status === 'Dừng sử dụng' ? 'Dừng sử dụng' : 'Máy đang hoạt động bình thường';
@@ -1570,7 +1572,7 @@ VIEWS['sua-chua'] = {
 // giờ định mức = 8 giờ/ngày × số ngày lịch trong kỳ (cách tính của công ty, giống BM04)
 function effPlan(a, b) { const c = cfg(); return (diff(a, b) + 1) * (+c.std_hours || 8); }
 // nhóm máy không tính hiệu suất sử dụng (máy phục vụ, chạy theo nhu cầu)
-const NO_EFF = /^(máy bơm vữa|máy phát hàn|máy phát điện|trạm trộn|máy bơm|chi phí chung)$/i, noEff = e => NO_EFF.test(String(e.grp || '').trim()) || unitOf(e) === 'km';
+const NO_EFF = /^(máy bơm vữa|máy phát hàn|máy phát điện|trạm trộn|máy bơm|chi phí chung)$/i, noEff = e => NO_EFF.test(String(e.grp || '').trim()) || unitOf(e) === 'km' || noTrack(e);
 // trung bình hiệu suất, sẵn sàng: chỉ tính máy có nhập giờ trong kỳ và chưa dừng sử dụng
 const effOk = r => r.grade !== '—' && r.e.status !== 'Dừng sử dụng', effAvg = (a, k) => { const w = a.filter(effOk); return w.length ? sum(w, r => r[k]) / w.length : null; };
 function effRows(ef, a, b, list) {
@@ -2328,13 +2330,13 @@ function modal(title, body, save, wide) {
 function close() { $('#ov').hidden = true; $('#ov').innerHTML = ''; M = null; }
 const nn = v => v === '' || v == null ? null : +v;
 async function openEq(id) {
-  const e = id ? S.byId[id] : { status: 'Hoạt động', pm_interval: 250, need_kd: true, need_bh: true };
+  const e = id ? S.byId[id] : { status: 'Hoạt động', pm_interval: 250, need_kd: true, need_bh: true, is_main: true };
   modal(id ? 'Sửa thông tin máy' : 'Thêm thiết bị', `<div class="grid2">${coSel(e.company_id)}${fld('code', 'Mã thiết bị *', e.code, 'text', 'required')}${fld('name', 'Tên thiết bị *', e.name, 'text', 'required')}
     <label>Nhóm máy<input name="grp" id="mf-grp" list="grps" value="${esc(e.grp)}"><datalist id="grps">${GROUPS.map(g => `<option value="${g}">`).join('')}</datalist></label>
     ${fld('brand', 'Hãng', e.brand)}${fld('model', 'Model', e.model)}${fld('serial', 'Số serial, số khung', e.serial)}${fld('year', 'Năm sản xuất', e.year, 'number')}${pjOn() ? pjSel('site', 'Công trường, dự án', e.site) : fld('site', 'Công trường', e.site)}${fld('operator', 'Người vận hành', e.operator)}${sel('status', 'Trạng thái', EQST, e.status)}
     ${fld('meter0', 'Giờ đồng hồ lúc đưa vào hệ thống', e.meter0, 'number')}${fld('pm0', 'Giờ đồng hồ lần bảo dưỡng gần nhất', e.pm0, 'number')}${fld('pm_interval', 'Chu kỳ bảo dưỡng (giờ hoặc km)', e.pm_interval, 'number')}${sel('pm_unit', 'Đồng hồ tính theo', [['h', 'Giờ máy'], ['km', 'Km (ô tô)']], e.pm_unit || 'h')}${fld('use_unit', 'Đơn vị sử dụng (có thì vào kế hoạch BD tháng, VD: FCIC)', e.use_unit)}${fld('pm_note', 'Ghi chú kế hoạch BD (VD: Chờ dự án mới BD)', e.pm_note)}${fld('fuel_norm', 'Định mức nhiên liệu (lít/giờ)', e.fuel_norm, 'number')}
     ${mgr() ? `${fld('value', 'Nguyên giá (đ)', e.value, 'number')}${fld('buy_date', 'Ngày đưa vào sử dụng', e.buy_date, 'date')}${fld('life_years', 'Thời gian khấu hao (năm)', e.life_years ?? 10, 'number')}${fld('rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)', e.rate_hour, 'number')}` : ''}</div>
-    <label class="chk"><input type="checkbox" name="need_kd" ${e.need_kd ? 'checked' : ''}> Bắt buộc kiểm định (cẩu, máy khoan cọc nhồi…)</label><label class="chk"><input type="checkbox" name="need_bh" ${e.need_bh ? 'checked' : ''}> Có mua bảo hiểm</label>
+    <label class="chk"><input type="checkbox" name="is_main" ${e.is_main ? 'checked' : ''}> Thiết bị chính (danh mục BM04a): nhập giờ, nhiên liệu, bảo dưỡng định kỳ, báo cáo. Bỏ chọn thì chỉ theo dõi chi phí sửa chữa</label><label class="chk"><input type="checkbox" name="need_kd" ${e.need_kd ? 'checked' : ''}> Bắt buộc kiểm định (cẩu, máy khoan cọc nhồi…)</label><label class="chk"><input type="checkbox" name="need_bh" ${e.need_bh ? 'checked' : ''}> Có mua bảo hiểm</label>
     <label>Ghi chú<textarea name="note">${esc(e.note)}</textarea></label>`,
     async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, use_unit: v.use_unit || null, pm_note: v.pm_note || null, fuel_norm: nn(v.fuel_norm), company_id: v.company_id || e.company_id || defCo() }; if ('site' in o) o.site = o.site || null;
       if ('value' in v) Object.assign(o, { value: nn(v.value), buy_date: v.buy_date || null, life_years: nn(v.life_years) || 10, rate_hour: nn(v.rate_hour) });
