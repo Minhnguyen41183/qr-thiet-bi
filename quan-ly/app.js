@@ -211,6 +211,7 @@ function warns(extra = []) {
     if (f.pm.lvl !== 'ok' && f.pm.lvl !== 'na') out.push({ e, lvl: f.pm.lvl, k: `Bảo dưỡng ${f.pm.cap} (${f.pm.cap === 'C2' ? 'dầu + lọc' : 'thay dầu'})`, t: pmTxt(f.pm), act: 'add-maint', o: f.pm.remain });
     for (const [k, n] of [['kd', 'Kiểm định'], ['bh', 'Bảo hiểm']]) { const x = f[k]; if (x.lvl === 'red' || x.lvl === 'amb') out.push({ e, lvl: x.lvl, k: n, t: certTxt(x), pl: x.miss ? 'Thiếu hồ sơ' : undefined, act: 'add-cert', kind: k.toUpperCase(), o: x.miss ? 9e3 : x.days * 10 }); }
     if (f.stale) stale.push(e);
+    if (mgr() && !noTrack(e) && !(S.kitsBy?.[e.id] || []).length) out.push({ e, lvl: 'info', k: 'Bảo dưỡng: chưa có định mức vật tư C1/C2', t: 'Phiếu bảo dưỡng của máy này sẽ chưa có dòng vật tư mặc định', act: 'kit', bl: 'Nhập định mức', o: 5e3 });
   }
   const bm = bm04Status();
   if (bm.prevMiss.length) out.push({ where: bm.prevMiss.length + ' máy', lvl: 'red', k: `Chưa chốt giờ Tuần ${bm.pwi + 1} (BM04a)`, pl: 'Quá hạn tuần', t: `Tuần ${bm.pwi + 1} (${fd(bm.pws).slice(0, 5)}–${fd(bm.pwe).slice(0, 5)}) còn ${bm.prevMiss.length}/${bm.total} máy chưa nhập giờ: ${bm.prevMiss.slice(0, 10).map(e => e.code).join(', ')}${bm.prevMiss.length > 10 ? '…' : ''}`, act: 'gio-wk', k2: bm.pmo + '|' + bm.pwi, bl: `Chốt Tuần ${bm.pwi + 1}`, o: -600 });
@@ -401,7 +402,7 @@ VIEWS.tb = {
       <div class="cards">
         ${nt
           ? `<div class="card"><div class="note">Bảo dưỡng định kỳ (C1 / C2)</div><b>Không áp dụng</b><div class="note">Đã loại trừ khỏi lịch bảo dưỡng định kỳ (máy hàn, máy phát nhỏ, máy bơm vữa, trạm trộn).</div></div>`
-          : `<div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo · Cấp ${f.pm.cap} (${capTxt(f.pm.cap)})</div><b>${nf(f.pm.next)} ${f.pm.u}</b>${esc(pmTxt(f.pm))}<div class="note">Lần trước: ${nf(f.pm.lastPM)} ${f.pm.u}</div><p><button class="btn sm y" data-act="add-maint" data-id="${e.id}">Ghi bảo dưỡng ${f.pm.cap}</button></p></div>`}
+          : `<div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo · Cấp ${f.pm.cap} (${capTxt(f.pm.cap)})</div><b>${nf(f.pm.next)} ${f.pm.u}</b>${esc(pmTxt(f.pm))}<div class="note">Lần trước: ${nf(f.pm.lastPM)} ${f.pm.u}</div>${(S.kitsBy?.[e.id] || []).length ? `<div class="note">Định mức vật tư: ${S.kitsBy[e.id].length} dòng</div>` : `<div>${pill('amb', 'Chưa có định mức vật tư C1/C2')}</div>`}<p><button class="btn sm y" data-act="add-maint" data-id="${e.id}">Ghi bảo dưỡng ${f.pm.cap}</button>${mgr() ? ` <button class="btn sm ghost" data-act="kit" data-id="${e.id}">${(S.kitsBy?.[e.id] || []).length ? 'Sửa' : 'Nhập'} định mức vật tư</button>` : ''}</p></div>`}
         <div class="card ${f.kd.lvl === 'na' ? '' : f.kd.lvl}"><div class="note">Kiểm định</div><b>${f.kd.exp ? fd(f.kd.exp) : '—'}</b>${esc(certTxt(f.kd))}${mgr() && e.need_kd ? `<p><button class="btn sm ghost" data-act="add-cert" data-id="${e.id}" data-k="KD">Thêm kiểm định</button></p>` : ''}</div>
         <div class="card ${f.bh.lvl === 'na' ? '' : f.bh.lvl}"><div class="note">Bảo hiểm</div><b>${f.bh.exp ? fd(f.bh.exp) : '—'}</b>${esc(certTxt(f.bh))}${mgr() && e.need_bh ? `<p><button class="btn sm ghost" data-act="add-cert" data-id="${e.id}" data-k="BH">Thêm bảo hiểm</button></p>` : ''}</div>
       </div>
@@ -792,13 +793,13 @@ function drawKL() {
   tb.innerHTML = KL.map((l, i) => `<tr><td><input data-kl="${i}|part_name" value="${esc(l.part_name)}" placeholder="VD: Lọc nhớt P550406"></td><td><input data-kl="${i}|part_code" value="${esc(l.part_code)}" style="width:7em"></td><td><input data-kl="${i}|equiv" value="${esc(l.equiv)}" style="width:7em"></td><td><input data-kl="${i}|unit" value="${esc(l.unit)}" style="width:4em"></td><td><input type="number" step="any" min="0" data-kl="${i}|qty" value="${esc(l.qty)}" style="width:5em"></td><td><select data-kl="${i}|levels"><option value="C2" ${l.levels !== 'C1,C2' ? 'selected' : ''}>Chỉ C2</option><option value="C1,C2" ${l.levels === 'C1,C2' ? 'selected' : ''}>C1 và C2</option></select></td><td><button type="button" class="btn sm del" data-act="kl-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
 }
 function openKit(eid) {
-  const e = S.byId[eid]; KL = (V.kitBy?.[eid] || []).map(k => ({ ...k }));
+  const e = S.byId[eid]; KL = (V.kitBy?.[eid] || S.kitsBy?.[eid] || []).map(k => ({ ...k }));
   if (!KL.length) KL = [{ part_name: 'Lọc nhớt', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Lọc nhiên liệu thô', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Lọc nhiên liệu tinh', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Dầu động cơ 20W50', unit: 'Lít', qty: '', levels: 'C1,C2' }];
   modal('Vật tư bảo dưỡng · ' + e.code + ' ' + e.name, `<p class="note">Lọc thường chỉ thay ở cấp C2; dầu động cơ thay mọi lần (C1 và C2). Số lượng là số cần cho một lần bảo dưỡng.</p>
     <div class="scroll"><table class="lines" id="kl"><thead><tr><th>Tên vật tư</th><th>Mã</th><th>Tương đương</th><th>ĐVT</th><th>SL</th><th>Thay ở</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="kl-add">Thêm dòng</button></div>`,
     async () => { const rows = KL.filter(l => String(l.part_name || '').trim()).map((l, i) => ({ equipment_id: eid, part_name: l.part_name.trim(), part_code: (l.part_code || '').trim() || (l.part_name.match(/\b([PR]0?\d{5,6})\b/) || [])[1] || null, equiv: l.equiv || null, unit: l.unit || 'Cái', qty: +l.qty || 0, levels: l.levels || 'C2', sort: i }));
-      await q(sb.from('tb_pm_kits').delete().eq('equipment_id', eid)); if (rows.length) await q(sb.from('tb_pm_kits').insert(rows)); }, true);
+      await q(sb.from('tb_pm_kits').delete().eq('equipment_id', eid)); if (rows.length) await q(sb.from('tb_pm_kits').insert(rows)); if (V.kitBy) V.kitBy[eid] = rows; await loadCore(); }, true);
   drawKL();
 }
 
@@ -2408,7 +2409,7 @@ async function openMaint(eqId, id) {
         const prev = hist.find(h => (h.cap || (+h.level >= 500 ? 'C2' : 'C1')) === cap);
         if (prev) ML = [...(await q(sb.from('tb_stock_moves').select('part_id,qty').eq('maint_id', prev.id)).catch(() => [])).map(x => ({ part: x.part_id, qty: -x.qty, sug: 1 })), ...(prev.parts || []).map(x => ({ name: x.name, code: x.code || '', unit: x.unit || '', qty: x.qty, sug: 1, free: 1 }))];
       }
-      ML.push(...ex); if (missEl) missEl.innerHTML = !kit.length && !ML.length ? `<span class="pill amb">Máy này chưa có định mức vật tư ${cap}.</span> Bấm Thêm vật tư để ghi, lần sau sẽ tự gợi ý theo phiếu này. Nên khai định mức ở trang Định mức vật tư.` : '';
+      ML.push(...ex); if (missEl) missEl.innerHTML = !kit.length && !ML.length ? `<span class="pill amb">Máy này chưa có định mức vật tư C1/C2.</span> Nhập định mức tại trang của máy (Thiết bị › chọn máy › thẻ Bảo dưỡng › nút Nhập định mức vật tư)${mgr() ? ` hoặc <button type="button" class="btn sm ghost" data-act="kit" data-id="${eid}">Nhập định mức ngay</button>` : ', do quản lý nhập'}. Lần này có thể bấm Thêm vật tư để ghi tay.` : '';
       drawML();
     } else {
       if (missEl) missEl.innerHTML = '';
