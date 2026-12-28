@@ -56,7 +56,7 @@ const GROUPS = ['Máy lu rung', 'Máy đào bánh xích', 'Máy khoan cọc nh�
 const EQST = ['Hoạt động', 'Chờ việc', 'Đang sửa chữa', 'Dừng sử dụng'];
 const HST = { L: 'Hoạt động', C: 'Chờ việc', H: 'Sửa chữa', B: 'Bảo dưỡng' };
 const LVL = { red: 'Quá hạn', amb: 'Sắp đến hạn', ok: 'Trong hạn', info: 'Cần nhập', na: 'Không áp dụng' };
-const ROLE = { quan_ly: 'Quản lý', lanh_dao: 'Lãnh đạo (chỉ xem)', tho: 'Thư ký P.QLTB', cho_duyet: 'Chờ duyệt' };
+const ROLE = { quan_ly: 'P.QLTB (toàn quyền)', lanh_dao: 'BLĐ (chỉ xem báo cáo)', van_hanh: 'Thợ vận hành (dùng chung)', tho: 'Thư ký P.QLTB', cho_duyet: 'Chờ duyệt' };
 
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2600); }
 const msg = e => (e && (e.message || e.error_description)) || String(e);
@@ -78,6 +78,11 @@ let D = {};   // giờ đang nhập dở trên bảng tuần/ngày
 // Lãnh đạo xem như quản lý (kể cả chi phí, báo cáo) nhưng không thêm, sửa, xóa
 const ro = () => S.prof?.role === 'lanh_dao';
 const mgr = () => S.prof?.role === 'quan_ly' || ro();
+// Thợ vận hành: nhiều người dùng chung một tài khoản, chỉ khai giờ, tình trạng, dầu và bảo dưỡng qua các hàm tb_vh_* (xem 025_tho_van_hanh.sql)
+const vh = () => S.prof?.role === 'van_hanh';
+const VH_OK = new Set(['close', 'logout', 'net-retry', 'q-retry', 'q-del', 'tho-hours', 'vh-maint', 'vm-add', 'vm-rm']);
+// BLĐ chỉ mở được các trang báo cáo và hồ sơ máy mở từ báo cáo
+const roPage = h => !h || h.startsWith('tb-') || GRP[h] === 'bao-cao';
 const RO_OK = new Set(['close', 'dd', 'wc', 'preset', 'net-retry', 'gio-mode', 'gio-miss', 'gio-wk', 'kho-mode', 'print', 'export', 'doc-files', 'cert-files', 'logout', 'pend-list', 'tpl', 'kt', 'kh-xls', 'kh-live', 'd6-xls', 'gs-xls', 'sc-xls', 'cb-xls', 'tt-xls', 'kdbh-xls', 'gm-xls']);
 // lọc theo công ty đang chọn (chế độ 1 công ty: luôn xem toàn bộ)
 const coOk = c => SINGLE_CO || !F.co || !c || c === F.co;
@@ -90,7 +95,9 @@ const coSel = v => !SINGLE_CO && S.cos?.length > 1 ? sel('company_id', 'Công ty
 const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26, fuel_price: 20000, replace_pct: 30, company: COMPANY_DEF, ...S.set });
 const RST = { cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { cho: 'red', dang: 'amb', xong: 'ok' };
 
-const fetchCore = () => Promise.all([
+// cùng thứ tự với fetchCore
+const fetchCoreVh = async () => { const c = await q(sb.rpc('tb_vh_core')); return [c.eq, c.st, c.set, [], [], [], c.logs, [], [], [], [], [], [], null, c.kits, null, c.caps, c.parts]; };
+const fetchCore = () => vh() ? fetchCoreVh() : Promise.all([
     all('tb_equipment', '*', x => x.order('code')),
     all('tb_v_status'),
     q(sb.from('tb_settings').select('*').eq('id', 1).maybeSingle()),
@@ -113,7 +120,8 @@ async function loadCore() {
   let core; const uid = S.user.id;
   try { if (!navigator.onLine) throw new Error('offline'); core = await fetchCore(); S.off = null; if (S.user?.id === uid) snapPut({ uid, user: { id: uid, email: S.user.email }, prof: S.prof, at: Date.now(), core }); }
   catch (e) { if (!offline(e)) throw e; const s = await snapGet(); if (s?.uid !== uid) throw e; core = s.core; S.off = s.at; }
-  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp, pj, kits, stkSite, mtCaps] = core; drawNet();
+  const [eq, st, set, op, tk, stk, rl, ck, ops, pend, y12, cos, trp, pj, kits, stkSite, mtCaps, vhParts] = core; drawNet();
+  S.vhParts = vhParts || []; S.caps = mtCaps || [];
   [S.rl, S.ck, S.ops, S.pend, S.y12, S.trp] = [rl, ck, ops, pend, y12, trp || []]; S.pj = pj;
   S.kitsBy = {}; (kits || []).forEach(k => (S.kitsBy[k.equipment_id] ??= []).push(k));
   S.stkSite = stkSite; // null nếu chưa chạy migration 022_kho_du_an.sql
@@ -419,7 +427,7 @@ VIEWS.tb = {
       <h2>Kiểm định, bảo hiểm</h2>${certTable(ct, false, cFiles)}
       <h2>Kiểm tra trước ca</h2>${tbl('stack', ['Ngày', 'Kết quả', 'Mục không đạt', 'Người kiểm tra'], cks.slice(0, 10).map(c => `<tr><td>${fd(c.check_date)}</td><td>${pill(c.ok ? 'ok' : 'red', c.ok ? 'Đạt' : 'Không đạt')}</td><td>${esc((c.failed || []).join(', '))}${c.note ? `<div class="note">${esc(c.note)}</div>` : ''}</td><td>${esc(c.checked_by)}</td></tr>`))}
       ${trs.length ? `<h2>Lịch sử điều chuyển</h2>${tbl('stack', ['Ngày', 'Từ', 'Đến', '#Đồng hồ', 'Ghi chú'], trs.filter(t => (t.status || 'xong') === 'xong').map(t => `<tr><td>${fd(t.move_date)}</td><td>${esc(t.from_site)}</td><td>${esc(t.to_site)}</td><td class="n">${t.meter != null ? nf(t.meter) : ''}</td><td>${esc(t.note)}</td></tr>`))}` : ''}
-      ${nt && !logs.length ? '' : `<h2>Giờ đã nhập gần đây</h2>` + (() => { const H = ['Ngày', '#Đồng hồ', '#Chênh lệch', 'Tình trạng', '#Nhiên liệu (lít)', 'Ghi chú'], rows = logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.note)}</td></tr>`; });
+      ${nt && !logs.length ? '' : `<h2>Giờ đã nhập gần đây</h2>` + (() => { const H = ['Ngày', '#Đồng hồ', '#Chênh lệch', 'Tình trạng', '#Nhiên liệu (lít)', 'Người nhập', 'Ghi chú'], rows = logs.map((l, i) => { const p = logs.slice(i + 1).find(x => +x.meter > 0); return `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td class="n">${p && +l.meter > 0 ? nf(l.meter - p.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.entered_by)}</td><td>${esc(l.note)}</td></tr>`; });
         return tbl('stack', H, rows.slice(0, 10)) + (rows.length > 10 ? `<details class="more"><summary>Xem thêm ${rows.length - 10} lượt nhập</summary>${tbl('stack', H, rows.slice(10))}</details>` : ''); })()}
       <h2>Ảnh, chứng từ</h2><div class="bar"><label class="btn ghost" style="cursor:pointer">Thêm ảnh, file<input type="file" id="up-eq" data-eq="${e.id}" accept="image/*,application/pdf" multiple hidden></label><span class="note" id="up-msg">Ảnh được thu nhỏ tự động trước khi tải lên.</span></div>
       <div class="files">${fl.map(x => `<div class="file"><a href="${esc(/^https:/.test(x.url || '') ? x.url : '#')}" target="_blank" rel="noopener">${/^image/.test(x.mime || '') && x.url ? `<img src="${esc(x.url)}" alt="" loading="lazy">` : '<i>PDF</i>'}<span>${esc(x.name)}</span><span class="note">${fd(x.created_at.slice(0, 10))}${x.ref_table === 'tb_repairs' ? ' · sửa chữa' : x.ref_table === 'tb_certificates' ? ' · KĐ/BH' : ''}</span></a>${mgr() || x.created_by === S.user.id ? `<button class="btn sm del" data-act="del-file" data-id="${x.id}" aria-label="Xóa tệp">×</button>` : ''}</div>`).join('') || '<p class="note">Chưa có tệp nào.</p>'}</div>
@@ -1095,7 +1103,59 @@ VIEWS['tho'] = {
         </div>` : '<p class="note">Chưa chọn máy. Bạn cũng có thể quét tem QR trên máy để mở thẳng hồ sơ.</p>'}`;
   }
 };
+// ---------- màn hình của thợ vận hành ----------
+VIEWS.vh = {
+  draw() {
+    if (!F.teq) F.teq = localStorage.getItem('tb_eq') || ''; const e = S.byId[F.teq]; if (e) localStorage.setItem('tb_eq', e.id);
+    const h = decodeURIComponent(location.hash.slice(1)), miss = h.startsWith('tb-') && !S.byCode[h.slice(3)] ? h.slice(3) : '', f = e && info(e);
+    const logs = e ? (S.rl || []).filter(l => l.equipment_id === e.id).slice(-7).reverse() : [], bd = e ? S.caps.filter(m => m.equipment_id === e.id).slice(0, 3) : [];
+    return `<section class="hero"><div class="kicker">Khai báo của thợ vận hành</div><h1>${e ? esc(e.code) + ' · ' + esc(e.name) : 'Chọn máy đang vận hành'}</h1><p>${e ? `Đồng hồ lần trước: <b>${nf(f.cur, 1)} ${f.pm.u}</b>${f.last ? ', nhập ngày ' + fd(f.last) : ''}` : 'Quét tem QR trên máy, hoặc chọn mã máy bên dưới.'}</p></section>
+      ${miss ? `<p class="err pad">Máy <b>${esc(miss)}</b> không thuộc danh sách khai báo giờ và bảo dưỡng. Cần hỗ trợ thì báo P.QLTB.</p>` : ''}
+      <div class="bar"><label style="flex:1">Máy<select id="f-teq" class="big-sel"><option value="">Chọn máy…</option>${S.eq.map(x => `<option value="${x.id}" ${x.id === F.teq ? 'selected' : ''}>${esc(x.code + ' · ' + x.name)}</option>`).join('')}</select></label></div>
+      ${e ? `<div class="big">
+          <button class="tile t-y" data-act="tho-hours" data-id="${e.id}">${ICON.clock}<b>Khai giờ, tình trạng, dầu</b><span>Số trên đồng hồ, máy chạy hay nghỉ, số lít dầu đã cấp</span></button>
+          ${S.off ? '' : `<button class="tile t-g" data-act="vh-maint" data-id="${e.id}">${ICON.wrench}<b>Khai bảo dưỡng ${f.pm.cap}</b><span>Ngày làm, số đồng hồ, dầu và lọc đã thay</span></button>`}
+        </div>
+        <div class="cards" style="margin-top:14px"><div class="card ${f.pm.lvl}"><div class="note">Bảo dưỡng tiếp theo · ${f.pm.cap} (${capTxt(f.pm.cap)})</div><b>${nf(f.pm.next)} ${f.pm.u}</b>${esc(pmTxt(f.pm))}</div></div>
+        <h2>Số đã khai gần đây</h2>${tbl('stack', ['Ngày', '#Đồng hồ', 'Tình trạng', '#Dầu (lít)', 'Người khai'], logs.map(l => `<tr><td>${fd(l.log_date)}</td><td class="n">${l.meter != null ? nf(l.meter, 1) : ''}</td><td>${HST[l.state] || ''}</td><td class="n">${l.fuel != null ? nf(l.fuel) : ''}</td><td>${esc(l.entered_by)}</td></tr>`))}
+        <h2>Bảo dưỡng gần đây</h2>${tbl('stack', ['Ngày', '#Đồng hồ', 'Cấp', 'Người làm'], bd.map(m => `<tr><td>${fd(m.done_date)}</td><td class="n">${nf(m.meter)}</td><td>${esc(m.cap || (+m.level >= 500 ? 'C2' : 'C1'))}</td><td>${esc(m.done_by)}</td></tr>`))}` : ''}`;
+  }
+};
+const vhName = () => localStorage.getItem('tb_vh_name') || '', vhMin = () => addD(today(), -10);
+const vhMark = v => { localStorage.setItem('tb_vh_name', v); };
+function openHoursVh(e) {
+  const f = info(e), u = f.pm.u;
+  modal('Khai giờ · ' + e.code, `<div class="grid2">${fld('entered_by', 'Họ tên người khai *', vhName(), 'text', 'required minlength="2" maxlength="80" placeholder="VD: Nguyễn Văn An"')}${fld('log_date', 'Ngày', today(), 'date', `required min="${vhMin()}" max="${today()}"`)}${fld('meter', `Số trên đồng hồ máy (${u})`, '', 'number', `min="0" placeholder="Lần trước ${nf(f.cur, 1)}"`)}${sel('state', 'Tình trạng máy', Object.entries(HST), 'L')}${fld('fuel', 'Dầu đã cấp (lít)', '', 'number', 'min="0"')}</div>${fld('note', 'Ghi chú', '')}<p class="note">Khai lại cùng một ngày thì số mới thay số cũ.</p>`,
+    async v => { if (v.state === 'L' && !v.meter) throw new Error('Nhập số trên đồng hồ máy');
+      const last = S.st[e.id]?.last_meter_date;
+      if (v.meter && last && v.log_date > last) { if (+v.meter < f.cur) throw new Error(`Số đồng hồ nhỏ hơn lần trước (${nf(f.cur, 1)} ${u}). Đọc lại đồng hồ; nếu số cũ sai thì báo P.QLTB.`);
+        const mx = 24 * diff(last, v.log_date); if (u === 'h' && +v.meter - f.cur > mx && !$('#mf').dataset.big) { $('#mf').dataset.big = 1; throw new Error(`Số này tăng ${nf(+v.meter - f.cur, 1)} giờ so với lần trước, nhiều hơn 24 giờ mỗi ngày. Đọc lại đồng hồ. Nếu chắc chắn đúng thì bấm Lưu lần nữa.`); } }
+      vhMark(v.entered_by);
+      await saveOrQueue('tb_hour_logs', { equipment_id: e.id, log_date: v.log_date, meter: nn(v.meter), state: v.state, fuel: nn(v.fuel), note: v.note || null, entered_by: v.entered_by }, 'equipment_id,log_date', 'tb_vh_hours');
+      await loadCore().catch(() => { }); });
+}
+let VL = [];
+function drawVL() {
+  const tb = $('#vl tbody'); if (!tb) return;
+  tb.innerHTML = VL.map((l, i) => `<tr><td>${l.fix ? `${esc(l.name)}${l.code ? `<div class="note">${esc(l.code)}</div>` : ''}` : `<input data-vl="${i}|name" value="${esc(l.name)}" placeholder="Tên dầu, lọc" aria-label="Tên vật tư">`}</td><td style="white-space:nowrap"><input type="number" step="any" min="0" inputmode="decimal" data-vl="${i}|qty" value="${esc(l.qty ?? '')}" aria-label="Số lượng" style="width:5.5em"> ${l.fix ? esc(l.unit) : `<input data-vl="${i}|unit" value="${esc(l.unit)}" placeholder="ĐVT" aria-label="Đơn vị tính" style="width:4.5em">`}</td><td><button type="button" class="btn sm del" data-act="vm-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('') || '<tr><td colspan="3" class="note">Chưa có dầu, lọc nào. Bấm Thêm dầu, lọc để ghi.</td></tr>';
+}
+function openMaintVh(e) {
+  const f = info(e), kit = S.kitsBy?.[e.id] || [];
+  const fill = () => { const cap = $('#mf-cap').value; VL = [...kit.filter(k => +k.qty > 0 && (isOil(k) || String(k.levels || 'C2').includes(cap))).map(k => ({ fix: 1, part: matchKitPart(k, S.vhParts)?.id || null, name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: +k.qty })), ...VL.filter(l => !l.fix)]; drawVL(); };
+  VL = [];
+  modal('Khai bảo dưỡng · ' + e.code, `<div class="grid2">${fld('done_by', 'Họ tên người khai *', vhName(), 'text', 'required minlength="2" maxlength="80" placeholder="VD: Nguyễn Văn An"')}${fld('done_date', 'Ngày bảo dưỡng', today(), 'date', `required min="${vhMin()}" max="${today()}"`)}${fld('meter', `Số đồng hồ lúc bảo dưỡng (${f.pm.u}) *`, '', 'number', `required min="1" placeholder="Lần trước ${nf(f.cur, 1)}"`)}${sel('cap', 'Cấp bảo dưỡng', [['C1', 'C1 · Thay dầu động cơ'], ['C2', 'C2 · Thay dầu + lọc']], f.pm.cap || 'C1')}</div>
+    <h3 style="margin:14px 0 4px">Dầu, lọc đã thay</h3><p class="note">${kit.length ? 'Danh sách theo định mức của máy. Sửa số lượng cho đúng thực tế, xóa dòng nào không thay.' : 'Máy này chưa có định mức. Ghi tay từng loại dầu, lọc đã thay.'}</p>
+    <div class="scroll"><table class="lines" id="vl"><thead><tr><th>Dầu, lọc</th><th>Số lượng</th><th></th></tr></thead><tbody></tbody></table></div>
+    <div class="row" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="vm-add">Thêm dầu, lọc</button></div>${fld('note', 'Ghi chú', '')}`,
+    async v => { if (VL.some(l => !l.fix && +l.qty > 0 && !String(l.name || '').trim())) throw new Error('Có dòng chưa ghi tên dầu, lọc');
+      if (!navigator.onLine) throw new Error('Đang mất sóng. Khai bảo dưỡng cần có mạng, hãy bấm Lưu lại khi có sóng.');
+      vhMark(v.done_by);
+      await q(sb.rpc('tb_vh_maint', { p: { equipment_id: e.id, done_date: v.done_date, meter: nn(v.meter), cap: v.cap, done_by: v.done_by, note: v.note || null, parts: VL.filter(l => +l.qty > 0).map(l => ({ part: l.part || null, name: l.name, code: l.code || null, unit: l.unit || null, qty: +l.qty })) } }));
+      await loadCore(); });
+  $('#mf-cap').addEventListener('change', fill); fill();
+}
 function openHours(eqId) {
+  if (vh()) return openHoursVh(S.byId[eqId]);
   const e = S.byId[eqId], f = info(e);
   modal('Nhập giờ máy · ' + e.code, `<div class="grid2">${fld('log_date', 'Ngày', today(), 'date', `required max="${today()}"`)}${fld('meter', 'Số đồng hồ giờ cuối ngày', '', 'number', `placeholder="Lần trước ${nf(f.cur, 1)}"`)}${sel('state', 'Tình trạng', Object.entries(HST), 'L')}${fld('fuel', 'Nhiên liệu cấp (lít)', '', 'number')}</div>${fld('note', 'Ghi chú', '')}`,
     async v => { if (v.state === 'L' && !v.meter) throw new Error('Nhập số đồng hồ giờ');
@@ -1154,10 +1214,10 @@ const qGet = () => { try { return JSON.parse(localStorage.getItem(QK) || '[]'); 
 const qSet = a => localStorage.setItem(QK, JSON.stringify(a));
 const qMine = () => qGet().filter(x => !x.uid || x.uid === S.user?.id); // máy dùng chung: không gửi hộ mục của người khác
 const offline = e => !navigator.onLine || /^offline$|fetch|network|Load failed/i.test(msg(e));
-const qSend = it => q(it.onConflict ? sb.from(it.table).upsert(it.row, { onConflict: it.onConflict }) : sb.from(it.table).insert(it.row));
-async function saveOrQueue(table, row, onConflict) {
+const qSend = it => q(it.rpc ? sb.rpc(it.rpc, { p: it.row }) : it.onConflict ? sb.from(it.table).upsert(it.row, { onConflict: it.onConflict }) : sb.from(it.table).insert(it.row));
+async function saveOrQueue(table, row, onConflict, rpc) {
   if (!onConflict && !row.id) row = { id: crypto.randomUUID(), ...row }; // gửi lại không bị ghi trùng
-  const it = { k: crypto.randomUUID(), uid: S.user?.id, table, row, onConflict, at: Date.now() };
+  const it = { k: crypto.randomUUID(), uid: S.user?.id, table, row, onConflict, rpc, at: Date.now() };
   try { if (!navigator.onLine) throw new Error('offline'); await qSend(it); }
   catch (e) { if (!offline(e)) throw e;
     // cùng máy, cùng ngày nhập lại khi chưa gửi: chỉ giữ số mới nhất
@@ -1180,7 +1240,7 @@ async function flushQueue() {
 const qName = it => `${it.table === 'tb_checks' ? 'Kiểm tra trước ca' : 'Giờ máy'} · ${S.byId[it.row.equipment_id]?.code || '?'} · ${fd(it.row.log_date || it.row.check_date)}${it.row.meter != null ? ' · ' + nf(it.row.meter, 1) : ''}`;
 function drawNet() {
   const el = $('#net'); if (!el) return; const L = S.prof ? qMine() : [], bad = L.filter(x => x.err), wait = L.length - bad.length;
-  el.innerHTML = (S.prof && S.off ? `<div><span><b>Đang mất sóng.</b> Dữ liệu lưu lúc ${esc(new Date(S.off).toLocaleString('vi-VN'))}. Vẫn nhập giờ và kiểm tra trước ca được.</span><button class="btn sm ghost" data-act="net-retry">Thử kết nối lại</button></div>` : '')
+  el.innerHTML = (S.prof && S.off ? `<div><span><b>Đang mất sóng.</b> Dữ liệu lưu lúc ${esc(new Date(S.off).toLocaleString('vi-VN'))}. ${vh() ? 'Vẫn khai được giờ, tình trạng, dầu.' : 'Vẫn nhập giờ và kiểm tra trước ca được.'}</span><button class="btn sm ghost" data-act="net-retry">Thử kết nối lại</button></div>` : '')
     + (wait ? `<div><span>${wait} mục đang lưu tạm trên máy này, sẽ tự gửi khi có mạng.</span></div>` : '')
     + bad.map(x => `<div class="bad"><span><b>Chưa gửi được:</b> ${esc(qName(x))}<br>${esc(x.err)}</span><button class="btn sm" data-act="q-retry">Gửi lại</button><button class="btn sm ghost" data-act="q-del" data-id="${esc(x.k)}">Bỏ mục này</button></div>`).join('');
   el.hidden = !el.innerHTML;
@@ -2303,8 +2363,8 @@ VIEWS['nguoi-dung'] = {
     if (!mgr() || ro()) return '<p class="pad">Chỉ quản lý mới dùng được trang này.</p>';
     const c = cfg();
     return `<h1 class="pad">Người dùng và cài đặt</h1>
-      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. <b>Quản lý</b> có toàn quyền. <b>Lãnh đạo</b> xem được mọi số liệu, chi phí và báo cáo nhưng không sửa được gì. <b>Thư ký P.QLTB</b> nhập liệu hàng tuần/ngày cho tất cả thiết bị: giờ máy, nhiên liệu, tình trạng, bảo dưỡng C1/C2, sửa chữa, phiếu kho; không duyệt chi phí và không xóa được.</p>
-      ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
+      <p>Người mới tự đăng ký tại trang đăng nhập, sau đó quản lý duyệt ở đây. Có 3 loại tài khoản: <b>P.QLTB</b> có toàn quyền. <b>BLĐ</b> chỉ xem các trang báo cáo. <b>Thợ vận hành</b> là một tài khoản dùng chung, chỉ khai giờ máy, tình trạng, dầu và bảo dưỡng (dầu, lọc), mỗi lần khai phải ghi họ tên.${(V.pr || []).some(p => p.role === 'tho') ? ' <b>Thư ký P.QLTB</b> là loại cũ: nhập liệu cho tất cả máy, không thấy chi phí, không duyệt và không xóa.' : ''}</p>
+      ${tbl('stack', ['Email', 'Họ tên', 'Ngày đăng ký', 'Vai trò', ''], (V.pr || []).map(p => `<tr><td>${esc(p.email)}</td><td>${esc(p.full_name)}</td><td>${fd(p.created_at?.slice(0, 10))}</td><td><select id="role-${p.id}" ${p.id === S.user.id ? 'disabled' : ''}>${Object.entries(ROLE).filter(([k]) => k !== 'tho' || p.role === 'tho').map(([k, v]) => `<option value="${k}" ${k === p.role ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td>${p.id === S.user.id ? '<span class="note">Bạn</span>' : `<button class="btn sm" data-act="set-role" data-id="${p.id}">Lưu</button> <button class="btn sm del" data-act="del-row" data-t="tb_members" data-id="${p.id}">Gỡ</button>`}</td></tr>`))}
       <h2>Cài đặt cảnh báo và đánh giá</h2>
       <form id="setf" class="grid2" style="max-width:760px">
         <label>Tên công ty hiển thị<input id="s-company" value="${esc(c.company)}"></label>
@@ -2524,7 +2584,7 @@ const SUB = {
   'bao-tri': [['sua-chua', 'Sửa chữa, báo hỏng'], ['bao-duong', 'Bảo dưỡng C1/C2'], ['giay-to', 'Kiểm định, bảo hiểm'], ['kho', 'Kho vật tư dự án'], ['danh-muc', 'Danh mục việc BD']],
   'quan-tri': [['excel', 'Nhập, xuất Excel', 1], ['nguoi-dung', 'Người dùng, cài đặt', 1]],
 };
-function route() { const h = decodeURIComponent(location.hash.slice(1)); if (S.off) { const e = h.startsWith('tb-') && S.byCode[h.slice(3)]; if (e) F.teq = e.id; return ['tho']; } if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] && h !== 'tho' ? h : mgr() ? 'tong-quan' : 'gio']; }
+function route() { const h = decodeURIComponent(location.hash.slice(1)); if (vh()) { const e = h.startsWith('tb-') && S.byCode[h.slice(3)]; if (h.startsWith('tb-')) F.teq = e ? e.id : ''; return ['vh']; } if (ro() && !S.off && !roPage(h)) return ['tong-quan']; if (S.off) { const e = h.startsWith('tb-') && S.byCode[h.slice(3)]; if (e) F.teq = e.id; return ['tho']; } if (h.startsWith('tb-')) return ['tb', h.slice(3)]; return [VIEWS[h] && h !== 'tho' && h !== 'vh' ? h : mgr() ? 'tong-quan' : 'gio']; }
 let seq = 0;
 async function render(full) {
   if (!S.prof) return;
@@ -2536,7 +2596,7 @@ async function render(full) {
   if (full && v.load) { if (!main.dataset.r || main.dataset.r !== location.hash) main.innerHTML = '<p class="note pad">Đang tải…</p>'; try { await v.load(arg); } catch (e) { if (my !== seq) return; if (offline(e) && !S.off) { await loadCore().catch(() => { }); if (S.off) return render(true); } main.innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; } }
   if (my !== seq) return;
   const a = document.activeElement, aid = main.contains(a) ? a.id : null, ss = a?.selectionStart, se = a?.selectionEnd;
-  const subs = (SUB[g] || []).filter(x => !x[2] || mgr() && !(ro() && x[0] === 'nguoi-dung'));
+  const subs = (ro() && g !== 'bao-cao' ? [] : SUB[g] || []).filter(x => !x[2] || mgr() && !(ro() && x[0] === 'nguoi-dung'));
   main.innerHTML = (subs.length > 1 ? `<div class="subnav scroll no-print">${subs.map(([h, t]) => `<a href="#${h}" ${h === r ? 'aria-current="page"' : ''}>${t}</a>`).join('')}</div>` : '') + v.draw(arg); main.dataset.r = location.hash;
   $$('table.stack', main).forEach(t => { const h = $$('thead th', t).map(x => x.textContent); $$('tbody tr', t).forEach(tr => [...tr.children].forEach((td, i) => { if (h[i] && !td.hasAttribute('colspan')) td.dataset.th = h[i]; })); });
   if (aid) { const el = document.getElementById(aid); if (el) { el.focus(); try { el.setSelectionRange(ss, se); } catch { } } }
@@ -2552,12 +2612,14 @@ document.addEventListener('input', ev => {
     if (k === 'cat') DL[i].catSet = true;
     $('#dl-sum') && ($('#dl-sum').textContent = `${DL.length} dòng` + (mgr() && $('[data-d2$="|price"]') ? ` · tổng ${vnd(sum(DL, l => (+l.qty || 0) * (+l.price || 0)))}` : '')); }
   if (t.dataset.sm) { const [i, k] = t.dataset.sm.split('|'); SM[i][k] = t.value; if (k === 'name' && !SM[i].unitSet) { const g = guessCat(t.value); SM[i].cat = g.cat; } const st = $('#sm-st-' + i); if (st) st.innerHTML = smStat(SM[i]); }
+  if (t.dataset.vl) { const [i, k] = t.dataset.vl.split('|'); VL[i][k] = t.value; return; }
   if (t.dataset.ml) { const [i, k] = t.dataset.ml.split('|'); ML[i][k] = t.value; ML[i].touched = 1; if (k === 'part') drawML(); else { const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)); $('#ml-sum').textContent = `(${ML.filter(l => l.part || String(l.name || '').trim()).length} loại${mgr() && val ? ', ' + vnd(val) : ''})`; } }
   if (t.dataset.kl) { const [i, k] = t.dataset.kl.split('|'); KL[i][k] = t.value; }
   if (t.dataset.l) { const [i, k] = t.dataset.l.split('|'); RL[i][k] = t.value; const el = $('#lt-' + i); if (el) el.textContent = vnd((+RL[i].qty || 0) * (+RL[i].unit_price || 0)); lineTotal(); }
 });
 document.addEventListener('change', async ev => {
   const t = ev.target;
+  if (t.id === 'f-teq' && vh()) { const e = S.byId[t.value]; if (e) location.hash = 'tb-' + encodeURIComponent(e.code); else { F.teq = ''; localStorage.removeItem('tb_eq'); if (location.hash) location.hash = ''; else render(false); } return; }
   if (t.dataset.f && t.dataset.load !== undefined) {
     if (t.value === '') return;
     const isGio = ['date', 'gmo', 'gwk'].includes(t.dataset.f);
@@ -2575,7 +2637,7 @@ document.addEventListener('change', async ev => {
 });
 function askDiscard() { return new Promise(res => { confirmBox('Các số giờ đang nhập chưa được lưu. Bỏ qua và chuyển kỳ?', async () => res(true)); $('#ov [data-act=close]').addEventListener('click', () => res(false), { once: true }); }); }
 document.addEventListener('submit', async ev => {
-  if (ro()) { ev.preventDefault(); toast('Vai trò Lãnh đạo chỉ xem, không sửa được dữ liệu'); return; }
+  if (ro()) { ev.preventDefault(); toast('Tài khoản BLĐ chỉ xem báo cáo, không sửa được dữ liệu'); return; }
   if (ev.target.id === 'quick') { ev.preventDefault(); const e = S.byCode[route()[1]], m = $('#qk-m').value, d = $('#qk-date').value;
     if (!m && $('#qk-s').value === 'L') { toast('Nhập số đồng hồ giờ'); return; }
     try { await saveOrQueue('tb_hour_logs', { equipment_id: e.id, log_date: d, meter: m === '' ? null : +m, state: $('#qk-s').value, site: e.site || null, note: $('#qk-n').value || null, fuel: $('#qk-f').value === '' ? null : +$('#qk-f').value, updated_at: new Date().toISOString() }, 'equipment_id,log_date'); if (navigator.onLine) { toast('Đã lưu giờ'); await loadCore(); await render(true); } } catch (er) { toast(msg(er)); } }
@@ -2586,11 +2648,13 @@ document.addEventListener('submit', async ev => {
     try { await q(sb.from('tb_settings').update(o).eq('id', 1)); await loadCore(); toast('Đã lưu cài đặt'); } catch (er) { toast(msg(er)); } }
 });
 document.addEventListener('click', async ev => {
+  const lk = ro() && ev.target.closest('a[href^="#"],tr[data-go]'); if (lk && !roPage(decodeURIComponent((lk.dataset.go || lk.getAttribute('href')).replace(/^#/, '')))) { ev.preventDefault(); toast('Tài khoản BLĐ chỉ xem các trang báo cáo'); return; }
   const go = ev.target.closest('tr[data-go]'); if (go && !ev.target.closest('a,button')) { location.hash = go.dataset.go; return; }
   if (ev.target.closest('#ov a[href^="#"]')) close();
   const b = ev.target.closest('[data-act]'); if (!b) return;
   const { act, id, k } = b.dataset;
-  if (ro() && !RO_OK.has(act)) { ev.preventDefault(); toast('Vai trò Lãnh đạo chỉ xem, không sửa được dữ liệu'); return; }
+  if (vh() && !VH_OK.has(act)) { ev.preventDefault(); toast('Tài khoản thợ vận hành không dùng được chức năng này'); return; }
+  if (ro() && !RO_OK.has(act)) { ev.preventDefault(); toast('Tài khoản BLĐ chỉ xem báo cáo, không sửa được dữ liệu'); return; }
   try {
     switch (act) {
       case 'close': close(); break;
@@ -2610,6 +2674,9 @@ document.addEventListener('click', async ev => {
       case 'report': openRep(id, null, { status: 'cho' }); break;
       case 'edit-rep': openRep(null, id); break;
       case 'tho-hours': openHours(id); break;
+      case 'vh-maint': openMaintVh(S.byId[id]); break;
+      case 'vm-add': VL.push({ name: '', unit: '', qty: '' }); drawVL(); $(`#vl [data-vl="${VL.length - 1}|name"]`)?.focus(); break;
+      case 'vm-rm': VL.splice(+k, 1); drawVL(); break;
       case 'check': openCheck(id); break;
       case 'wc': F.wc = k; render(false); break;
       case 'dd': DD[k]?.(); break;
@@ -2684,7 +2751,7 @@ document.addEventListener('click', async ev => {
       case 'net-retry': b.disabled = true; try { await loadCore(); if (S.off) toast('Vẫn chưa có mạng'); else { await render(true); await flushQueue(); } } finally { b.disabled = false; } break;
       case 'q-retry': await flushQueue(); break;
       case 'q-del': confirmBox('Bỏ mục chưa gửi này? Số liệu sẽ không được ghi vào hệ thống.', async () => { qSet(qGet().filter(x => x.k !== id)); drawNet(); }); break;
-      case 'logout': await sb.auth.signOut(); await snapDel(); location.reload(); break;
+      case 'logout': await sb.auth.signOut({ scope: 'local' }); await snapDel(); location.reload(); break;
     }
   } catch (e) { toast(msg(e)); }
 });
@@ -2727,7 +2794,7 @@ async function start(session) {
   $('#who').innerHTML = `<span>${esc(S.prof?.full_name || S.user.email)} · ${ROLE[S.prof?.role] || ''}</span><button data-act="logout">Đăng xuất</button>`;
   if (!S.prof || S.prof.role === 'cho_duyet') { S.prof = null; $('#main').innerHTML = '<div class="login"><h1>Tài khoản đang chờ duyệt</h1><p>Nhờ quản lý vào mục Người dùng để cấp quyền cho bạn, sau đó tải lại trang.</p></div>'; return; }
   document.body.classList.toggle('ro', ro());
-  $('#nav').hidden = false; $$('#nav [data-mgr]').forEach(a => a.hidden = !mgr()); $$('#nav [data-tho]').forEach(a => a.hidden = true);
+  $('#nav').hidden = vh(); document.body.classList.toggle('vh', vh()); $$('#nav a').forEach(a => a.hidden = ro() ? a.dataset.g !== 'bao-cao' : 'mgr' in a.dataset && !mgr()); $$('#nav [data-tho]').forEach(a => a.hidden = true);
   try { await loadCore(); } catch (e) { $('#main').innerHTML = `<p class="err pad">Không tải được dữ liệu: ${esc(msg(e))}</p>`; return; }
   flushQueue();
   F.ef = today().slice(0, 8) + '01'; F.et = today();
