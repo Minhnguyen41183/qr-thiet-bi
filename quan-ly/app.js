@@ -2388,7 +2388,7 @@ async function boot() {
   if (!s) { const r = await sb.auth.getSession().catch(error => ({ error })); s = r.data?.session; err = r.error; if (!s && err && offline(err)) s = await saved(); }
   start(s);
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('Service worker', e));
+if ('serviceWorker' in navigator) { const hadSw = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('Service worker', e)); if (hadSw) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); }
 sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; S.prof = null; setTimeout(() => loginView('reset')); } else if (ev === 'SIGNED_OUT') { S.prof = null; snapDel(); drawNet(); loginView(); } });
 if (/type=recovery/.test(location.hash)) { recovering = true; loginView('reset'); }
 }
