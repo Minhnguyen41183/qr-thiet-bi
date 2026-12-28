@@ -674,7 +674,7 @@ async function xlsTT() {
   const ws = xlSheet(wb, 'BM02', [5, 12, 11, 26, 9, 14, 20, 30, 13, 9, 9, 13, 20, 13, 18, 28]);
   xlHead(ws, nc, `BẢNG TỔNG HỢP TÌNH TRẠNG THIẾT BỊ\nTháng ${+mm} Năm ${yy}`, `Mã hiệu: BM.02_FECON-QLMMTB\nTừ ${fd(a)} đến ${fd(z)}`, 2, 'fecon', 32);
   xlMerge(ws, 3, 2, 3, 8, 'Công ty/Đơn vị: ' + repCo(), { b: false }); xlCell(ws, 3, 10, 'Ngày cập nhật:', { b: false }); xlCell(ws, 3, 11, xd(z), { fmt: 'dd/mm/yyyy', b: false }); ws.getRow(3).height = 20;
-  const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' };
+  const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' };
   ['TT', 'Mã Tài sản', 'Mã thiết bị', 'Tên thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Tình trạng hoạt động', 'Tình trạng kỹ thuật', 'Mức độ tuân thủ Vệ sinh bảo trì Ca\n(theo Nhật trình máy)', null, null, 'Tình trạng sử dụng/ dừng chờ', 'Đề xuất\n(sửa chữa/ cho thuê/ thanh lý…)', 'Chi phí (Dự kiến)', 'Thời gian (Dự kiến)', 'Ghi chú'].forEach((t, i) => { if (t != null) xlMerge(ws, 4, i + 1, 5, i + 1, t, H); });
   xlMerge(ws, 4, 10, 4, 11, 'Hình ảnh', H); xlCell(ws, 5, 10, 'Tổng thể', H); xlCell(ws, 5, 11, 'Chi tiết', H); ws.getRow(4).height = 30; ws.getRow(5).height = 30;
   R.forEach((r, i) => [i + 1, r.e.asset_code || null, r.e.code, r.e.name + (r.e.operator ? ` (${r.e.operator})` : ''), r.e.use_unit || coName(r.e.company_id), r.e.site || '', r.act, r.kt, r.vs, null, null, r.use, r.dx || null, r.cost || null, r.tm || null, r.note || null]
@@ -869,13 +869,13 @@ async function xlsPlan(p) {
   const ws = xlSheet(wb, 'KH BD T' + +p.slice(5, 7), [6, 11, 34, 9, 16, 7, 12, 11, 12, 7, 11, 12, 12, 10, 18, 12]), nc = 16;
   xlHead(ws, nc, `KẾ HOẠCH BẢO DƯỠNG ĐỊNH KỲ\n${perTxt(p)}`, 'Mã số: BM/QT-QLTB-01-07A\nLần ban hành: 01', 3, 'ic');
   const h1 = 5, H = ['STT', 'Mã TB', 'Tên máy móc thiết bị', 'Đơn vị sử dụng', 'Vị trí XMTB'];
-  H.forEach((t, i) => xlMerge(ws, h1, i + 1, h1 + 1, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
-  xlMerge(ws, h1, 6, h1, 8, 'Kỳ bảo dưỡng gần nhất', { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' });
-  ['Cấp BD', 'Ngày', 'Chỉ số giờ lúc BD'].forEach((t, i) => xlCell(ws, h1 + 1, 6 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
-  xlMerge(ws, h1, 9, h1 + 1, 9, `Chỉ số giờ lúc lập KH BDĐK (${fd(P.D)})`, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' });
-  xlMerge(ws, h1, 10, h1, 13, 'Kế hoạch bảo dưỡng (dự kiến)', { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' });
-  ['Cấp BD', 'Chỉ số giờ lúc làm BD', 'Tổng giờ đã hoạt động so với kỳ BD gần nhất', 'Thời hạn dự kiến'].forEach((t, i) => xlCell(ws, h1 + 1, 10 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
-  ['Lệnh bảo dưỡng', 'Ghi chú', 'Còn lại (ngày)'].forEach((t, i) => xlMerge(ws, h1, 14 + i, h1 + 1, 14 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
+  H.forEach((t, i) => xlMerge(ws, h1, i + 1, h1 + 1, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
+  xlMerge(ws, h1, 6, h1, 8, 'Kỳ bảo dưỡng gần nhất', { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' });
+  ['Cấp BD', 'Ngày', 'Chỉ số giờ lúc BD'].forEach((t, i) => xlCell(ws, h1 + 1, 6 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
+  xlMerge(ws, h1, 9, h1 + 1, 9, `Chỉ số giờ lúc lập KH BDĐK (${fd(P.D)})`, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' });
+  xlMerge(ws, h1, 10, h1, 13, 'Kế hoạch bảo dưỡng (dự kiến)', { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' });
+  ['Cấp BD', 'Chỉ số giờ lúc làm BD', 'Tổng giờ đã hoạt động so với kỳ BD gần nhất', 'Thời hạn dự kiến'].forEach((t, i) => xlCell(ws, h1 + 1, 10 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
+  ['Lệnh bảo dưỡng', 'Ghi chú', 'Còn lại (ngày)'].forEach((t, i) => xlMerge(ws, h1, 14 + i, h1 + 1, 14 + i, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
   ws.getRow(h1 + 1).height = 45;
   let r = h1 + 2;
   rows.forEach((x, i) => { const oil = (V.kitBy?.[x.e.id] || []).find(isOil), days = x.rate > 0 && x.cur_meter != null ? Math.round((x.due_meter - x.cur_meter) / x.rate) : x.cur_meter != null ? Math.round((x.due_meter - x.cur_meter) / 8) : null;
@@ -891,7 +891,7 @@ async function xlsPlan(p) {
     xlMerge(s, 2, 1, 2, n, 'Số: ………/TB', { b: false, al: { horizontal: 'center' } });
     s.getRow(1).height = 30; s.getRow(2).height = 24; xlPic(s, 'ics', 1, 1, 2, 2, 2);
     [[`Kính gửi: Tổng giám đốc ${repCo() || 'công ty'}`], [' * Đơn vị đề nghị: Phòng Quản lý thiết bị'], [` * Người đề nghị: ${pp.name || '……………'}`, `Chức vụ: ${pp.title || '……'}`], [` * Nội dung đề nghị: Cung cấp vật tư bảo dưỡng thiết bị của Dự án ${site}`], [` * Thời gian thực hiện: Tháng ${+p.slice(5, 7)} - ${p.slice(0, 4)}`]].forEach(([a, b], i) => { xlMerge(s, 4 + i, 1, 4 + i, b ? 7 : n, a, { b: false, font: { bold: i === 0 } }); if (b) xlMerge(s, 4 + i, 8, 4 + i, n, b, { b: false }); });
-    const hr = 10; ['TT', 'Dự án', 'Tên thiết bị', 'Mã thiết bị', 'Cấp BD', 'Tên vật tư', 'Tương đương', 'Đơn vị', 'SL cần cho đợt này', 'SL tồn đợt trước', 'SL xin nhập đợt này', 'Ghi chú'].forEach((t, i) => xlCell(s, hr, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); s.getRow(hr).height = 45;
+    const hr = 10; ['TT', 'Dự án', 'Tên thiết bị', 'Mã thiết bị', 'Cấp BD', 'Tên vật tư', 'Tương đương', 'Đơn vị', 'SL cần cho đợt này', 'SL tồn đợt trước', 'SL xin nhập đợt này', 'Ghi chú'].forEach((t, i) => xlCell(s, hr, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); s.getRow(hr).height = 45;
     let y = hr + 1;
     L.forEach(({ r: x, lines }, i) => { const y0 = y;
       lines.forEach(l => { [l.k.part_name, l.k.equiv || l.k.part_code || '', l.k.unit, l.need, l.oil ? null : l.ton, l.oil ? null : l.xin, l.note || null].forEach((c, j) => xlCell(s, y, 6 + j, c, { al: { horizontal: j >= 3 && j <= 5 ? 'right' : j === 2 ? 'center' : 'left' }, fmt: j >= 3 && j <= 5 ? '#,##0.##' : undefined })); y++; });
@@ -913,18 +913,18 @@ async function xlsD6() {
   toast('Đang lập file…'); await exjLib(); const E = forecast(6), mons = Array.from({ length: 6 }, (_, i) => perAdd(today().slice(0, 7), i)), wb = new ExcelJS.Workbook(); await xlLogos(wb);
   const ws = xlSheet(wb, 'KH BD 6 tháng', [6, 11, 34, 16, 9, ...mons.map(() => 16)]), nc = 5 + mons.length;
   xlHead(ws, nc, `DỰ BÁO KẾ HOẠCH BẢO DƯỠNG 6 THÁNG\n${perTxt(mons[0])} đến ${perTxt(mons[5]).toLowerCase()}`, `Lập ngày ${fd(today())}\nTheo giờ chạy TB 3 tháng`);
-  ['STT', 'Mã TB', 'Tên máy', 'Vị trí', 'Giờ/ngày', ...mons.map(mo => 'Tháng ' + +mo.slice(5) + '/' + mo.slice(0, 4))].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
+  ['STT', 'Mã TB', 'Tên máy', 'Vị trí', 'Giờ/ngày', ...mons.map(mo => 'Tháng ' + +mo.slice(5) + '/' + mo.slice(0, 4))].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
   const byE = {}; E.forEach(x => (byE[x.e.id] ??= []).push(x)); let r = 6;
   S.eq.filter(e => byE[e.id]).forEach((e, i) => { [i + 1, e.code, e.name, e.site || '', +nf(byE[e.id][0].rate, 1).replace(',', '.')].forEach((c, j) => xlCell(ws, r, j + 1, c, { al: { horizontal: j === 2 || j === 3 ? 'left' : 'center' } }));
     mons.forEach((mo, j) => xlCell(ws, r, 6 + j, byE[e.id].filter(x => x.date.slice(0, 7) === mo).map(x => `${x.cap} ${fd(x.date).slice(0, 5)} (${nf(x.due)})`).join('\n'), { al: { horizontal: 'center' } })); r++; });
   const s2 = xlSheet(wb, 'VT 6 tháng', [6, 40, 9, ...mons.map(() => 12), 12]);
   xlHead(s2, 4 + mons.length, 'DỰ BÁO VẬT TƯ BẢO DƯỠNG 6 THÁNG', `Lập ngày ${fd(today())}`);
-  ['STT', 'Vật tư', 'Đơn vị', ...mons.map(mo => 'T' + +mo.slice(5) + '/' + mo.slice(0, 4)), 'Cộng'].forEach((t, i) => xlCell(s2, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
+  ['STT', 'Vật tư', 'Đơn vị', ...mons.map(mo => 'T' + +mo.slice(5) + '/' + mo.slice(0, 4)), 'Cộng'].forEach((t, i) => xlCell(s2, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
   const T = {}; E.forEach(x => kitNeed(x.e, x.cap).forEach(({ k, q }) => { const key = isOil(k) ? k.part_name : kKey(k); const o = (T[key] ??= { k, m: {} }); o.m[x.date.slice(0, 7)] = (o.m[x.date.slice(0, 7)] || 0) + q; }));
   Object.entries(T).sort((a, b) => isOil(a[1].k) - isOil(b[1].k) || a[0].localeCompare(b[0])).forEach(([key, o], i) => { [i + 1, o.k.part_name, o.k.unit, ...mons.map(mo => o.m[mo] || null), sum(Object.values(o.m), v => v)].forEach((c, j) => xlCell(s2, 6 + i, j + 1, c, { al: { horizontal: j === 1 ? 'left' : 'center' }, fmt: j >= 3 ? '#,##0.##' : undefined })); });
   mons.forEach(mo => { const L = E.filter(x => x.date.slice(0, 7) === mo).sort((a, b) => (a.e.site || '').localeCompare(b.e.site || '') || a.date.localeCompare(b.date)), w = xlSheet(wb, `KH BD (${+mo.slice(5)}.${mo.slice(0, 4)})`, [6, 11, 34, 18, 8, 13, 12, 10, 30]);
     xlHead(w, 9, `KẾ HOẠCH BẢO DƯỠNG ĐỊNH KỲ (DỰ BÁO)\n${perTxt(mo)}`, `Lập ngày ${fd(today())}`);
-    ['STT', 'Mã TB', 'Tên máy móc thiết bị', 'Vị trí', 'Cấp BD', 'Ngày dự kiến', 'Giờ làm BD', 'Giờ/ngày', 'Ghi chú'].forEach((t, i) => xlCell(w, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }));
+    ['STT', 'Mã TB', 'Tên máy móc thiết bị', 'Vị trí', 'Cấp BD', 'Ngày dự kiến', 'Giờ làm BD', 'Giờ/ngày', 'Ghi chú'].forEach((t, i) => xlCell(w, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
     L.forEach((x, i) => [i + 1, x.e.code, x.e.name + (x.e.operator ? ` (${x.e.operator})` : ''), x.e.site || '', x.cap, xd(x.date), x.due, +nf(x.rate, 1).replace(',', '.'), x.e.pm_note || null].forEach((c, j) => xlCell(w, 6 + i, j + 1, c, { al: { horizontal: [2, 3, 8].includes(j) ? 'left' : 'center' }, fmt: j === 5 ? 'dd/mm/yyyy' : j === 6 ? '#,##0' : undefined }))); });
   await saveXlsx(wb, `KH BD 6 thang (${+mons[0].slice(5)}.${mons[0].slice(0, 4)}).xlsx`);
 }
@@ -932,7 +932,7 @@ async function xlsGS(p) {
   toast('Đang lập file…'); await exjLib(); const R = superRows(p), s = supSum(R), wb = new ExcelJS.Workbook(), nc = 12; await xlLogos(wb);
   const ws = xlSheet(wb, 'BC BD tháng T' + +p.slice(5, 7), [6, 11, 32, 11, 9, 12, 12, 11, 11, 10, 11, 30]);
   xlHead(ws, nc, `BÁO CÁO THEO DÕI GIÁM SÁT BẢO DƯỠNG\nTháng ${p.slice(5, 7)}/${p.slice(0, 4)}`, 'Mã hiệu: FMS-BM.03_FECON-QLMMTB');
-  ['STT', 'Mã TB', 'Tên thiết bị', 'Số giờ chạy máy', 'Cấp bảo dưỡng', 'Thời gian BD dự kiến', 'Thời gian BD thực tế', 'Thời gian trễ lịch BD (ngày)', 'Phiếu nghiệm thu (Có/Ko)', 'Kiểm tra (Ban TB)', 'Số giờ trễ lịch BD (giờ)', 'Ghi chú'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); ws.getRow(5).height = 48;
+  ['STT', 'Mã TB', 'Tên thiết bị', 'Số giờ chạy máy', 'Cấp bảo dưỡng', 'Thời gian BD dự kiến', 'Thời gian BD thực tế', 'Thời gian trễ lịch BD (ngày)', 'Phiếu nghiệm thu (Có/Ko)', 'Kiểm tra (Ban TB)', 'Số giờ trễ lịch BD (giờ)', 'Ghi chú'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); ws.getRow(5).height = 48;
   R.forEach((x, i) => [i + 1, x.e.code, x.e.name, x.act ? +x.act.meter : null, x.x.cap, xd(x.x.due_date), x.act ? xd(x.act.done_date) : null, x.lateD, x.act ? 'Có PNT' : null, null, x.lateH, x.note || null].forEach((c, j) => xlCell(ws, 6 + i, j + 1, c, { al: { horizontal: j === 2 || j === 11 ? 'left' : 'center' }, fmt: j === 5 || j === 6 ? 'dd/mm/yyyy' : j === 3 ? '#,##0' : undefined, fill: x.lateH > 80 ? 'FFFCE4E4' : undefined })));
   let y = 7 + R.length; const mm = `${p.slice(5, 7)} - ${p.slice(0, 4)}`;
   xlCell(ws, y++, 2, 'Đánh giá:', { b: false, font: { bold: true } });
@@ -946,7 +946,7 @@ async function xlsSC() {
   const R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z), open = (V.rep || []).filter(r => r.status !== 'xong');
   const ws = xlSheet(wb, 'BM03', [5, 11, 28, 9, 14, 34, 10, 11, 12, 7, 7, 13, 11, 13, 9, 13]);
   xlHead(ws, nc, `KẾ HOẠCH VÀ BÁO CÁO THEO DÕI CÔNG TÁC BẢO DƯỠNG/ SỬA CHỮA MÁY MÓC THIẾT BỊ\n(Từ ngày ${fd(a)} đến ${fd(z)})`, 'Mã hiệu: BM.03_FECON-QLMMTB');
-  ['TT', 'Mã TB', 'Tên máy móc, thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Nội dung thực hiện', 'Phân loại', 'Thời gian dự kiến', 'Thời gian thực hiện', 'Đơn vị tính', 'Khối lượng', 'Đơn giá', 'VAT', 'Thành tiền', 'Hồ sơ (*)', 'Tình trạng hoàn thành'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); ws.getRow(5).height = 40;
+  ['TT', 'Mã TB', 'Tên máy móc, thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Nội dung thực hiện', 'Phân loại', 'Thời gian dự kiến', 'Thời gian thực hiện', 'Đơn vị tính', 'Khối lượng', 'Đơn giá', 'VAT', 'Thành tiền', 'Hồ sơ (*)', 'Tình trạng hoàn thành'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); ws.getRow(5).height = 40;
   let y = 6; const sec = t => { xlCell(ws, y, 1, y === 6 ? 'I' : 'II', { font: { bold: true }, al: { horizontal: 'center' } }); xlMerge(ws, y, 2, y, nc, t, { font: { bold: true } }); y++; };
   const line = (i, r, plan) => { const e = S.byId[r.equipment_id] || {}, c = repTot(r), items = (r.repair_items || []).map(x => x.part_name).filter(Boolean);
     [i, e.code, e.name, e.use_unit || coName(e.company_id), r.site || e.site || '', r.title + (items.length ? ': ' + items.slice(0, 6).join(', ') + (items.length > 6 ? '…' : '') : ''), 'Sửa chữa', plan ? xd(r.repair_date) : null, plan ? null : xd(r.repair_date), 'Gói', 1, plan ? null : c, plan ? null : Math.round(c * vat), plan ? null : Math.round(c * (1 + vat)), r.approval === 'duyet' ? 'Đã lập' : 'Chưa lập', r.status === 'xong' ? 'Đã hoàn thành' : RST[r.status] || '']
@@ -994,7 +994,7 @@ function gmRows(mo) {
 }
 async function xlsGM() {
   toast('Đang lập file…'); await exjLib(); const mo = gmPer(), G = gmRows(mo), P = gmRows(perAdd(mo, -1)), wb = new ExcelJS.Workbook(); await xlLogos(wb);
-  const M = `${mo.slice(5)}/${mo.slice(0, 4)}`, co = 'Công ty/Đơn vị quản lý MMTB: ' + repCo(), H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' }, P1 = v => v == null ? null : Math.round(v * 1000) / 10;
+  const M = `${mo.slice(5)}/${mo.slice(0, 4)}`, co = 'Công ty/Đơn vị quản lý MMTB: ' + repCo(), H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }, P1 = v => v == null ? null : Math.round(v * 1000) / 10;
   const code = c => /^\d+$/.test(c) ? +c : c, pv = {}; P.rows.forEach(r => pv[r.e.id] = r.tot);
   // BM04a
   const a = xlSheet(wb, 'BM04a', [5.6, 9.7, 35.3, 8.3, 19.1, 21.6, 11.3, 9.7, 13, 9.7, 9.7, 13, 9.7, 9.7, 13, 9.7, 9.7, 13, 9.7, 12, 13.7, 30]);
@@ -1054,7 +1054,7 @@ async function xlsKDBH() {
     xlMerge(ws, 1, 1, 1, 2, null); xlPic(ws, 'fecon', 1, 1, 2, 1);
     xlMerge(ws, 1, 3, 1, 7, `BÁO CÁO THỜI HẠN ${nm} MMTB\nCTTV FCIC`, { font: { bold: true, size: 14 }, al: { horizontal: 'center' } });
     xlCell(ws, 1, 8, `BP.QLTB FCIC\nNgày ${+dt.slice(8)} tháng ${dt.slice(5, 7)} năm ${dt.slice(0, 4)}`, { font: { italic: true }, al: { horizontal: 'center' } });
-    const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' };
+    const H = { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' };
     ['TT', 'Mã thiết bị', 'Tên thiết bị', 'Đơn vị chủ quản', 'Tên Dự Án (Hiện tại)'].forEach((t, i) => xlMerge(ws, 2, i + 1, 3, i + 1, t, H)); xlMerge(ws, 2, 6, 2, 7, `Thông tin ${lb}`, H); xlMerge(ws, 2, 8, 3, 8, 'Ghi chú', H);
     xlCell(ws, 3, 6, k === 'KD' ? 'Ngày Kiểm định' : 'Ngày bảo hiểm', H); xlCell(ws, 3, 7, 'Ngày hết hạn', H);
     let y = 4, ok = 0, bad = 0; const why = new Set();
@@ -1077,7 +1077,7 @@ async function xlsCB() {
   const R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && S.byId[r.equipment_id]?.grp !== 'Chi phí chung');
   const ws = xlSheet(wb, 'TB-BM02', [6, 12, 28, 11, 11, 16, 20, 42, 13, 16, 16]);
   xlHead(ws, nc, `BÁO CÁO CẢNH BÁO AN TOÀN THIẾT BỊ\n(Từ ngày ${fd(a)} đến ${fd(z)})`, 'Mã hiệu: FMS-BM.02_FECON-QLMMTB');
-  ['Stt', 'Ngày', 'Tên thiết bị', 'Đ/vị chủ quản', 'Đ/vị sử dụng hiện tại', 'Tên dự án', 'Lái máy cảnh báo', 'Nội dung cảnh báo', 'Tình trạng', 'Ghi chú', 'Thông tin tình trạng'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFD9E1F2' })); ws.getRow(5).height = 36;
+  ['Stt', 'Ngày', 'Tên thiết bị', 'Đ/vị chủ quản', 'Đ/vị sử dụng hiện tại', 'Tên dự án', 'Lái máy cảnh báo', 'Nội dung cảnh báo', 'Tình trạng', 'Ghi chú', 'Thông tin tình trạng'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); ws.getRow(5).height = 36;
   R.forEach((r, i) => { const e = S.byId[r.equipment_id] || {}, st = r.status === 'xong' ? 'Đã xử lý' : r.status === 'dang' ? 'Đang xử lý' : 'Chưa xử lý';
     [i + 1, xd(r.repair_date), `${e.name || ''} (${e.code || ''})`, e.use_unit || coName(e.company_id), e.use_unit || coName(e.company_id), r.site || e.site || '', r.reported_by || e.operator || '', r.title, st, r.note || null, st].forEach((v, j) => xlCell(ws, 6 + i, j + 1, v, { al: { horizontal: [0, 1, 3, 4, 8].includes(j) ? 'center' : 'left' }, fmt: j === 1 ? 'dd/mm/yyyy' : undefined })); });
   xlSign(ws, 7 + R.length, nc, ['PHÒNG QLTB', 'NGƯỜI LẬP'], vnDate(today()));
@@ -1827,16 +1827,16 @@ async function template() {
   await xlLogos(wb);
 
   const FNT = 'Times New Roman';
-  const NAVY = 'FF0F2D52', NAVY2 = 'FF1B4B82', GOLD = 'FFC8922A', ICE = 'FFEAF1FA', CREAM = 'FFFFF9EB', SUB = 'FFF1F5F9', MUT = 'FF475569', BDR = 'FFCBD5E1';
+  const SLATE = 'FF516D7A', SLATE2 = 'FF425B67', ORANGE = 'FFFF5E14', ICE = 'FFE9EFF2', CREAM = 'FFFFF9EB', SUB = 'FFF1F5F9', MUT = 'FF475569', BDR = 'FFCBD5E1';
   const fillOf = argb => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
   const thinB = { top: { style: 'thin', color: { argb: BDR } }, left: { style: 'thin', color: { argb: BDR } }, bottom: { style: 'thin', color: { argb: BDR } }, right: { style: 'thin', color: { argb: BDR } } };
-  const headB = { top: { style: 'thin', color: { argb: NAVY } }, left: { style: 'thin', color: { argb: 'FF3B6998' } }, bottom: { style: 'medium', color: { argb: GOLD } }, right: { style: 'thin', color: { argb: 'FF3B6998' } } };
+  const headB = { top: { style: 'thin', color: { argb: SLATE } }, left: { style: 'thin', color: { argb: 'FF7F97A2' } }, bottom: { style: 'medium', color: { argb: ORANGE } }, right: { style: 'thin', color: { argb: 'FF7F97A2' } } };
   const parseExDate = s => { const d = xdate(s); return d ? pd(d) : s; };
 
   // ===== Sheet 1: HuongDan =====
   const g = wb.addWorksheet('HuongDan', {
     views: [{ showGridLines: true }],
-    properties: { tabColor: { argb: NAVY } },
+    properties: { tabColor: { argb: SLATE } },
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .35, right: .35, top: .4, bottom: .4, header: .2, footer: .2 } }
   });
   g.columns = [{ width: 22 }, { width: 28 }, { width: 28 }, { width: 32 }, { width: 46 }];
@@ -1850,10 +1850,10 @@ async function template() {
   xlPic(g, 'fecon', 1, 1, 1, 2, 4);
 
   g.mergeCells('B1:E1');
-  Object.assign(g.getCell('B1'), { value: 'HƯỚNG DẪN NHẬP DỮ LIỆU QUẢN LÝ THIẾT BỊ — CÔNG TY CP XÂY DỰNG HẠ TẦNG FECON', font: { name: FNT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+  Object.assign(g.getCell('B1'), { value: 'HƯỚNG DẪN NHẬP DỮ LIỆU QUẢN LÝ THIẾT BỊ — CÔNG TY CP XÂY DỰNG HẠ TẦNG FECON', font: { name: FNT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(SLATE), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
   g.mergeCells('B2:E2');
-  Object.assign(g.getCell('B2'), { value: 'Biểu mẫu chuẩn để upload vào mục Quản trị → Nhập, xuất Excel (đồng bộ 100% với bảng theo dõi chi phí sửa chữa Chi_tiet_sc của công ty).', font: { name: FNT, size: 10.5, italic: true, color: { argb: 'FFE2E8F0' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
-  g.mergeCells('A3:E3'); g.getCell('A3').fill = fillOf(GOLD);
+  Object.assign(g.getCell('B2'), { value: 'Biểu mẫu chuẩn để upload vào mục Quản trị → Nhập, xuất Excel (đồng bộ 100% với bảng theo dõi chi phí sửa chữa Chi_tiet_sc của công ty).', font: { name: FNT, size: 10.5, italic: true, color: { argb: 'FFE2E8F0' } }, fill: fillOf(SLATE), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+  g.mergeCells('A3:E3'); g.getCell('A3').fill = fillOf(ORANGE);
 
   let r = 5;
   const secBar = title => {
@@ -1861,7 +1861,7 @@ async function template() {
     const c = g.getCell(r, 1);
     c.value = title;
     c.font = { name: FNT, size: 11.5, bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = fillOf(NAVY2);
+    c.fill = fillOf(SLATE2);
     c.alignment = { vertical: 'middle', indent: 1 };
     g.getRow(r).height = 24;
     r++;
@@ -1869,7 +1869,7 @@ async function template() {
   const tblHead = heads => {
     heads.forEach((t, i) => {
       const c = g.getCell(r, i + 1);
-      c.value = t; c.font = { name: FNT, size: 10.5, bold: true, color: { argb: NAVY } };
+      c.value = t; c.font = { name: FNT, size: 10.5, bold: true, color: { argb: SLATE } };
       c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
     });
     g.getRow(r).height = 24; r++;
@@ -1947,7 +1947,7 @@ async function template() {
     ThietBi: {
       title: 'DANH SÁCH THIẾT BỊ THI CÔNG (Sheet: ThietBi)',
       note: 'Giữ nguyên tiêu đề dòng 3. Dòng xanh nhạt (dòng 4) là hướng dẫn định dạng, hệ thống tự bỏ qua. Xóa 2 dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
-      tab: 'FF1B5698',
+      tab: 'FF516D7A',
       widths: [13, 30, 20, 14, 15, 16, 10, 22, 18, 16, 16, 16, 14, 14, 14, 16, 18, 16, 14, 18, 26],
       hints: ['(Bắt buộc) Mã duy nhất', 'Bắt buộc', 'VD: Máy đào, Cẩu...', 'Hãng SX', 'Đời máy', 'Số khung/serial', 'Số năm (4 chữ số)', 'Khớp Danh mục dự án', 'Họ tên lái máy', 'Chọn danh sách', 'Số giờ lúc bắt đầu', 'Số giờ lần BD cuối', 'Mặc định 250', 'Chọn C hoặc K', 'Chọn C hoặc K', 'Số lít/giờ', 'Số VNĐ (không chữ đ)', 'dd/mm/yyyy', 'Số năm (VD: 10)', 'Số VNĐ/giờ', 'Ghi chú thêm'],
       dd: { 10: '"Hoạt động,Chờ việc,Đang sửa chữa,Dừng sử dụng"', 14: '"C,K"', 15: '"C,K"' },
@@ -1965,7 +1965,7 @@ async function template() {
     BaoDuong: {
       title: 'LỊCH SỬ BẢO DƯỠNG ĐỊNH KỲ C1 / C2 (Sheet: BaoDuong)',
       note: 'Mỗi lần bảo dưỡng ghi 1 dòng. Chọn C1 (thay dầu động cơ) hoặc C2 (thay dầu + lọc). Xóa dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
-      tab: 'FFC8922A',
+      tab: 'FFFF5E14',
       widths: [15, 15, 18, 18, 42, 18, 22],
       hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số giờ lúc bảo dưỡng', 'Chọn: C1 hoặc C2', 'Mô tả dầu, lọc, hạng mục', 'Số VNĐ (không chữ đ)', 'Tổ/người thực hiện'],
       dd: { 4: '"C1,C2"' },
@@ -2017,7 +2017,7 @@ async function template() {
     ws.columns = M.widths.map(w => ({ width: w }));
     // Dòng 1: Banner tiêu đề
     ws.mergeCells(1, 1, 1, nc);
-    Object.assign(ws.getCell(1, 1), { value: M.title, font: { name: FNT, size: 13, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1 } });
+    Object.assign(ws.getCell(1, 1), { value: M.title, font: { name: FNT, size: 13, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(SLATE), alignment: { vertical: 'middle', indent: 1 } });
     ws.getRow(1).height = 28;
     // Dòng 2: Ghi chú nhanh
     ws.mergeCells(2, 1, 2, nc);
@@ -2028,14 +2028,14 @@ async function template() {
     cols.forEach(([, h], i) => {
       const c = ws.getCell(3, i + 1);
       c.value = h; c.font = { name: FNT, size: 10.5, bold: true, color: { argb: 'FFFFFFFF' } };
-      c.fill = fillOf(NAVY2); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = headB;
+      c.fill = fillOf(SLATE2); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = headB;
     });
     ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3, column: nc } };
     // Dòng 4: Hướng dẫn định dạng từng cột (tự động bỏ qua khi upload)
     ws.getRow(4).height = 28;
     M.hints.forEach((h, i) => {
       const c = ws.getCell(4, i + 1);
-      c.value = h; c.font = { name: FNT, size: 9.5, italic: true, color: { argb: 'FF1E3A5F' } };
+      c.value = h; c.font = { name: FNT, size: 9.5, italic: true, color: { argb: 'FF425B67' } };
       c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
     });
     // Dòng 5+: Dòng ví dụ nền vàng kem + 30 dòng trống định dạng sẵn (kèm công thức nếu có)
@@ -2079,7 +2079,7 @@ async function exportAll(from, to) {
   const W = warns(), act = S.eq.filter(e => e.status === 'Hoạt động').length;
   const tH = sum(rows, x => x.H), tR = sum(rows, x => x.R), tM = sum(rows, x => x.M), tL = sum(rows, x => x.L), tF = tL * C.fuel_price;
   const withLog = rows.filter(x => x.grade !== '—'), au = withLog.length ? sum(withLog, x => x.util) / withLog.length : 0, av = withLog.length ? sum(withLog, x => x.avail) / withLog.length : 0;
-  const Y = 'FFFFC20E', K = 'FF17171B', G = 'FFF7F6F2', LN = 'FFE6E4DE', MU = 'FF6B6A73', RED = 'FFD92D20', AMB = 'FFC27A00', GRN = 'FF1F9254';
+  const Y = 'FFFF5E14', K = 'FF516D7A', G = 'FFF2F3F5', LN = 'FFDEE2E6', MU = 'FF5F676C', RED = 'FFC21F3A', AMB = 'FF8A6100', GRN = 'FF1F9254';
   const fill = c => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: c } }), thin = { style: 'thin', color: { argb: LN } }, box = { top: thin, left: thin, bottom: thin, right: thin };
   const VND = '#,##0" đ"', N0 = '#,##0', N1 = '#,##0.0', PCT = '0%', DT = 'dd/mm/yyyy';
   const wb = new ExcelJS.Workbook(); wb.creator = 'Quản lý thiết bị thi công'; wb.created = new Date();
@@ -2089,12 +2089,12 @@ async function exportAll(from, to) {
   ws.columns = [6, 13, 30, 18, 11, 12, 11, 10, 10, 15, 15, 15, 14, 13].map(w => ({ width: w }));
   const NC = 14, L = n => String.fromCharCode(64 + n);
   let y = 1;
-  const band = (text, sub) => { ws.mergeCells(`A${y}:${L(NC)}${y}`); const c = ws.getCell(`A${y}`); c.value = text; c.font = { bold: true, size: 13, color: { argb: K } }; c.fill = fill(Y); c.alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 24; y++;
+  const band = (text, sub) => { ws.mergeCells(`A${y}:${L(NC)}${y}`); const c = ws.getCell(`A${y}`); c.value = text; c.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }; c.fill = fill('FFCC4400'); c.alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 24; y++;
     if (sub) { ws.mergeCells(`A${y}:${L(NC)}${y}`); const d = ws.getCell(`A${y}`); d.value = sub; d.font = { italic: true, size: 9.5, color: { argb: MU } }; d.alignment = { indent: 1 }; y++; } };
   const head = cols => { cols.forEach((t, i) => { const c = ws.getCell(y, i + 1); if (t !== undefined) c.value = t; c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = fill(K); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = box; }); ws.getRow(y).height = 30; return y++; };
-  const line = (vals, fmts = []) => { vals.forEach((v, i) => { const c = ws.getCell(y, i + 1); if (v !== undefined) c.value = v; c.border = box; c.font = { size: 10.5 }; if (fmts[i]) c.numFmt = fmts[i]; c.alignment = { vertical: 'middle', wrapText: i === 2, horizontal: typeof v === 'number' ? 'right' : 'left' }; if ((y % 2) === 0) c.fill = fill('FFFBFAF7'); }); return y++; };
+  const line = (vals, fmts = []) => { vals.forEach((v, i) => { const c = ws.getCell(y, i + 1); if (v !== undefined) c.value = v; c.border = box; c.font = { size: 10.5 }; if (fmts[i]) c.numFmt = fmts[i]; c.alignment = { vertical: 'middle', wrapText: i === 2, horizontal: typeof v === 'number' ? 'right' : 'left' }; if ((y % 2) === 0) c.fill = fill('FFF8F9FA'); }); return y++; };
 
-  ws.mergeCells(`A${y}:${L(NC)}${y}`); Object.assign(ws.getCell(`A${y}`), { value: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ THI CÔNG' }); ws.getCell(`A${y}`).font = { bold: true, size: 20, color: { argb: Y } }; ws.getCell(`A${y}`).fill = fill(K); ws.getCell(`A${y}`).alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 40; y++;
+  ws.mergeCells(`A${y}:${L(NC)}${y}`); Object.assign(ws.getCell(`A${y}`), { value: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ THI CÔNG' }); ws.getCell(`A${y}`).font = { bold: true, size: 20, color: { argb: 'FFFFFFFF' } }; ws.getCell(`A${y}`).fill = fill(K); ws.getCell(`A${y}`).alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 40; y++;
   ws.mergeCells(`A${y}:${L(NC)}${y}`); ws.getCell(`A${y}`).value = `${C.company || 'Đội thiết bị'}   ·   Kỳ báo cáo: ${fd(from)} – ${fd(to)}   ·   Lập ngày ${fd(today())}`; ws.getCell(`A${y}`).font = { size: 11, color: { argb: 'FFFFFFFF' } }; ws.getCell(`A${y}`).fill = fill(K); ws.getCell(`A${y}`).alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 22; y++;
   ws.mergeCells(`A${y}:${L(NC)}${y}`); ws.getCell(`A${y}`).fill = fill(Y); ws.getRow(y).height = 5; y += 2;
 
@@ -2129,7 +2129,7 @@ async function exportAll(from, to) {
   ws.mergeCells(y, 4, y, 6); ws.mergeCells(y, 8, y, 11); head(['', 'Tháng', 'Giờ máy', 'Biểu đồ giờ máy', undefined, undefined, 'Chi phí SC+BD', 'Biểu đồ chi phí', undefined, undefined, undefined, 'Nhiên liệu (lít)']);
   mt.forEach(x => { ws.mergeCells(y, 4, y, 6); ws.mergeCells(y, 8, y, 11);
     line(['', x.m.slice(5, 7) + '/' + x.m.slice(0, 4), x.H, '█'.repeat(Math.round(x.H / mxH * 30)), undefined, undefined, x.C, '█'.repeat(Math.round(x.C / mxC * 36)), undefined, undefined, undefined, x.L], [null, null, N0, null, null, null, VND, null, null, null, null, N0]);
-    ws.getCell(y - 1, 4).font = { color: { argb: 'FFF5B400' }, size: 9 }; ws.getCell(y - 1, 4).alignment = { vertical: 'middle' }; ws.getCell(y - 1, 8).font = { color: { argb: 'FFD9534F' }, size: 9 }; ws.getCell(y - 1, 8).alignment = { vertical: 'middle' }; ws.getCell(y - 1, 1).border = {}; });
+    ws.getCell(y - 1, 4).font = { color: { argb: 'FF516D7A' }, size: 9 }; ws.getCell(y - 1, 4).alignment = { vertical: 'middle' }; ws.getCell(y - 1, 8).font = { color: { argb: 'FFFF5E14' }, size: 9 }; ws.getCell(y - 1, 8).alignment = { vertical: 'middle' }; ws.getCell(y - 1, 1).border = {}; });
   y++;
 
   band('3. THEO NHÓM MÁY');
@@ -2167,7 +2167,7 @@ async function exportAll(from, to) {
     rowsD.forEach(rw => s.addRow(rw));
     heads.forEach((t, i) => { const col = s.getColumn(i + 1), f = fmtOf(t); col.width = Math.min(40, Math.max(10, t.length + 2, ...rowsD.slice(0, 300).map(rw => rw[i] instanceof Date ? 11 : String(rw[i] ?? '').length + 2))); if (f) col.numFmt = f; });
     s.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
-    for (let i = 2; i <= rowsD.length + 1; i++) if (i % 2) s.getRow(i).eachCell({ includeEmpty: true }, c => c.fill = fill('FFFAF9F6'));
+    for (let i = 2; i <= rowsD.length + 1; i++) if (i % 2) s.getRow(i).eachCell({ includeEmpty: true }, c => c.fill = fill('FFF8F9FA'));
     return s; };
   const fmt = t => /^Ngày(?! hoàn)/.test(t) ? DT : /Chi phí|Đơn giá|Thành tiền|Thuế VAT|Tổng cộng|Nhân công|Nguyên giá/.test(t) ? VND : /Đồng hồ|Giờ|Số lượng|^KL$|Nhiên liệu|Định mức/.test(t) ? '#,##0.##' : null;
   for (const [n, cols] of Object.entries(XS)) sheet(n, cols.map(x => x[1]), data[n], fmt);
