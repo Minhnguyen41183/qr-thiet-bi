@@ -262,7 +262,7 @@ const tbl = (cls, heads, rows) => `<div class="tw ${cls.includes('scroll') ? 'sc
 const VIEWS = {};
 
 function fuelRows(rows) { // tiêu hao nhiên liệu so với định mức
-  return (rows || []).map(x => { const e = S.byId[x.equipment_id]; if (!e || !inCo(e.id)) return null; const H = +x.hours || 0, L = +x.fuel || 0, n = +e.fuel_norm || 0, r = H ? L / H : null;
+  return (rows || []).map(x => { const e = S.byId[x.equipment_id]; if (!e || !inCo(e.id)) return null; const H = x.km ?? (+x.hours || 0), L = +x.fuel || 0, n = +e.fuel_norm || 0, r = H ? L / H : null;
     const lvl = !n || r == null || H < 10 ? 'na' : r > n * 1.3 ? 'red' : r > n * 1.15 ? 'amb' : 'ok'; return { e, H, L, r, n, lvl }; }).filter(Boolean);
 }
 const chg = (a, b) => b ? `<span class="note">${a >= b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b)} so với cùng kỳ tháng trước</span>` : '';
@@ -302,7 +302,7 @@ VIEWS['tong-quan'] = {
     const t = today(), m0 = t.slice(0, 8) + '01', y0 = t.slice(0, 4) + '-01-01', p0 = ymd(new Date(+t.slice(0, 4), +t.slice(5, 7) - 2, 1));
     const p1 = addD(p0, Math.min(diff(m0, t), diff(p0, addD(m0, -1))));
     const mons = mgr() ? Array.from({ length: 6 }, (_, i) => { const d = new Date(+t.slice(0, 4), +t.slice(5, 7) - 6 + i, 1), z = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); return [ymd(d), z > t ? t : z]; }) : [];
-    const [m, p, y, ...mo] = await Promise.all([[m0, t], [p0, p1], [y0, t], ...mons].map(([a, b]) => q(sb.rpc('tb_efficiency', { p_from: a, p_to: b }))));
+    const [m, p, y, ...mo] = await Promise.all([[m0, t], [p0, p1], [y0, t], ...mons].map(([a, b]) => q(sb.rpc('tb_efficiency', { p_from: a, p_to: b })).then(kmH)));
     // báo cáo lãnh đạo: giờ, nhiên liệu, bảo dưỡng chỉ tính thiết bị chính; chi phí sửa chữa tính toàn bộ máy
     const mainOnly = r => (r || []).map(x => { const e = S.byId[x.equipment_id]; return e && noTrack(e) ? { ...x, maint_cost: 0, fuel: 0, hours: 0 } : x; });
     V = { m: mainOnly(m), p: mainOnly(p), y: mainOnly(y), mo: mons.map(([a], i) => ({ a, r: mainOnly(mo[i]) })), at: t };
@@ -542,6 +542,9 @@ const capTxt = c => c === 'C1' ? 'Thay dầu' : c === 'C2' ? 'Thay dầu + lọc
 const isOil = k => /lít|lit|^l$/i.test(String(k.unit || '').trim()) || /^dầu|^nhớt|^mỡ/i.test(String(k.part_name || ''));
 const kKey = k => k.part_code || k.part_name;
 const unitOf = e => e.pm_unit === 'km' ? 'km' : 'h';
+// xe theo km: 1.500 km tương đương 250 giờ (6 km = 1 giờ) khi tính giờ chạy, hiệu quả; số đồng hồ và mốc bảo dưỡng vẫn theo km
+const KM_PER_H = 1500 / 250, kmToH = v => Math.round(v / KM_PER_H * 10) / 10;
+const kmH = r => (r || []).map(x => { const e = S.byId[x.equipment_id]; return e && unitOf(e) === 'km' ? { ...x, km: +x.hours || 0, hours: kmToH(+x.hours || 0) } : x; });
 const KT = { kh: 'KH Bảo dưỡng tháng', vt: 'ĐNVT', d6: 'KH BD 6 tháng', gs: 'BC BD tháng', gm: 'BM04', tt: 'BM02', cb: 'TB-BM02', sc: 'BM03', kd: 'KĐ-BH' },
   KTD = { kh: 'Kế hoạch bảo dưỡng tháng (lập ngày 20)', vt: 'Đề nghị cung cấp vật tư theo dự án: tự điền vật tư, đơn vị, số lượng theo cấp BD trong kế hoạch; xuất chung file với KH Bảo dưỡng tháng (sheet ĐNVT)', d6: 'Dự báo kế hoạch bảo dưỡng 6 tháng tới', gs: 'Báo cáo theo dõi giám sát bảo dưỡng trong tháng', sc: 'Báo cáo bảo dưỡng, sửa chữa và kế hoạch sửa chữa tháng tiếp theo', tt: 'Bảng tổng hợp tình trạng thiết bị', gm: 'Báo cáo tổng hợp giờ máy tháng (BM04a theo tuần, BM04b theo dự án, BM04c theo chủng loại)', cb: 'Báo cáo cảnh báo an toàn thiết bị', kd: 'Báo cáo thời hạn kiểm định, bảo hiểm MMTB (2 sheet KIỂM ĐỊNH và BẢO HIỂM)' };
 
@@ -679,7 +682,7 @@ async function xlsTT() {
   xlMerge(ws, 4, 10, 4, 11, 'Hình ảnh', H); xlCell(ws, 5, 10, 'Tổng thể', H); xlCell(ws, 5, 11, 'Chi tiết', H); ws.getRow(4).height = 30; ws.getRow(5).height = 30;
   R.forEach((r, i) => [i + 1, r.e.asset_code || null, r.e.code, r.e.name + (r.e.operator ? ` (${r.e.operator})` : ''), r.e.use_unit || coName(r.e.company_id), r.e.site || '', r.act, r.kt, r.vs, null, null, r.use, r.dx || null, r.cost || null, r.tm || null, r.note || null]
     .forEach((v, j) => xlCell(ws, 6 + i, j + 1, v, { al: { horizontal: [0, 1, 2, 4, 8].includes(j) ? 'center' : j === 13 ? 'right' : 'left' }, fmt: j === 13 ? '#,##0' : undefined, font: j === 6 && r.bad ? { color: { argb: 'FFC00000' } } : undefined })));
-  const y = 6 + R.length; xlMerge(ws, y, 1, y, 13, 'Cộng chi phí', { font: { bold: true }, al: { horizontal: 'center' } }); xlCell(ws, y, 14, sum(R, r => r.cost), { font: { bold: true }, fmt: '#,##0' }); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null);
+  const y = 6 + R.length; xlMerge(ws, y, 1, y, 13, 'Cộng chi phí', { font: { bold: true }, al: { horizontal: 'center' } }); xlCell(ws, y, 14, fx(R.length ? `SUM(N6:N${y - 1})` : '0', sum(R, r => r.cost)), { font: { bold: true }, fmt: '#,##0' }); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null);
   xlSign(ws, y + 2, nc, ['LÃNH ĐẠO PHỤ TRÁCH', 'PHÒNG QLTB', 'NGƯỜI LẬP'], vnDate(today()));
   await saveXlsx(wb, `BM02 T${+z.slice(5, 7)}.${z.slice(0, 4)}.xlsx`);
 }
@@ -759,7 +762,7 @@ VIEWS['ke-hoach-bd'] = {
       const mo = gmPer(), G = gmRows(mo), cnt = k => G.rows.filter(r => r.st === k).length;
       body = `<div class="bar"><label>Tháng báo cáo<input type="month" data-f="kgm" data-load="1" value="${mo}"></label><button class="btn" data-act="gm-xls">Xuất Excel</button></div>
         <div class="cards"><div class="card"><div class="note">Máy báo cáo</div><b>${G.rows.length}</b></div><div class="card ok"><div class="note">Hoạt động</div><b>${cnt('Hoạt động')}</b></div><div class="card amb"><div class="note">Chờ việc tại dự án (CVDA)</div><b>${cnt('CVDA')}</b></div><div class="card"><div class="note">Chờ việc kho xưởng (CVKX)</div><b>${cnt('CVKX')}</b></div><div class="card red"><div class="note">Sửa chữa tại dự án (SCDA)</div><b>${cnt('SCDA')}</b></div><div class="card"><div class="note">Tổng giờ máy</div><b>${nf(sum(G.rows, r => r.tot))}</b>${G.plan ? pct(sum(G.rows, r => r.tot) / (G.plan * G.rows.length)) + ' định mức' : ''}</div></div>
-        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức ${nf(+cfg().std_hours || 8)} giờ × ${G.days} ngày = ${G.plan} giờ/máy. Trạng thái: SCDA = sửa chữa ở dự án (tình trạng ngày cuối tháng là Sửa chữa; máy có phiếu báo hỏng mà vẫn Hoạt động thì tính Hoạt động), CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
+        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức ${nf(+cfg().std_hours || 8)} giờ × ${G.days} ngày = ${G.plan} giờ/máy. Xe theo km: cột tuần ghi km, tổng tháng quy đổi 1.500 km = 250 giờ. Trạng thái: SCDA = sửa chữa ở dự án (tình trạng ngày cuối tháng là Sửa chữa; máy có phiếu báo hỏng mà vẫn Hoạt động thì tính Hoạt động), CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
         ${tbl('stack scroll', ['TT', 'Mã TB', 'Tên thiết bị', 'Vị trí', 'Lái máy', ...G.wk.map((w, i) => `#Tuần ${i + 1} (${fd(w[0]).slice(0, 5)}–${fd(w[1]).slice(0, 5)})`), '#Tổng giờ', '#HQSD', 'Trạng thái', 'Ghi chú'], G.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.e.code)}</td><td>${esc(r.e.name)}</td><td>${esc(r.site)}</td><td>${esc(r.e.operator || '')}</td>${r.w.map(w => `<td class="n">${w.h == null ? '' : nf(w.h)}</td>`).join('')}<td class="n"><b>${nf(r.tot)}</b></td><td class="n">${pct(r.tot / G.plan)}</td><td>${r.st === 'Hoạt động' ? r.st : pill(r.st === 'SCDA' ? 'red' : 'amb', r.st)}</td><td class="note">${esc(r.note)}</td></tr>`))}`;
     } else {
       const [a, z] = repRange(), R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && (t === 'sc' || S.byId[r.equipment_id]?.grp !== 'Chi phí chung'));
@@ -824,7 +827,10 @@ function xlSheet(wb, name, cols, land = true) {
   ws.columns = cols.map(w => ({ width: w })); return ws;
 }
 const xb = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
-function xlCell(ws, r, c, v, o = {}) { const x = ws.getCell(r, c); x.value = v ?? null; x.font = { ...XF, ...(o.font || {}) }; x.alignment = { vertical: 'middle', wrapText: true, ...(o.al || {}) }; if (o.b !== false) x.border = xb; if (o.fmt) x.numFmt = /\.#+$/.test(o.fmt) && typeof v === 'number' && Number.isInteger(v) ? o.fmt.replace(/\.#+$/, '') : o.fmt; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
+// ô công thức: { formula, result } (result là số web tính sẵn, để xem được khi chưa tính lại)
+const fx = (f, r) => ({ formula: f, result: r ?? '' }), xvN = v => v && typeof v === 'object' && 'formula' in v ? v.result : v;
+const xc = n => { let s = ''; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - 1 - m) / 26; } return s; }, xa = (c, r) => xc(c) + r;
+function xlCell(ws, r, c, v, o = {}) { const x = ws.getCell(r, c); x.value = v ?? null; x.font = { ...XF, ...(o.font || {}) }; x.alignment = { vertical: 'middle', wrapText: true, ...(o.al || {}) }; if (o.b !== false) x.border = xb; if (o.fmt) x.numFmt = /\.#+$/.test(o.fmt) && typeof xvN(v) === 'number' && Number.isInteger(xvN(v)) ? o.fmt.replace(/\.#+$/, '') : o.fmt; if (o.fill) x.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: o.fill } }; return x; }
 function xlMerge(ws, r1, c1, r2, c2, v, o = {}) { if (r1 !== r2 || c1 !== c2) ws.mergeCells(r1, c1, r2, c2); const x = xlCell(ws, r1, c1, v, o); if (o.b !== false) for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) ws.getCell(r, c).border = xb; return x; }
 const xd = s => s ? pd(s) : null;
 // logo theo đúng biểu mẫu: fecon (FECON - Thấu hiểu lòng đất...), ic (FECON IC lớn, KH BD), ics (FECON IC nhỏ, ĐNVT)
@@ -879,7 +885,7 @@ async function xlsPlan(p) {
   ws.getRow(h1 + 1).height = 45;
   let r = h1 + 2;
   rows.forEach((x, i) => { const oil = (V.kitBy?.[x.e.id] || []).find(isOil), days = x.rate > 0 && x.cur_meter != null ? Math.round((x.due_meter - x.cur_meter) / x.rate) : x.cur_meter != null ? Math.round((x.due_meter - x.cur_meter) / 8) : null;
-    const v = [i + 1, x.e.code, x.e.name + (x.e.operator ? ` (${x.e.operator})` : ''), x.e.use_unit || '', x.site || '', x.last_cap || '', xd(x.last_date), x.last_meter, x.cur_meter, x.cap, x.due_meter, x.used, xd(x.due_date), '', [x.note, oil && !x.e.pm_note ? `${nf(oil.qty)} ${oil.unit} ${oil.part_name.replace(/^dầu động cơ\s*/i, '')}` : '', unitOf(x.e) === 'km' ? 'Tính km' : ''].filter(Boolean).join('; '), x.e.pm_note ? null : days];
+    const v = [i + 1, x.e.code, x.e.name + (x.e.operator ? ` (${x.e.operator})` : ''), x.e.use_unit || '', x.site || '', x.last_cap || '', xd(x.last_date), x.last_meter, x.cur_meter, x.cap, x.last_meter != null && x.due_meter != null ? fx(`H${r}+${x.due_meter - x.last_meter}`, x.due_meter) : x.due_meter, x.last_meter != null && x.cur_meter != null && x.used != null ? fx(`I${r}-H${r}`, x.used) : x.used, xd(x.due_date), '', [x.note, oil && !x.e.pm_note ? `${nf(oil.qty)} ${oil.unit} ${oil.part_name.replace(/^dầu động cơ\s*/i, '')}` : '', unitOf(x.e) === 'km' ? 'Tính km' : ''].filter(Boolean).join('; '), x.e.pm_note ? null : days];
     v.forEach((c, j) => xlCell(ws, r, j + 1, c, { al: { horizontal: [0, 1, 3, 5, 9].includes(j) ? 'center' : j >= 6 && j <= 12 || j === 15 ? 'right' : 'left' }, fmt: j === 6 || j === 12 ? 'dd/mm/yyyy' : [7, 8, 10, 11, 15].includes(j) ? '#,##0' : undefined, fill: !x.e.pm_note && x.cur_meter != null && x.cur_meter >= x.due_meter ? 'FFFCE4E4' : undefined })); r++; });
   xlSign(ws, r + 1, nc, ['TRUNG TÂM THIẾT BỊ', 'PHÒNG QLTC', 'PHÒNG QLTB', 'NGƯỜI LẬP'], vnDate(P.D));
   ws.views = [{ state: 'frozen', ySplit: h1 + 1 }];
@@ -894,7 +900,7 @@ async function xlsPlan(p) {
     const hr = 10; ['TT', 'Dự án', 'Tên thiết bị', 'Mã thiết bị', 'Cấp BD', 'Tên vật tư', 'Tương đương', 'Đơn vị', 'SL cần cho đợt này', 'SL tồn đợt trước', 'SL xin nhập đợt này', 'Ghi chú'].forEach((t, i) => xlCell(s, hr, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); s.getRow(hr).height = 45;
     let y = hr + 1;
     L.forEach(({ r: x, lines }, i) => { const y0 = y;
-      lines.forEach(l => { [l.k.part_name, l.k.equiv || l.k.part_code || '', l.k.unit, l.need, l.oil ? null : l.ton, l.oil ? null : l.xin, l.note || null].forEach((c, j) => xlCell(s, y, 6 + j, c, { al: { horizontal: j >= 3 && j <= 5 ? 'right' : j === 2 ? 'center' : 'left' }, fmt: j >= 3 && j <= 5 ? '#,##0.##' : undefined })); y++; });
+      lines.forEach(l => { [l.k.part_name, l.k.equiv || l.k.part_code || '', l.k.unit, l.need, l.oil ? null : l.ton, l.oil ? null : l.xin != null && l.xin === Math.max(0, (l.need || 0) - (l.ton || 0)) ? fx(`MAX(0,I${y}-J${y})`, l.xin) : l.xin, l.note || null].forEach((c, j) => xlCell(s, y, 6 + j, c, { al: { horizontal: j >= 3 && j <= 5 ? 'right' : j === 2 ? 'center' : 'left' }, fmt: j >= 3 && j <= 5 ? '#,##0.##' : undefined })); y++; });
       [i + 1, site, x.e.name + (x.e.operator ? ` (${x.e.operator})` : ''), x.e.code, x.cap].forEach((c, j) => xlMerge(s, y0, j + 1, y - 1, j + 1, c, { al: { horizontal: j === 2 ? 'left' : 'center' } })); });
     // tổng hợp dầu mỡ
     y++; const oilT = {}; L.forEach(({ lines }) => lines.filter(l => l.oil).forEach(l => { oilT[l.k.part_name] = (oilT[l.k.part_name] || 0) + l.need; }));
@@ -906,7 +912,7 @@ async function xlsPlan(p) {
   await saveXlsx(wb, `KH Bao duong thang T${+p.slice(5)}.${p.slice(0, 4)}.xlsx`);
 }
 // Excel hiện "1." với định dạng #,##0.## khi số là số nguyên: đổi sang #,##0 cho các ô số nguyên trước khi ghi file
-function xlFixInt(wb) { wb.eachSheet(ws => ws.eachRow({ includeEmpty: false }, row => row.eachCell({ includeEmpty: false }, c => { const f = c.numFmt; if (typeof c.value === 'number' && Number.isInteger(c.value) && f && /0\.#+/.test(f)) c.numFmt = f.replace(/0\.#+/g, '0'); }))); }
+function xlFixInt(wb) { wb.calcProperties = { ...(wb.calcProperties || {}), fullCalcOnLoad: true }; wb.eachSheet(ws => ws.eachRow({ includeEmpty: false }, row => row.eachCell({ includeEmpty: false }, c => { const f = c.numFmt, v = xvN(c.value); if (typeof v === 'number' && Number.isInteger(v) && f && /0\.#+/.test(f)) c.numFmt = f.replace(/0\.#+/g, '0'); }))); }
 async function saveXlsx(wb, name) { xlFixInt(wb); const b = await wb.xlsx.writeBuffer(), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([b], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })); a.download = name; document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Đã xuất ' + name); }
 
 async function xlsD6() {
@@ -921,7 +927,7 @@ async function xlsD6() {
   xlHead(s2, 4 + mons.length, 'DỰ BÁO VẬT TƯ BẢO DƯỠNG 6 THÁNG', `Lập ngày ${fd(today())}`);
   ['STT', 'Vật tư', 'Đơn vị', ...mons.map(mo => 'T' + +mo.slice(5) + '/' + mo.slice(0, 4)), 'Cộng'].forEach((t, i) => xlCell(s2, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
   const T = {}; E.forEach(x => kitNeed(x.e, x.cap).forEach(({ k, q }) => { const key = isOil(k) ? k.part_name : kKey(k); const o = (T[key] ??= { k, m: {} }); o.m[x.date.slice(0, 7)] = (o.m[x.date.slice(0, 7)] || 0) + q; }));
-  Object.entries(T).sort((a, b) => isOil(a[1].k) - isOil(b[1].k) || a[0].localeCompare(b[0])).forEach(([key, o], i) => { [i + 1, o.k.part_name, o.k.unit, ...mons.map(mo => o.m[mo] || null), sum(Object.values(o.m), v => v)].forEach((c, j) => xlCell(s2, 6 + i, j + 1, c, { al: { horizontal: j === 1 ? 'left' : 'center' }, fmt: j >= 3 ? '#,##0.##' : undefined })); });
+  Object.entries(T).sort((a, b) => isOil(a[1].k) - isOil(b[1].k) || a[0].localeCompare(b[0])).forEach(([key, o], i) => { [i + 1, o.k.part_name, o.k.unit, ...mons.map(mo => o.m[mo] || null), fx(`SUM(D${6 + i}:${xc(3 + mons.length)}${6 + i})`, sum(Object.values(o.m), v => v))].forEach((c, j) => xlCell(s2, 6 + i, j + 1, c, { al: { horizontal: j === 1 ? 'left' : 'center' }, fmt: j >= 3 ? '#,##0.##' : undefined })); });
   mons.forEach(mo => { const L = E.filter(x => x.date.slice(0, 7) === mo).sort((a, b) => (a.e.site || '').localeCompare(b.e.site || '') || a.date.localeCompare(b.date)), w = xlSheet(wb, `KH BD (${+mo.slice(5)}.${mo.slice(0, 4)})`, [6, 11, 34, 18, 8, 13, 12, 10, 30]);
     xlHead(w, 9, `KẾ HOẠCH BẢO DƯỠNG ĐỊNH KỲ (DỰ BÁO)\n${perTxt(mo)}`, `Lập ngày ${fd(today())}`);
     ['STT', 'Mã TB', 'Tên máy móc thiết bị', 'Vị trí', 'Cấp BD', 'Ngày dự kiến', 'Giờ làm BD', 'Giờ/ngày', 'Ghi chú'].forEach((t, i) => xlCell(w, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' }));
@@ -936,8 +942,11 @@ async function xlsGS(p) {
   R.forEach((x, i) => [i + 1, x.e.code, x.e.name, x.act ? +x.act.meter : null, x.x.cap, xd(x.x.due_date), x.act ? xd(x.act.done_date) : null, x.lateD, x.act ? 'Có PNT' : null, null, x.lateH, x.note || null].forEach((c, j) => xlCell(ws, 6 + i, j + 1, c, { al: { horizontal: j === 2 || j === 11 ? 'left' : 'center' }, fmt: j === 5 || j === 6 ? 'dd/mm/yyyy' : j === 3 ? '#,##0' : undefined, fill: x.lateH > 80 ? 'FFFCE4E4' : undefined })));
   let y = 7 + R.length; const mm = `${p.slice(5, 7)} - ${p.slice(0, 4)}`;
   xlCell(ws, y++, 2, 'Đánh giá:', { b: false, font: { bold: true } });
+  // công thức đếm theo bảng trên: có PNT là đã làm; sớm khi trễ < −50 giờ, muộn khi trễ > 80 giờ; tỷ lệ chia cho số kế hoạch hoặc số đã làm
+  const yE = 5 + Math.max(1, R.length), I = `I6:I${yE}`, K = `K6:K${yE}`, y0 = y, F_ = k => `F${y0 + k}`;
+  const FX = [`COUNTA(B6:B${yE})`, `COUNTIF(${I},"Có PNT")`, `${F_(0)}-${F_(1)}`, `COUNTIF(${I},"Có PNT")`, `COUNTIFS(${I},"Có PNT",${K},"<-50")`, `${F_(1)}-${F_(4)}-${F_(6)}`, `COUNTIFS(${I},"Có PNT",${K},">80")`], DV = [null, 0, 0, 1, 1, 1, 1];
   [[`Kế hoạch bảo dưỡng MTB trong tháng ${mm}:`, s.n, null], [`Số MTB đã thực hiện BD trong tháng ${mm}:`, s.done, s.n ? s.done / s.n : 0], [`Số MTB chưa thực hiện BD trong tháng ${mm}:`, s.not, s.n ? s.not / s.n : 0], [`Số MTB thực hiện BD có PNT:`, s.done, s.done ? 1 : 0], [`Số MTB BD sớm (>50h) trong tháng ${mm}:`, s.early, s.done ? s.early / s.done : 0], [`Số MTB BD đúng hạn trong tháng ${mm}:`, s.ok, s.done ? s.ok / s.done : 0], [`Số MTB BD muộn (>80h) trong tháng ${mm}:`, s.late, s.done ? s.late / s.done : 0]]
-    .forEach(([a, b, c]) => { xlMerge(ws, y, 2, y, 5, a, { b: false }); xlCell(ws, y, 6, b, { b: false, font: { bold: true }, al: { horizontal: 'center' } }); xlCell(ws, y, 7, '(Máy)', { b: false }); if (c != null) xlCell(ws, y, 8, c, { b: false, fmt: '0%' }); y++; });
+    .forEach(([a, b, c], k) => { xlMerge(ws, y, 2, y, 5, a, { b: false }); xlCell(ws, y, 6, fx(FX[k], b), { b: false, font: { bold: true }, al: { horizontal: 'center' } }); xlCell(ws, y, 7, '(Máy)', { b: false }); if (c != null) xlCell(ws, y, 8, fx(`IF(${F_(DV[k])}=0,0,F${y}/${F_(DV[k])})`, c), { b: false, fmt: '0%' }); y++; });
   xlSign(ws, y + 1, nc, ['LÃNH ĐẠO PHỤ TRÁCH', 'PHÒNG QLTB', 'NGƯỜI TỔNG HỢP'], vnDate(today()));
   await saveXlsx(wb, `BC BD thang T${+p.slice(5)}.${p.slice(0, 4)}.xlsx`);
 }
@@ -947,23 +956,24 @@ async function xlsSC() {
   const ws = xlSheet(wb, 'BM03', [5, 11, 28, 9, 14, 34, 10, 11, 12, 7, 7, 13, 11, 13, 9, 13]);
   xlHead(ws, nc, `KẾ HOẠCH VÀ BÁO CÁO THEO DÕI CÔNG TÁC BẢO DƯỠNG/ SỬA CHỮA MÁY MÓC THIẾT BỊ\n(Từ ngày ${fd(a)} đến ${fd(z)})`, 'Mã hiệu: BM.03_FECON-QLMMTB');
   ['TT', 'Mã TB', 'Tên máy móc, thiết bị', 'Đơn vị sử dụng', 'Vị trí', 'Nội dung thực hiện', 'Phân loại', 'Thời gian dự kiến', 'Thời gian thực hiện', 'Đơn vị tính', 'Khối lượng', 'Đơn giá', 'VAT', 'Thành tiền', 'Hồ sơ (*)', 'Tình trạng hoàn thành'].forEach((t, i) => xlCell(ws, 5, i + 1, t, { font: { bold: true }, al: { horizontal: 'center' }, fill: 'FFFFE4D6' })); ws.getRow(5).height = 40;
-  let y = 6; const sec = t => { xlCell(ws, y, 1, y === 6 ? 'I' : 'II', { font: { bold: true }, al: { horizontal: 'center' } }); xlMerge(ws, y, 2, y, nc, t, { font: { bold: true } }); y++; };
+  // VAT = đơn giá × thuế suất, thành tiền = đơn giá × (1 + thuế suất); dòng Cộng cộng các dòng trên
+  let y = 6; const vF = c => fx(`ROUND(L${y}*${vat},0)`, Math.round(c * vat)), tF = c => fx(`ROUND(L${y}*(1+${vat}),0)`, Math.round(c * (1 + vat))), sumL = (y1, v) => [fx(y1 < y ? `SUM(L${y1}:L${y - 1})` : '0', v), fx(`ROUND(L${y}*${vat},0)`, Math.round(v * vat)), fx(`ROUND(L${y}*(1+${vat}),0)`, Math.round(v * (1 + vat)))]; const sec = t => { xlCell(ws, y, 1, y === 6 ? 'I' : 'II', { font: { bold: true }, al: { horizontal: 'center' } }); xlMerge(ws, y, 2, y, nc, t, { font: { bold: true } }); y++; };
   const line = (i, r, plan) => { const e = S.byId[r.equipment_id] || {}, c = repTot(r), items = (r.repair_items || []).map(x => x.part_name).filter(Boolean);
-    [i, e.code, e.name, e.use_unit || coName(e.company_id), r.site || e.site || '', r.title + (items.length ? ': ' + items.slice(0, 6).join(', ') + (items.length > 6 ? '…' : '') : ''), 'Sửa chữa', plan ? xd(r.repair_date) : null, plan ? null : xd(r.repair_date), 'Gói', 1, plan ? null : c, plan ? null : Math.round(c * vat), plan ? null : Math.round(c * (1 + vat)), r.approval === 'duyet' ? 'Đã lập' : 'Chưa lập', r.status === 'xong' ? 'Đã hoàn thành' : RST[r.status] || '']
+    [i, e.code, e.name, e.use_unit || coName(e.company_id), r.site || e.site || '', r.title + (items.length ? ': ' + items.slice(0, 6).join(', ') + (items.length > 6 ? '…' : '') : ''), 'Sửa chữa', plan ? xd(r.repair_date) : null, plan ? null : xd(r.repair_date), 'Gói', 1, plan ? null : c, plan ? null : vF(c), plan ? null : tF(c), r.approval === 'duyet' ? 'Đã lập' : 'Chưa lập', r.status === 'xong' ? 'Đã hoàn thành' : RST[r.status] || '']
       .forEach((v, j) => xlCell(ws, y, j + 1, v, { al: { horizontal: [0, 1, 3, 6, 9, 10].includes(j) ? 'center' : j >= 11 && j <= 13 ? 'right' : 'left' }, fmt: j === 7 || j === 8 ? 'dd/mm/yyyy' : j >= 11 && j <= 13 ? '#,##0' : undefined })); y++; };
-  sec(`BẢO DƯỠNG, SỬA CHỮA ĐÃ THỰC HIỆN (${fd(a)} - ${fd(z)})`); R.forEach((r, i) => line(i + 1, r));
+  sec(`BẢO DƯỠNG, SỬA CHỮA ĐÃ THỰC HIỆN (${fd(a)} - ${fd(z)})`); const y1 = y; R.forEach((r, i) => line(i + 1, r));
   const bd = Object.values(V.mtBy || {}).flat().filter(m => m.done_date >= a && m.done_date <= z && inCo(m.equipment_id));
-  if (bd.length) { const c = sum(bd, m => m.cost); [R.length + 1, '', `Bảo dưỡng định kỳ (${bd.length} lần)`, '', '', 'Thay dầu, lọc theo kế hoạch C1/C2', 'Bảo dưỡng', null, null, 'Gói', 1, c || null, c ? Math.round(c * vat) : null, c ? Math.round(c * (1 + vat)) : null, 'Đã lập', 'Đã hoàn thành'].forEach((v, j) => xlCell(ws, y, j + 1, v, { fmt: j >= 11 && j <= 13 ? '#,##0' : undefined, al: { horizontal: [0, 6, 9, 10].includes(j) ? 'center' : 'left' } })); y++; }
+  if (bd.length) { const c = sum(bd, m => m.cost); [R.length + 1, '', `Bảo dưỡng định kỳ (${bd.length} lần)`, '', '', 'Thay dầu, lọc theo kế hoạch C1/C2', 'Bảo dưỡng', null, null, 'Gói', 1, c || null, c ? vF(c) : null, c ? tF(c) : null, 'Đã lập', 'Đã hoàn thành'].forEach((v, j) => xlCell(ws, y, j + 1, v, { fmt: j >= 11 && j <= 13 ? '#,##0' : undefined, al: { horizontal: [0, 6, 9, 10].includes(j) ? 'center' : 'left' } })); y++; }
   xlMerge(ws, y, 1, y, 11, 'Cộng', { font: { bold: true }, al: { horizontal: 'center' } }); const tc = sum(R, repTot) + sum(bd, m => m.cost);
-  [tc, Math.round(tc * vat), Math.round(tc * (1 + vat))].forEach((v, j) => xlCell(ws, y, 12 + j, v, { font: { bold: true }, fmt: '#,##0' })); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null); y++;
+  sumL(y1, tc).forEach((v, j) => xlCell(ws, y, 12 + j, v, { font: { bold: true }, fmt: '#,##0' })); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null); y++;
   const np = repNext(), PL = (V.rpl || []).filter(x => x.period === np);
-  sec('KẾ HOẠCH SỬA CHỮA ' + perTxt(np).toUpperCase());
+  sec('KẾ HOẠCH SỬA CHỮA ' + perTxt(np).toUpperCase()); const y2 = y;
   PL.forEach((x, i) => { const e = S.byId[x.equipment_id] || {}, c = +x.est_cost || null;
-    [i + 1, e.code, e.name, e.use_unit || coName(e.company_id), e.site || '', x.title + (x.note ? ' (' + x.note + ')' : ''), x.kind || 'Sửa chữa', xd(x.plan_date), null, 'Gói', 1, c, c ? Math.round(c * vat) : null, c ? Math.round(c * (1 + vat)) : null, '', x.repair_id ? 'Đã tạo phiếu' : 'Kế hoạch']
+    [i + 1, e.code, e.name, e.use_unit || coName(e.company_id), e.site || '', x.title + (x.note ? ' (' + x.note + ')' : ''), x.kind || 'Sửa chữa', xd(x.plan_date), null, 'Gói', 1, c, c ? vF(c) : null, c ? tF(c) : null, '', x.repair_id ? 'Đã tạo phiếu' : 'Kế hoạch']
       .forEach((v, j) => xlCell(ws, y, j + 1, v, { al: { horizontal: [0, 1, 3, 6, 9, 10].includes(j) ? 'center' : j >= 11 && j <= 13 ? 'right' : 'left' }, fmt: j === 7 ? 'dd/mm/yyyy' : j >= 11 && j <= 13 ? '#,##0' : undefined })); y++; });
   open.filter(r => !PL.some(x => x.repair_id === r.id)).forEach((r, i) => line(PL.length + i + 1, r, true));
   if (PL.some(x => x.est_cost)) { xlMerge(ws, y, 1, y, 11, 'Cộng dự kiến', { font: { bold: true }, al: { horizontal: 'center' } }); const pc = sum(PL, x => +x.est_cost || 0);
-    [pc, Math.round(pc * vat), Math.round(pc * (1 + vat))].forEach((v, j) => xlCell(ws, y, 12 + j, v, { font: { bold: true }, fmt: '#,##0' })); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null); y++; }
+    sumL(y2, pc).forEach((v, j) => xlCell(ws, y, 12 + j, v, { font: { bold: true }, fmt: '#,##0' })); xlCell(ws, y, 15, null); xlCell(ws, y, 16, null); y++; }
   xlSign(ws, y + 1, nc, ['LÃNH ĐẠO PHỤ TRÁCH', 'PHÒNG QLTC', 'PHÒNG QLTB', 'NGƯỜI LẬP'], vnDate(today()));
   await saveXlsx(wb, `BM03 ${fd(a).replace(/\//g, '.')}-${fd(z).replace(/\//g, '.')}.xlsx`);
 }
@@ -978,14 +988,14 @@ function gmRows(mo) {
     const L = (V.hlBy?.[e.id] || []).filter(h => h.meter != null), at = d => { let m = null; for (const h of L) { if (h.log_date <= d) m = +h.meter; else break; } return m; };
     let prev = at(perAdd(mo, -1) + '-' + perEnd(perAdd(mo, -1)).slice(8)); if (prev == null) prev = L.find(h => h.log_date >= wk[0][0] && h.log_date <= end)?.meter ?? null; if (prev != null) prev = +prev;
     const w = wk.map(([, b]) => { const s0 = prev, v = at(b) ?? s0; prev = v; return { s: s0, e: v, h: s0 != null && v != null ? Math.max(0, Math.round((v - s0) * 10) / 10) : null }; });
-    const tot = sum(w, x => x.h || 0), site = e.site || '';
+    const km = unitOf(e) === 'km', kmT = km ? Math.round(sum(w, x => x.h || 0) * 10) / 10 : null, tot = km ? kmToH(kmT) : sum(w, x => x.h || 0), site = e.site || '';
     const rp = (V.rep || []).filter(r => r.equipment_id === e.id && r.repair_date <= end && (r.repair_date >= wk[0][0] || (r.status || 'xong') !== 'xong' || (r.done_date || '') >= wk[0][0]));
     // tình trạng hằng ngày quyết định: ngày cuối trong tháng là Sửa chữa thì SCDA; có phiếu báo hỏng nhưng máy vẫn Hoạt động thì vẫn là Hoạt động
     const sl = (V.hlBy?.[e.id] || []).filter(h => h.log_date >= wk[0][0] && h.log_date <= end && h.state), lastSt = sl[sl.length - 1]?.state, sc = lastSt ? lastSt === 'H' : e.status === 'Đang sửa chữa';
     const st = isKho(site) ? (tot > 0 && e.status === 'Hoạt động' ? 'Hoạt động' : 'CVKX') : sc ? 'SCDA' : (e.status !== 'Hoạt động' || tot === 0) ? 'CVDA' : 'Hoạt động';
     const op = rp.filter(r => (r.status || 'xong') !== 'xong'), ht = !sc ? hienTuong(op) : '';
     const note = (ht ? ht + (rp.length > op.length ? '; ' : '') : '') + rp.filter(r => !ht || !op.includes(r)).map(r => r.title + ' ' + fd(r.repair_date).slice(0, 5) + (r.done_date && r.done_date !== r.repair_date ? '–' + fd(r.done_date).slice(0, 5) : (r.status || 'xong') !== 'xong' ? ' (chưa xong)' : '')).join('; ');
-    return { e, site, w, tot, st, note };
+    return { e, site, w, tot, km, kmT, st, note: (km ? `Xe theo km: ${nf(kmT, 1)} km quy đổi ${nf(tot, 1)} giờ (1.500 km = 250 giờ)` + (note ? '; ' : '') : '') + note };
   });
   const cnt = {}; rows.forEach(r => { if (!isKho(r.site)) cnt[r.site] = (cnt[r.site] || 0) + 1; });
   const so = s => isKho(s) ? 1e3 : -(cnt[s] || 0);
@@ -1004,13 +1014,16 @@ async function xlsGM() {
   xlMerge(a, 2, 1, 2, 5, co, { font: { bold: true } }); xlMerge(a, 2, 6, 2, 7, `Tháng ${M}`, H);
   G.wk.forEach(([x, y], i) => xlMerge(a, 2, 8 + i * 3, 2, 10 + i * 3, `Tuần ${i + 1} \n(${fd(x)} đến ${fd(y)})`, H)); xlCell(a, 2, 20, `Tháng ${M}`, H); xlCell(a, 2, 21, 'TRẠNG THÁI', H); xlCell(a, 2, 22, 'GHI CHÚ', H);
   ['TT', 'Mã TB', 'Tên thiết bị', 'Đơn vị', 'Vị trí', 'Lái máy', '', ...G.wk.flatMap(() => ['Đầu tuần', 'Cuối tuần', 'Giờ HĐ']), 'Tổng giờ', '', ''].forEach((t, i) => xlCell(a, 3, i + 1, t || null, H));
-  let y = 4; G.rows.forEach((r, i) => { [i + 1, code(r.e.code), r.e.name, r.e.use_unit || '', r.site, r.e.operator || null, null, ...r.w.flatMap(w => [w.s, w.e, w.h]), r.tot, r.st, r.note || null]
+  // công thức như file gốc: đầu tuần sau = cuối tuần trước, giờ HĐ = cuối − đầu (không âm khi đồng hồ đặt lại), tổng = cộng 4 tuần
+  const ra = {}; let y = 4; G.rows.forEach((r, i) => { ra[r.e.id] = y; const wv = r.w.flatMap((w, k) => { const c0 = 8 + k * 3; return [k && w.s != null ? fx(xa(c0 - 2, y), w.s) : w.s, w.e, w.h == null ? null : fx(`MAX(0,ROUND(${xa(c0 + 1, y)}-${xa(c0, y)},1))`, w.h)]; });
+    [i + 1, code(r.e.code), r.e.name, r.e.use_unit || '', r.site, r.e.operator || null, null, ...wv, fx(r.km ? `ROUND(SUM(${[10, 13, 16, 19].map(c => xa(c, y)).join(',')})*250/1500,1)` : `SUM(${[10, 13, 16, 19].map(c => xa(c, y)).join(',')})`, r.tot), r.st, r.note || null]
     .forEach((v, j) => xlCell(a, y, j + 1, v, { al: { horizontal: j >= 6 && j <= 19 ? 'right' : [0, 1, 3, 20].includes(j) ? 'center' : 'left' }, fmt: j >= 7 && j <= 19 ? '#,##0.#' : undefined, font: j === 19 ? { bold: true } : undefined })); y++; });
-  const n = G.rows.length, c = k => G.rows.filter(r => r.st === k).length; y += 1;
+  const n = G.rows.length, c = k => G.rows.filter(r => r.st === k).length, yL = 3 + Math.max(1, n), U = `U$4:U$${yL}`; y += 1;
+  const yT = y + 1, pc = k => fx(`IF($D$${yT}=0,0,ROUND(COUNTIF(${U},"${k}")/$D$${yT}*100,1))`, n ? P1(c(k) / n) : 0);
   xlMerge(a, y, 2, y, 3, 'Đánh giá chung: ', { b: false, font: { bold: true } });
-  [['- Tổng số máy báo cáo:  ', n, 'máy /tháng'], ['- Tỷ lệ máy chờ việc tại dự án: (%)', n ? P1(c('CVDA') / n) : 0, 'máy /tháng'], ['- Tỷ lệ máy sửa chữa tại dự án: (%)', n ? P1(c('SCDA') / n) : 0, 'máy /tháng'], ['- Tỷ lệ chờ việc tại kho xưởng (%)', n ? P1(c('CVKX') / n) : 0, 'máy /tháng'], ['- Tỷ lệ hoạt động tại DA', n ? P1(c('Hoạt động') / n) : 0, 'máy /tháng']]
+  [['- Tổng số máy báo cáo:  ', fx(`COUNTA(B4:B${yL})`, n), 'máy /tháng'], ['- Tỷ lệ máy chờ việc tại dự án: (%)', pc('CVDA'), '%'], ['- Tỷ lệ máy sửa chữa tại dự án: (%)', pc('SCDA'), '%'], ['- Tỷ lệ chờ việc tại kho xưởng (%)', pc('CVKX'), '%'], ['- Tỷ lệ hoạt động tại DA', pc('Hoạt động'), '%']]
     .forEach(([t, v, u], i) => { xlCell(a, y + i + 1, 3, t, { b: false }); xlCell(a, y + i + 1, 4, v, { b: false, al: { horizontal: 'center' } }); xlCell(a, y + i + 1, 5, u, { b: false }); });
-  [['CVKX', c('CVKX')], ['SCDA', c('SCDA')], ['CVDA', c('CVDA')], ['Hoạt động', c('Hoạt động')]].forEach(([k, v], i) => { xlCell(a, y + i, 21, v, { al: { horizontal: 'center' } }); xlCell(a, y + i, 22, k); });
+  [['CVKX', c('CVKX')], ['SCDA', c('SCDA')], ['CVDA', c('CVDA')], ['Hoạt động', c('Hoạt động')]].forEach(([k, v], i) => { xlCell(a, y + i, 21, fx(`COUNTIF(${U},${xa(22, y + i)})`, v), { al: { horizontal: 'center' } }); xlCell(a, y + i, 22, k); });
   xlSign(a, y + 7, 22, ['LÃNH ĐẠO PHỤ TRÁCH DỰ ÁN', 'PHÒNG QLTB FCIC', 'NGƯỜI LẬP'], vnDate(today()));
   // BM04b theo dự án
   const b = xlSheet(wb, 'BM04b', [5.9, 11.4, 16.3, 8.6, 30.4, 9, 12, 9.6, 12.1, 8.4, 12.7, 29.9]); b.getRow(1).height = 50;
@@ -1020,11 +1033,16 @@ async function xlsGM() {
   ['STT', 'Mã dự án (ERP)', 'Dự án', 'Mã TB/Thiết bị', null, 'Đơn vị thi công', `Time định mức ${nf(+cfg().std_hours || 8)}h/ca/tháng (h)`, 'Time máy hoạt động (giờ nổ máy)/ tháng (h)', 'Hiệu quả sử dụng Tháng/Dự án (%)', 'TG chờ việc/SC tại DA', 'HQSD tháng liền trước để so sánh', 'Ý kiến của Ban dự án'].forEach((t, i) => xlCell(b, 3, i + 1, t, H)); b.mergeCells(3, 4, 3, 5); b.getRow(3).height = 60;
   [null, null, null, null, null, null, 'a', 'b', 'c=b/a*100%', null, null, null].forEach((t, i) => xlCell(b, 4, i + 1, t, { al: { horizontal: 'center' }, font: { italic: true } }));
   const sites = [...new Set(G.rows.map(r => r.site))], tp = G.plan * n, th = sum(G.rows, r => r.tot);
-  y = 5; const rowT = (yy, v, bold) => v.forEach((x, j) => xlCell(b, yy, j + 1, x, { font: bold ? { bold: true } : undefined, al: { horizontal: j === 2 || j === 4 || j === 11 ? 'left' : 'center' }, fmt: j === 8 || j === 10 ? '0.0"%"' : j >= 6 && j <= 9 ? '#,##0.#' : undefined }));
+  y = 5; const ys = [], yb = {}, Gp = () => fx(`${+cfg().std_hours || 8}*${G.days}`, G.plan); let gp0 = null; const rowT = (yy, v, bold) => v.forEach((x, j) => xlCell(b, yy, j + 1, x, { font: bold ? { bold: true } : undefined, al: { horizontal: j === 2 || j === 4 || j === 11 ? 'left' : 'center' }, fmt: j === 8 || j === 10 ? '0.0"%"' : j >= 6 && j <= 9 ? '#,##0.#' : undefined }));
+  // c = b/a, TG chờ = a − b (không âm); tổng dự án = cộng các máy; giờ chạy lấy từ cột Tổng giờ của BM04a; định mức nằm ở ô máy đầu tiên, các máy sau liên kết tới
+  const ef = yy => fx(`IF(G${yy}=0,"",ROUND(H${yy}/G${yy}*100,1))`, null), gap = yy => fx(`MAX(0,G${yy}-H${yy})`, null);
+  const tot = (yy, L, v) => fx(L.length ? `SUM(${L.map(x => 'G' + x).join(',')})` : '0', v);
   rowT(y++, ['I', 'Tổng hợp hiệu quả sử dụng thiết bị các dự án', null, null, null, null, tp, th, tp ? P1(th / tp) : null, Math.max(0, tp - th), null, null], true); b.mergeCells(5, 2, 5, 6);
-  sites.forEach((st, si) => { const R = G.rows.filter(r => r.site === st), sp = G.plan * R.length, sh = sum(R, r => r.tot), pp = sum(R, r => pv[r.e.id] || 0), ppl = P.plan * R.length;
-    rowT(y++, [si + 1, '…', st.toUpperCase(), 'Tổng', null, null, sp, sh, sp ? P1(sh / sp) : null, Math.max(0, sp - sh), ppl ? P1(pp / ppl) : null, null], true);
-    R.forEach((r, i) => rowT(y++, [null, null, i ? null : R.length, code(r.e.code), r.e.name, r.e.use_unit || '', G.plan, r.tot, P1(r.tot / G.plan), Math.max(0, G.plan - r.tot), pv[r.e.id] != null ? P1(pv[r.e.id] / P.plan) : null, r.note || null])); });
+  sites.forEach((st, si) => { const R = G.rows.filter(r => r.site === st), sp = G.plan * R.length, sh = sum(R, r => r.tot), pp = sum(R, r => pv[r.e.id] || 0), ppl = P.plan * R.length, y0 = y; ys.push(y0);
+    rowT(y++, [si + 1, '…', st.toUpperCase(), 'Tổng', null, null, fx(`SUM(G${y0 + 1}:G${y0 + R.length})`, sp), fx(`SUM(H${y0 + 1}:H${y0 + R.length})`, sh), { ...ef(y0), result: sp ? P1(sh / sp) : '' }, { ...gap(y0), result: Math.max(0, sp - sh) }, ppl ? P1(pp / ppl) : null, null], true);
+    R.forEach((r, i) => { yb[r.e.id] = y; const g = gp0 ? fx(`$G$${gp0}`, G.plan) : Gp(); gp0 = gp0 || y;
+      rowT(y, [null, null, i ? null : R.length, code(r.e.code), r.e.name, r.e.use_unit || '', g, fx(`BM04a!T${ra[r.e.id]}`, r.tot), { ...ef(y), result: P1(r.tot / G.plan) }, { ...gap(y), result: Math.max(0, G.plan - r.tot) }, pv[r.e.id] != null ? P1(pv[r.e.id] / P.plan) : null, r.note || null]); y++; }); });
+  [[7, tp], [8, th]].forEach(([cc, v]) => b.getCell(5, cc).value = fx(ys.length ? `SUM(${ys.map(x => xa(cc, x)).join(',')})` : '0', v)); b.getCell(5, 9).value = { ...ef(5), result: tp ? P1(th / tp) : '' }; b.getCell(5, 10).value = { ...gap(5), result: Math.max(0, tp - th) };
   xlSign(b, y + 1, 12, ['LÃNH ĐẠO PHỤ TRÁCH DA', 'PHÒNG QLTB FCIC', 'NGƯỜI LẬP'], vnDate(today()));
   // BM04c theo chủng loại
   const cs = xlSheet(wb, 'BM04c', [3.6, 16, 12.6, 35.4, 11.3, 13, 14.4, 22], false); [1, 2, 3].forEach(r => cs.getRow(r).height = 22);
@@ -1035,9 +1053,11 @@ async function xlsGM() {
   [null, null, null, 'a', 'b', 'c=b/a*100%', null].forEach((t, i) => xlCell(cs, 6, i + 2, t, { al: { horizontal: 'center' }, font: { italic: true } }));
   const cats = ['Máy lu Đầm rung', 'Máy đào, máy xúc', 'Máy san', 'Máy ủi', 'Xe ben, xe tưới nước', 'Máy thi công cơ giới'].map(k => [k, G.rows.filter(r => CL(r.e.grp || '') === k)]).filter(([, R]) => R.length);
   const crow = (yy, v, bold) => v.forEach((x, j) => xlCell(cs, yy, j + 2, x, { font: bold ? { bold: true } : undefined, al: { horizontal: j === 2 || j === 6 ? 'left' : 'center', vertical: 'middle' }, fmt: j === 5 ? '0.0"%"' : j >= 3 ? '#,##0.#' : undefined }));
-  crow(7, ['Overall Result', null, null, tp, th, tp ? P1(th / tp) : null, null], true); y = 8;
-  cats.forEach(([k, R]) => { const y0 = y, sp = G.plan * R.length, sh = sum(R, r => r.tot); crow(y++, [k, 'Result', null, sp, sh, sp ? P1(sh / sp) : null, null], true);
-    R.forEach(r => crow(y++, [null, code(r.e.code), r.e.name, G.plan, r.tot, P1(r.tot / G.plan), r.st === 'Hoạt động' ? null : r.st])); xlMerge(cs, y0, 2, y - 1, 2, k, { font: { bold: true }, al: { horizontal: 'center' } }); });
+  const cef = (yy, v) => fx(`IF(E${yy}=0,"",ROUND(F${yy}/E${yy}*100,1))`, v), yc = [];
+  crow(7, ['Overall Result', null, null, tp, th, cef(7, tp ? P1(th / tp) : ''), null], true); y = 8;
+  cats.forEach(([k, R]) => { const y0 = y, sp = G.plan * R.length, sh = sum(R, r => r.tot); yc.push(y0); crow(y++, [k, 'Result', null, fx(`SUM(E${y0 + 1}:E${y0 + R.length})`, sp), fx(`SUM(F${y0 + 1}:F${y0 + R.length})`, sh), cef(y0, sp ? P1(sh / sp) : ''), null], true);
+    R.forEach(r => { crow(y, [null, code(r.e.code), r.e.name, gp0 ? fx(`BM04b!$G$${gp0}`, G.plan) : G.plan, fx(`BM04a!T${ra[r.e.id]}`, r.tot), cef(y, P1(r.tot / G.plan)), r.st === 'Hoạt động' ? null : r.st]); y++; }); xlMerge(cs, y0, 2, y - 1, 2, k, { font: { bold: true }, al: { horizontal: 'center' } }); });
+  [[5, tp], [6, th]].forEach(([cc, v]) => cs.getCell(7, cc).value = fx(yc.length ? `SUM(${yc.map(x => xa(cc, x)).join(',')})` : '0', v));
   xlSign(cs, y + 1, 8, ['LÃNH ĐẠO PHỤ TRÁCH DA', 'PHÒNG QLTB FCIC', 'NGƯỜI LẬP'], vnDate(today()));
   await saveXlsx(wb, `BM04 gio may T${+mo.slice(5)}.${mo.slice(0, 4)}.xlsx`);
 }
@@ -1644,7 +1664,7 @@ VIEWS['sua-chua'] = {
 // giờ định mức = 8 giờ/ngày × số ngày lịch trong kỳ (cách tính của công ty, giống BM04)
 function effPlan(a, b) { const c = cfg(); return (diff(a, b) + 1) * (+c.std_hours || 8); }
 // nhóm máy không tính hiệu suất sử dụng (máy phục vụ, chạy theo nhu cầu)
-const NO_EFF = /^(máy bơm vữa|máy phát hàn|máy phát điện|trạm trộn|máy bơm|chi phí chung)$/i, noEff = e => NO_EFF.test(String(e.grp || '').trim()) || unitOf(e) === 'km' || noTrack(e);
+const NO_EFF = /^(máy bơm vữa|máy phát hàn|máy phát điện|trạm trộn|máy bơm|chi phí chung)$/i, noEff = e => NO_EFF.test(String(e.grp || '').trim()) || noTrack(e);
 // trung bình hiệu suất, sẵn sàng: chỉ tính máy có nhập giờ trong kỳ và chưa dừng sử dụng
 const effOk = r => r.grade !== '—' && r.e.status !== 'Dừng sử dụng', effAvg = (a, k) => { const w = a.filter(effOk); return w.length ? sum(w, r => r[k]) / w.length : null; };
 function effRows(ef, a, b, list) {
@@ -1654,7 +1674,7 @@ function effRows(ef, a, b, list) {
     return { e, H, down, dL, dC, dH, dB, R, M, L, Fc, util, avail, cph: H ? (R + M + Fc) / H : null, lph: H && L ? L / H : null, grade, n: x.repair_count || 0, mtbf: x.repair_count ? H / x.repair_count : null, mttr: x.repair_count ? down / x.repair_count : null }; }).sort((a, b) => b.util - a.util);
 }
 VIEWS['hieu-qua'] = {
-  async load() { const r = await q(sb.rpc('tb_efficiency', { p_from: F.ef, p_to: F.et })); V = { ef: Object.fromEntries(r.map(x => [x.equipment_id, x])) }; },
+  async load() { const r = kmH(await q(sb.rpc('tb_efficiency', { p_from: F.ef, p_to: F.et }))); V = { ef: Object.fromEntries(r.map(x => [x.equipment_id, x])) }; },
   draw() {
     const c = cfg(), plan = effPlan(F.ef, F.et), rows = effRows(V.ef, F.ef, F.et, filtEq());
     const tH = sum(rows, r => r.H), tC = sum(rows, r => r.R + r.M + r.Fc), tL = sum(rows, r => r.L), au = effAvg(rows, 'util') ?? 0, nOk = rows.filter(effOk).length;
@@ -1677,7 +1697,7 @@ VIEWS['hieu-qua'] = {
         ${mgr() && grp.length ? `<div class="panel wide"><h3>Chi phí theo nhóm máy</h3>${hbarsStack(grp.map(x => ({ dd: dd('gc-' + x.g, rlist('Chi phí ' + x.g, [...x.a].sort((a, b) => (b.R + b.M + b.Fc) - (a.R + a.M + a.Fc)))), h: esc(x.g), parts: [sum(x.a, r => r.R), sum(x.a, r => r.M), sum(x.a, r => r.Fc)], lab: trd(x.c) + (x.h ? ' · ' + nf(x.c / x.h / 1000) + 'k/giờ' : '') })), KEYS)}</div>` : ''}
       </div>
       <h2>Chi tiết từng máy</h2>
-      <details class="more"><summary>Cách tính các chỉ số</summary><p class="note">Không tính hiệu suất cho máy bơm vữa, máy phát hàn, máy phát điện, trạm trộn, máy bơm và xe theo dõi bằng km. Hiệu suất sử dụng = giờ chạy / giờ kế hoạch (${nf(c.std_hours)} giờ × số ngày trong kỳ, tức ${nf(plan)} giờ/máy cho kỳ này). Sẵn sàng = (số ngày trong kỳ − ngày Sửa chữa − ngày Bảo dưỡng) / số ngày trong kỳ, lấy theo tình trạng thư ký chọn khi nhập giờ hằng ngày (Hoạt động, Chờ việc, Sửa chữa, Bảo dưỡng). Máy có số ngày Chờ việc nhiều hơn ngày Hoạt động và hiệu suất dưới 45% được xếp loại Chờ việc (do điều động, không phải do máy). Các máy khác: Tốt khi hiệu suất từ 70% và sẵn sàng từ 90%, Trung bình khi từ 45% và 80%, còn lại là Kém. MTBF = giờ chạy trung bình giữa hai lần sửa chữa (càng cao càng tốt).</p></details>
+      <details class="more"><summary>Cách tính các chỉ số</summary><p class="note">Không tính hiệu suất cho máy bơm vữa, máy phát hàn, máy phát điện, trạm trộn, máy bơm. Xe theo dõi bằng km quy đổi 1.500 km = 250 giờ (6 km = 1 giờ). Hiệu suất sử dụng = giờ chạy / giờ kế hoạch (${nf(c.std_hours)} giờ × số ngày trong kỳ, tức ${nf(plan)} giờ/máy cho kỳ này). Sẵn sàng = (số ngày trong kỳ − ngày Sửa chữa − ngày Bảo dưỡng) / số ngày trong kỳ, lấy theo tình trạng thư ký chọn khi nhập giờ hằng ngày (Hoạt động, Chờ việc, Sửa chữa, Bảo dưỡng). Máy có số ngày Chờ việc nhiều hơn ngày Hoạt động và hiệu suất dưới 45% được xếp loại Chờ việc (do điều động, không phải do máy). Các máy khác: Tốt khi hiệu suất từ 70% và sẵn sàng từ 90%, Trung bình khi từ 45% và 80%, còn lại là Kém. MTBF = giờ chạy trung bình giữa hai lần sửa chữa (càng cao càng tốt).</p></details>
       ${tbl('stack', ['Thiết bị', '#Giờ chạy', 'Hiệu suất sử dụng', '#Sẵn sàng', 'Ngày HĐ · chờ · SC · BD', '#MTBF (giờ)', '#Lít/giờ', ...(mgr() ? ['#Tổng chi phí', '#Chi phí/giờ'] : []), 'Đánh giá'], rows.map(r => `<tr><td style="white-space:nowrap"><a href="#tb-${encodeURIComponent(r.e.code)}"><b>${esc(r.e.code)}</b></a><div class="note" style="white-space:normal;min-width:140px">${esc(r.e.name)}</div></td><td class="n">${nf(r.H)}</td><td><span class="hbar"><i style="width:${Math.min(100, r.util * 100).toFixed(0)}px"></i>${pct(r.util)}</span></td><td class="n">${pct(r.avail)}</td><td style="white-space:nowrap">${r.grade === '—' ? '' : `${r.dL} · ${r.dC} · <span class="${r.dH ? 'tred' : ''}">${r.dH}</span> · ${r.dB}`}</td><td class="n">${r.mtbf != null ? nf(r.mtbf) : '<span class="note">không hỏng</span>'}</td><td class="n">${r.lph != null ? nf(r.lph, 1) : ''}${r.e.fuel_norm && r.lph ? `<div class="note">đm ${nf(r.e.fuel_norm, 1)}</div>` : ''}</td>${mgr() ? `<td class="n" title="Sửa chữa ${vnd(r.R)} · Bảo dưỡng ${vnd(r.M)} · Nhiên liệu ${vnd(r.Fc)}">${r.R + r.M + r.Fc ? trd(r.R + r.M + r.Fc) : '—'}</td><td class="n">${r.cph ? vnd(r.cph) : '—'}</td>` : ''}<td>${pill(gc[r.grade], r.grade)}</td></tr>`))}
       ${mgr() ? (() => {
         const y12Map = Object.fromEntries((S.y12 || []).map(x => [x.equipment_id, +x.repair_cost || 0]));
@@ -2072,7 +2092,7 @@ async function exportAll(from, to) {
   toast('Đang lập báo cáo…'); await exjLib();
   const mons = Array.from({ length: 12 }, (_, i) => { const d = new Date(+to.slice(0, 4), +to.slice(5, 7) - 1 - (11 - i), 1); const a = ymd(d), z = ymd(new Date(d.getFullYear(), d.getMonth() + 1, 0)); return [a, z > to ? to : z]; });
   let [h, m, c, r, ef, stock, kmv, ...mo] = await Promise.all([all('tb_hour_logs', '*', x => x.order('log_date')), all('tb_maintenance', '*', x => x.order('done_date')), all('tb_certificates', '*', x => x.order('expiry_date')), all('tb_repairs', '*, repair_items:tb_repair_items(*)', x => x.order('repair_date')),
-    q(sb.rpc('tb_efficiency', { p_from: from, p_to: to })), q(sb.from('tb_v_stock').select('*').order('name')).catch(() => []), all('tb_stock_moves', '*, doc:tb_stock_docs(*)', x => x.order('move_date')).catch(() => []), ...mons.map(([a, b]) => q(sb.rpc('tb_efficiency', { p_from: a, p_to: b })))]);
+    q(sb.rpc('tb_efficiency', { p_from: from, p_to: to })).then(kmH), q(sb.from('tb_v_stock').select('*').order('name')).catch(() => []), all('tb_stock_moves', '*, doc:tb_stock_docs(*)', x => x.order('move_date')).catch(() => []), ...mons.map(([a, b]) => q(sb.rpc('tb_efficiency', { p_from: a, p_to: b })).then(kmH))]);
   const C = cfg(), code = id => S.byId[id]?.code || '', dt = v => v ? pd(v) : null;
   [h, m, c, r] = [h, m, c, r].map(a => a.filter(x => inCo(x.equipment_id))); stock = (stock || []).filter(x => coOk(x.company_id)); { const ok = new Set(stock.map(x => x.id)); kmv = (kmv || []).filter(x => ok.has(x.part_id)); }
   const rows = effRows(Object.fromEntries(ef.map(x => [x.equipment_id, x])), from, to, S.eq.filter(e => e.status !== 'Dừng sử dụng'));
@@ -2092,7 +2112,7 @@ async function exportAll(from, to) {
   const band = (text, sub) => { ws.mergeCells(`A${y}:${L(NC)}${y}`); const c = ws.getCell(`A${y}`); c.value = text; c.font = { bold: true, size: 13, color: { argb: 'FFFFFFFF' } }; c.fill = fill('FFCC4400'); c.alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 24; y++;
     if (sub) { ws.mergeCells(`A${y}:${L(NC)}${y}`); const d = ws.getCell(`A${y}`); d.value = sub; d.font = { italic: true, size: 9.5, color: { argb: MU } }; d.alignment = { indent: 1 }; y++; } };
   const head = cols => { cols.forEach((t, i) => { const c = ws.getCell(y, i + 1); if (t !== undefined) c.value = t; c.font = { bold: true, color: { argb: 'FFFFFFFF' }, size: 10 }; c.fill = fill(K); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = box; }); ws.getRow(y).height = 30; return y++; };
-  const line = (vals, fmts = []) => { vals.forEach((v, i) => { const c = ws.getCell(y, i + 1); if (v !== undefined) c.value = v; c.border = box; c.font = { size: 10.5 }; if (fmts[i]) c.numFmt = fmts[i]; c.alignment = { vertical: 'middle', wrapText: i === 2, horizontal: typeof v === 'number' ? 'right' : 'left' }; if ((y % 2) === 0) c.fill = fill('FFF8F9FA'); }); return y++; };
+  const line = (vals, fmts = []) => { vals.forEach((v, i) => { const c = ws.getCell(y, i + 1); if (v !== undefined) c.value = v; c.border = box; c.font = { size: 10.5 }; if (fmts[i]) c.numFmt = fmts[i]; c.alignment = { vertical: 'middle', wrapText: i === 2, horizontal: typeof xvN(v) === 'number' ? 'right' : 'left' }; if ((y % 2) === 0) c.fill = fill('FFF8F9FA'); }); return y++; };
 
   ws.mergeCells(`A${y}:${L(NC)}${y}`); Object.assign(ws.getCell(`A${y}`), { value: 'BÁO CÁO TÌNH HÌNH THIẾT BỊ THI CÔNG' }); ws.getCell(`A${y}`).font = { bold: true, size: 20, color: { argb: 'FFFFFFFF' } }; ws.getCell(`A${y}`).fill = fill(K); ws.getCell(`A${y}`).alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 40; y++;
   ws.mergeCells(`A${y}:${L(NC)}${y}`); ws.getCell(`A${y}`).value = `${C.company || 'Đội thiết bị'}   ·   Kỳ báo cáo: ${fd(from)} – ${fd(to)}   ·   Lập ngày ${fd(today())}`; ws.getCell(`A${y}`).font = { size: 11, color: { argb: 'FFFFFFFF' } }; ws.getCell(`A${y}`).fill = fill(K); ws.getCell(`A${y}`).alignment = { vertical: 'middle', indent: 1 }; ws.getRow(y).height = 22; y++;
@@ -2118,7 +2138,8 @@ async function exportAll(from, to) {
     ws.addConditionalFormatting({ ref: `F${r1}:F${r2}`, rules: [{ type: 'dataBar', priority: 2, minLength: 0, maxLength: 100, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: { argb: 'FF63BE7B' }, gradient: false }] });
     ws.addConditionalFormatting({ ref: `M${r1}:M${r2}`, rules: [{ type: 'colorScale', priority: 3, cfvo: [{ type: 'min' }, { type: 'percentile', value: 50 }, { type: 'max' }], color: [{ argb: 'FFE3F4EA' }, { argb: 'FFFFF3DC' }, { argb: 'FFF8B4AC' }] }] });
     ws.addConditionalFormatting({ ref: `N${r1}:N${r2}`, rules: [['Tốt', 'FFE3F4EA', GRN], ['Trung bình', 'FFFFF3DC', AMB], ['Kém', 'FFFDECEA', RED], ['Chờ việc', 'FFE6EEFE', 'FF2563EB']].map(([t, bg, fg], i) => ({ type: 'containsText', operator: 'containsText', text: t, priority: 4 + i, style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: bg } }, font: { color: { argb: fg }, bold: true } } })) });
-    line(['', '', 'TỔNG CỘNG', '', tH, au, av, tH && tL ? tL / tH : null, null, tR, tM, tF, tH ? (tR + tM + tF) / tH : null, ''], [null, null, null, null, N0, PCT, PCT, N1, null, VND, VND, VND, VND]);
+    const sm = (k, v) => fx(`SUM(${k}${r1}:${k}${r2})`, v), avg = (k, v) => fx(`IFERROR(AVERAGEIF(N${r1}:N${r2},"<>—",${k}${r1}:${k}${r2}),0)`, v);
+    line(['', '', 'TỔNG CỘNG', '', sm('E', tH), avg('F', au), avg('G', av), tH && tL ? tL / tH : null, null, sm('J', tR), sm('K', tM), sm('L', tF), fx(`IF(E${y}=0,"",(J${y}+K${y}+L${y})/E${y})`, tH ? (tR + tM + tF) / tH : ''), ''], [null, null, null, null, N0, PCT, PCT, N1, null, VND, VND, VND, VND]);
     ws.getRow(y - 1).eachCell(c => { c.font = { bold: true, size: 10.5 }; c.fill = fill(G); });
   }
   y++;
@@ -2135,7 +2156,8 @@ async function exportAll(from, to) {
   band('3. THEO NHÓM MÁY');
   ws.mergeCells(y, 2, y, 3); head(['', 'Nhóm máy', undefined, 'Số máy', 'Giờ chạy', 'Hiệu suất TB', 'Lít/giờ', '', '', 'Tổng chi phí', 'Chi phí/giờ', 'Tỷ trọng chi phí']);
   const gr = Object.entries(rows.reduce((g, x) => ((g[x.e.grp || 'Khác'] ??= []).push(x), g), {})), tot = sum(rows, x => x.R + x.M + x.Fc) || 1;
-  gr.forEach(([g, a]) => { const hh = sum(a, x => x.H), cc = sum(a, x => x.R + x.M + x.Fc), ll = sum(a, x => x.L); ws.mergeCells(y, 2, y, 3); line(['', g, undefined, a.length, hh, effAvg(a, 'util'), hh && ll ? ll / hh : null, '', '', cc, hh ? cc / hh : null, cc / tot], [null, null, null, N0, N0, PCT, N1, null, null, VND, VND, PCT]); });
+  const g1 = y, g2 = y + gr.length - 1;
+  gr.forEach(([g, a]) => { const hh = sum(a, x => x.H), cc = sum(a, x => x.R + x.M + x.Fc), ll = sum(a, x => x.L); ws.mergeCells(y, 2, y, 3); line(['', g, undefined, a.length, hh, effAvg(a, 'util'), hh && ll ? ll / hh : null, '', '', cc, fx(`IF(E${y}=0,"",J${y}/E${y})`, hh ? cc / hh : ''), fx(`IFERROR(J${y}/SUM(J$${g1}:J$${g2}),0)`, cc / tot)], [null, null, null, N0, N0, PCT, N1, null, null, VND, VND, PCT]); });
   if (gr.length) ws.addConditionalFormatting({ ref: `L${y - gr.length}:L${y - 1}`, rules: [{ type: 'dataBar', priority: 9, minLength: 0, maxLength: 100, cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: { argb: Y }, gradient: false }] });
   y++;
 
