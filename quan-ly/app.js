@@ -155,7 +155,8 @@ function bm04Status() {
   const t = today(), mo = t.slice(0, 7), wks = weeksOf(mo), wi = curWkIdx(t), [ws, we] = wks[wi], left = diff(t, we);
   const pmo = wi > 0 ? mo : ymd(new Date(+mo.slice(0, 4), +mo.slice(5, 7) - 2, 1)).slice(0, 7), pwi = wi > 0 ? wi - 1 : 3;
   const [pws, pwe] = weeksOf(pmo)[pwi], past = diff(pwe, t);
-  const bmPool = S.eq.filter(e => e.use_unit && e.status !== 'Dừng sử dụng' && !noTrack(e) && !isKhoSite(e.site));
+  // có danh mục BM04a thì đếm đúng các máy chính đang dùng (khớp với danh sách nhập giờ bên dưới)
+  const bmPool = S.eq.some(x => x.is_main) ? S.eq.filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e)) : S.eq.filter(e => e.use_unit && e.status !== 'Dừng sử dụng' && !noTrack(e) && !isKhoSite(e.site));
   const act = bmPool.length ? bmPool : S.eq.filter(e => e.status !== 'Dừng sử dụng' && !noTrack(e) && !isKhoSite(e.site));
   const curMiss = act.filter(e => !hasLogBetween(e.id, ws, we));
   const prevMiss = past >= 1 && past <= 3 ? act.filter(e => !hasLogBetween(e.id, pws, pwe)) : [];
