@@ -1677,9 +1677,11 @@ const XS = {
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
   BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (C1/C2)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
-  SuaChua: [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['site', 'Công trường, dự án'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']],
+  Chi_tiet_sc: [['repair_date', 'Ngày'], ['month', 'Tháng'], ['year', 'Năm'], ['code', 'Mã TB'], ['eq_name', 'Tên thiết bị'], ['part_name', 'Nội dung'], ['unit', 'Đơn vị'], ['qty', 'KL'], ['unit_price', 'Đơn giá'], ['amount', 'Thành tiền'], ['vat', 'Thuế VAT'], ['total', 'Tổng cộng'], ['pay_type', 'Loại TT'], ['workshop', 'NCC'], ['site', 'Dự án'], ['reimburse_date', 'Ngày hoàn ứng']],
   NhapXuatKho: [['code', 'Số phiếu'], ['doc_date', 'Ngày'], ['kind', 'Loại (N/X)'], ['partner', 'Bên giao, người nhận'], ['site', 'Công trường'], ['part_code', 'Mã hàng'], ['part_name', 'Tên hàng'], ['category', 'Loại hàng'], ['unit', 'ĐVT'], ['qty', 'Số lượng'], ['unit_price', 'Đơn giá'], ['eq', 'Mã TB nhận (khi xuất)'], ['note', 'Ghi chú']],
 };
+// giữ tương thích ngược khi upload file mẫu cũ có sheet SuaChua
+const XS_SC_OLD = [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['site', 'Công trường, dự án'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']];
 const EX = {
   ThietBi: [
     ['DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, 'Dòng ví dụ — xóa trước khi nhập'],
@@ -1697,14 +1699,14 @@ const EX = {
     ['CX-01', 'KD', 'KD-2026-018', 'Trung tâm Kiểm định II', '10/01/2026', '10/01/2027', 4500000],
     ['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000],
   ],
-  SuaChua: [
-    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Bơm thủy lực chính', '708-2L-00300', 1, 'cái', 85000000, 5000000, 'Xưởng công ty', 'Gói thầu 3', 3, 'Hỏng bơm chính'],
-    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Gioăng phớt bơm', '', 1, 'bộ', 2400000, '', '', '', '', ''],
-    ['DX-01', '10/11/2026', 12100, 'Thay bơm thủy lực chính', 'Dầu thủy lực', 'HO46', 200, 'lít', 65000, '', '', '', '', 'Dầu/lọc hệ thống tự tách sang chi phí BD'],
+  Chi_tiet_sc: [
+    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Bơm thủy lực chính', 'Cái', 1, 85000000, 85000000, 6800000, 91800000, 'TT', 'NCC Minh Khang', 'Gói thầu 3', '15/11/2026'],
+    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Gioăng phớt bơm', 'Bộ', 1, 2400000, 2400000, '', 2400000, 'Hoàn ứng', 'Cty Quốc Chỉnh', 'Gói thầu 3', '15/11/2026'],
+    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Dầu thủy lực HO46', 'Lít', 200, 65000, 13000000, 1040000, 14040000, 'TT', 'Cty Cao Hoàng Phát', 'Gói thầu 3', '15/11/2026'],
   ],
   NhapXuatKho: [
     ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 209, 62000, '', 'Nhập tồn kho dự án Gói thầu 3'],
-    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'LF-9009', 'Lọc nhớt động cơ', 'Lọc', 'cái', 10, 420000, '', ''],
+    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'LF-9009', 'Lọc nhớt động cơ', 'Phụ tùng', 'cái', 10, 420000, '', ''],
     ['PX-001', '15/12/2026', 'X', 'Nguyễn Văn A', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 24, '', 'DX-01', 'Xuất thay dầu BD C1'],
   ],
 };
@@ -1718,24 +1720,25 @@ function xdate(v) {
 }
 function xnum(v) { if (typeof v === 'number') return v; let s = String(v ?? '').replace(/[\sđĐ]/g, ''); if (!s) return null; if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, ''); const n = +s; return isFinite(n) ? n : null; }
 const yes = v => !/^(k|khong|no|n|0|false)$/.test(norm(v));
-function readSheet(wb, name) {
+function readSheet(wb, name, colsOverride) {
   const sn = wb.SheetNames.find(n => norm(n) === norm(name)); if (!sn) return [];
   const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, defval: '', raw: true });
-  const cols = XS[name], hMatch = (cell, h) => { const a = norm(cell), b = norm(h); return a && (a === b || norm(String(cell || '').split('(')[0]) === norm(h.split('(')[0])); };
-  // tự tìm dòng tiêu đề trong 10 dòng đầu (hỗ trợ cả file mẫu cũ dòng 1 và file mẫu mới có banner ở dòng 1-2)
+  const cols = colsOverride || XS[name], hMatch = (cell, h) => { const a = norm(cell), b = norm(h); return a && (a === b || norm(String(cell || '').split('(')[0]) === norm(h.split('(')[0])); };
+  const codePos = Math.max(0, cols.findIndex(([k]) => k === 'code'));
+  // tự tìm dòng tiêu đề trong 10 dòng đầu (hỗ trợ cả file mẫu cũ dòng 1, file mẫu mới dòng 3, và file TH_Chi_Phí_Sửa_Chữa của công ty)
   let hIdx = -1, map = [];
   for (let i = 0; i < Math.min(10, aoa.length); i++) {
     const r = aoa[i] || [];
     const m = cols.map(([k, h]) => [k, r.findIndex(c => hMatch(c, h))]);
-    if (m[0][1] >= 0 && m.filter(([, j]) => j >= 0).length >= 2) { hIdx = i; map = m; break; }
+    if (m[codePos][1] >= 0 && m.filter(([, j]) => j >= 0).length >= 2) { hIdx = i; map = m; break; }
   }
   if (hIdx < 0) return [];
   const out = [];
   for (let i = hIdx + 1; i < aoa.length; i++) {
     const r = aoa[i] || [], o = {};
     for (const [k, j] of map) o[k] = j >= 0 ? (r[j] ?? '') : '';
-    const c0 = String(o.code ?? '').trim();
-    if (!c0 || /^\(?\s*bắt buộc\b/i.test(c0)) continue; // tự bỏ qua dòng trống và dòng hướng dẫn định dạng
+    const c0 = String(o.code ?? '').trim(), f0 = String(r[0] ?? '').trim();
+    if (!c0 || /^\(?\s*bắt buộc\b/i.test(c0) || /^\(?\s*bắt buộc\b/i.test(f0)) continue; // tự bỏ qua dòng trống và dòng hướng dẫn định dạng
     out.push(o);
   }
   return out;
@@ -1762,7 +1765,7 @@ async function template() {
     properties: { tabColor: { argb: NAVY } },
     pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: .35, right: .35, top: .4, bottom: .4, header: .2, footer: .2 } }
   });
-  g.columns = [{ width: 22 }, { width: 28 }, { width: 28 }, { width: 32 }, { width: 44 }];
+  g.columns = [{ width: 22 }, { width: 28 }, { width: 28 }, { width: 32 }, { width: 46 }];
   g.getRow(1).height = 30; g.getRow(2).height = 22; g.getRow(3).height = 5;
   g.mergeCells('A1:A2');
   const lc = g.getCell('A1');
@@ -1775,7 +1778,7 @@ async function template() {
   g.mergeCells('B1:E1');
   Object.assign(g.getCell('B1'), { value: 'HƯỚNG DẪN NHẬP DỮ LIỆU QUẢN LÝ THIẾT BỊ — CÔNG TY CP XÂY DỰNG HẠ TẦNG FECON', font: { name: FNT, size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
   g.mergeCells('B2:E2');
-  Object.assign(g.getCell('B2'), { value: 'Biểu mẫu chuẩn để upload vào mục Quản trị → Nhập, xuất Excel trên hệ thống QLTB (hỗ trợ nhập mới, cập nhật định kỳ & tách chi phí bảo dưỡng).', font: { name: FNT, size: 10.5, italic: true, color: { argb: 'FFE2E8F0' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
+  Object.assign(g.getCell('B2'), { value: 'Biểu mẫu chuẩn để upload vào mục Quản trị → Nhập, xuất Excel (đồng bộ 100% với bảng theo dõi chi phí sửa chữa Chi_tiet_sc của công ty).', font: { name: FNT, size: 10.5, italic: true, color: { argb: 'FFE2E8F0' } }, fill: fillOf(NAVY), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
   g.mergeCells('A3:E3'); g.getCell('A3').fill = fillOf(GOLD);
 
   let r = 5;
@@ -1802,7 +1805,7 @@ async function template() {
       const c = g.getCell(r, i + 1);
       c.value = v; c.font = { name: FNT, size: 10.5, bold: i === 0, color: { argb: 'FF0F172A' } };
       if (bg) c.fill = fillOf(bg);
-      c.alignment = { vertical: 'middle', wrapText: true, horizontal: i === 0 ? 'left' : 'left' };
+      c.alignment = { vertical: 'middle', wrapText: true, horizontal: 'left' };
       c.border = thinB;
     });
     g.getRow(r).height = h; r++;
@@ -1814,12 +1817,12 @@ async function template() {
   [
     ['Bước 1', 'Chuẩn hóa Danh mục dự án trước', 'Vào Thiết bị → Danh mục dự án trên web để khai báo đúng tên tất cả dự án đang chạy. Khi upload Excel, hệ thống sẽ chặn nếu gặp tên dự án lạ để tránh trùng/lệch tên dự án.'],
     ['Bước 2', 'Giữ nguyên cấu trúc file mẫu', 'KHÔNG đổi tên sheet, KHÔNG xóa hoặc đổi tên cột ở dòng tiêu đề (dòng 3). Dòng hướng dẫn định dạng màu xanh nhạt (dòng 4) hệ thống tự động bỏ qua khi đọc file.'],
-    ['Bước 3', 'Xóa dòng ví dụ màu vàng & nhập liệu', 'Xóa các dòng ví dụ nền vàng kem (từ dòng 5) rồi nhập hoặc dán (Paste Values) dữ liệu thật của công ty. Có thể chỉ nhập 1 hoặc vài sheet cần cập nhật, các sheet khác để trống.'],
-    ['Bước 4', 'Kiểm tra bản xem trước trên Web', 'Vào Quản trị → Nhập, xuất Excel → chọn file Excel này. Hệ thống tự phân tích và hiển thị rõ số dòng mới, số dòng sửa chữa đã có (tự bỏ qua) và cảnh báo lỗi (nếu có).'],
+    ['Bước 3', 'Xóa dòng ví dụ màu vàng & nhập liệu', 'Xóa các dòng ví dụ nền vàng kem (từ dòng 5) rồi nhập hoặc dán (Paste Values) dữ liệu thật. Riêng chi phí sửa chữa, có thể upload TRỰC TIẾP file "TH_Chi_Phí_Sửa_Chữa_2026_TH.xlsx" của công ty (có sheet Chi_tiet_sc) mà không cần chỉnh sửa cột!'],
+    ['Bước 4', 'Kiểm tra bản xem trước trên Web', 'Vào Quản trị → Nhập, xuất Excel → chọn file Excel. Hệ thống tự phân tích và hiển thị rõ số dòng mới, số phiếu sửa chữa đã có (tự bỏ qua) và cảnh báo lỗi (nếu có).'],
     ['Bước 5', 'Xác nhận nhập vào hệ thống', 'Sau khi kiểm tra không còn dòng lỗi, bấm nút "Nhập dữ liệu mới vào hệ thống" và chờ thông báo hoàn tất.'],
   ].forEach(([b, t, d], idx) => {
     g.mergeCells(r, 3, r, 5);
-    tblRow([b, t, d], idx % 2 ? 'FFF8FAFC' : null, 34);
+    tblRow([b, t, d], idx % 2 ? 'FFF8FAFC' : null, 38);
     for (let k = 3; k <= 5; k++) g.getCell(r - 1, k).border = thinB;
   });
 
@@ -1828,10 +1831,10 @@ async function template() {
   tblHead(['Hạng mục', 'Quy cách chuẩn', 'Ví dụ đúng', 'Tránh nhập sai', 'Ghi chú áp dụng']);
   [
     ['Ngày tháng', 'dd/mm/yyyy hoặc Date Excel', '15/12/2026', '15-12-26 hoặc 12/15/2026', 'Thống nhất ngày/tháng/năm. Cột ngày đã định dạng sẵn dd/mm/yyyy.'],
-    ['Số tiền (VNĐ)', 'Chỉ nhập số nguyên', '85000000', '85.000.000 đ hoặc 85tr', 'Excel tự hiển thị dấu phân cách nghìn; không gõ thêm chữ "đ" hay "VNĐ".'],
-    ['Giờ máy / Số lượng', 'Nhập số thập phân bình thường', '12500 hoặc 24.5', '12.500 h hoặc 24 lít', 'Không gõ đơn vị vào ô số (đơn vị đã tách sang cột ĐVT).'],
-    ['Mã thiết bị (Mã TB)', 'Khớp chính xác với danh mục', 'DX-01 hoặc 110480', 'DX 01 (dư dấu cách)', 'Các sheet phụ bắt buộc dùng đúng Mã TB đã có ở sheet ThietBi hoặc trên web.'],
-    ['Tên dự án / công trường', 'Khớp Danh mục dự án trên web', 'Gói thầu 3', 'Goi thau 3 / GT3', 'Nhất quán để tổng hợp chi phí & xuất kho vật tư bảo dưỡng theo đúng dự án.'],
+    ['Số tiền (VNĐ)', 'Chỉ nhập số nguyên (chưa VAT)', '85000000', '85.000.000 đ hoặc 85tr', 'Excel tự hiển thị dấu phân cách nghìn; cho phép số âm cho dòng trừ bình cũ/trả hàng.'],
+    ['Giờ máy / KL', 'Nhập số thập phân bình thường', '12500 hoặc 24.5', '12.500 h hoặc 24 lít', 'Không gõ đơn vị vào ô số (đơn vị đã tách sang cột Đơn vị / ĐVT).'],
+    ['Mã thiết bị (Mã TB)', 'Khớp chính xác với danh mục', '110480 hoặc DX-01', '110 480 (dư dấu cách)', 'Các sheet phụ bắt buộc dùng đúng Mã TB đã có ở sheet ThietBi hoặc trên web.'],
+    ['Tên dự án / công trường', 'Khớp Danh mục dự án trên web', 'Phú Mỹ 3, Danh Thắng 2', 'Phu My 3 / DT2', 'Nhất quán để tổng hợp chi phí & xuất kho vật tư bảo dưỡng theo đúng dự án.'],
     ['Thiết bị phụ trợ', 'Vẫn nhập ở ThietBi để quản lý TS', 'Máy hàn, bơm vữa, trạm trộn, máy phát nhỏ', '—', 'Hệ thống tự loại khỏi bảng nhập giờ & bảo dưỡng C1/C2, vẫn theo dõi sửa chữa & KĐ/BH.'],
   ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 32));
 
@@ -1843,9 +1846,9 @@ async function template() {
     ['GioHoatDong', 'Nhập giờ hoạt động & dầu (ngày hoặc tuần BM04a)', 'Mã TB, Ngày, Đồng hồ giờ', 'Cập nhật theo khóa Mã TB + Ngày', 'Có thể nhập theo ngày hoặc chốt 1 lần cuối tuần (ngày 8, 16, 23, cuối tháng). Chọn tình trạng L/C/H/B.'],
     ['BaoDuong', 'Lịch sử bảo dưỡng định kỳ C1/C2', 'Mã TB, Ngày, Đồng hồ giờ, Cấp BD', 'Cập nhật theo Mã TB + Ngày + Đồng hồ + Cấp', 'Cấp BD chọn C1 (thay dầu, 250h) hoặc C2 (thay dầu + lọc, 500h). Hệ thống vẫn hiểu số 250/500 nếu file cũ.'],
     ['KiemDinh_BaoHiem', 'Theo dõi hạn kiểm định & bảo hiểm', 'Mã TB, Loại (KD/BH), Ngày hết hạn', 'Cập nhật theo Mã TB + Loại + Số giấy + Hết hạn', 'Loại chọn KD (Kiểm định an toàn) hoặc BH (Bảo hiểm). Hệ thống tự cảnh báo trước 30 ngày.'],
-    ['SuaChua', 'Upload định kỳ chi phí sửa chữa (từ bảng kê kế toán / P.QLTB)', 'Mã TB, Ngày, Nội dung sửa chữa', 'CHỈ NHẬP MỤC MỚI — tự bỏ qua phiếu đã có, KHÔNG ghi đè', 'Mỗi vật tư 1 dòng. Các dòng cùng Mã TB + Ngày + Nội dung tự gộp thành 1 phiếu; tiền Nhân công chỉ ghi 1 dòng. Dầu/nhớt/lọc/mỡ tự tách sang chi phí BD.'],
+    ['Chi_tiet_sc', 'Upload định kỳ chi phí sửa chữa (khớp 100% file TH_Chi_Phí_Sửa_Chữa của công ty)', 'Ngày, Mã TB, Nội dung', 'CHỈ NHẬP MỤC MỚI — tự bỏ qua phiếu đã có, KHÔNG ghi đè', 'Các dòng cùng Mã TB + Ngày + Dự án + Loại TT + Ngày hoàn ứng tự gộp thành 1 phiếu sửa chữa. Cột Tháng, Năm, Tên TB, Thành tiền, Tổng cộng đã có công thức tự tính. Dầu/nhớt/lọc/mỡ tự tách sang chi phí BD.'],
     ['NhapXuatKho', 'Nhập tồn đầu kỳ & phiếu nhập/xuất vật tư theo dự án', 'Số phiếu, Ngày, Loại (N/X), Tên hàng, Số lượng', 'Thay thế phiếu trùng Số phiếu + Ngày + Loại', 'Điền đúng cột Công trường (tên dự án) để ghi nhận tồn kho riêng cho dự án, phục vụ bảo dưỡng C1/C2 tự xuất kho.'],
-  ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 46));
+  ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 48));
 
   r++;
   secBar('IV. BẢNG MÃ QUY ƯỚC (CÓ SẴN DANH SÁCH CHỌN DROPDOWN TRÊN TỪNG SHEET)');
@@ -1857,6 +1860,7 @@ async function template() {
     ['Tình trạng (L/C/H/B)', 'GioHoatDong', 'L | C | H | B', 'L = Hoạt động · C = Chờ việc · H = Sửa chữa · B = Bảo dưỡng.'],
     ['Cấp BD (C1/C2)', 'BaoDuong', 'C1 | C2', 'C1 = Bảo dưỡng thay dầu động cơ (250h) · C2 = Thay dầu + thay lọc (500h).'],
     ['Loại (KD/BH)', 'KiemDinh_BaoHiem', 'KD | BH', 'KD = Kiểm định an toàn kỹ thuật · BH = Bảo hiểm máy móc/TNDS.'],
+    ['Loại TT', 'Chi_tiet_sc', 'Hoàn ứng | TT', 'Hoàn ứng = Chi tiền mặt / hoàn ứng hiện trường · TT = Thanh toán trực tiếp NCC.'],
     ['Loại (N/X)', 'NhapXuatKho', 'N | X', 'N = Phiếu nhập kho dự án · X = Phiếu xuất kho (nếu xuất cho máy, điền thêm Mã TB nhận).'],
   ].forEach(([a, b, c, d], idx) => {
     g.mergeCells(r, 4, r, 5);
@@ -1902,14 +1906,21 @@ async function template() {
       dd: { 2: '"KD,BH"' },
       dates: [5, 6], money: [7], nums: [], center: [1, 2, 5, 6],
     },
-    SuaChua: {
-      title: 'CHI PHÍ SỬA CHỮA & VẬT TƯ THAY THẾ (Sheet: SuaChua)',
-      note: 'Upload lại nhiều lần an toàn: hệ thống CHỈ NHẬP PHIẾU MỚI, tự bỏ qua phiếu đã có. Các dòng cùng Mã TB + Ngày + Nội dung tự gộp 1 phiếu; tiền Nhân công chỉ điền ở dòng đầu.',
+    Chi_tiet_sc: {
+      title: 'CHI TIẾT SỬA CHỮA THIẾT BỊ — ĐỒNG BỘ MẪU FECON (Sheet: Chi_tiet_sc)',
+      note: 'Cấu trúc khớp 100% file TH_Chi_Phí_Sửa_Chữa của công ty (có thể upload trực tiếp file công ty). Upload lại chỉ thêm mục mới, bỏ qua mục đã có. Cột Tháng, Năm, Tên TB, Thành tiền, Tổng cộng tự tính công thức.',
       tab: 'FFB91C1C',
-      widths: [14, 14, 15, 30, 26, 16, 11, 10, 16, 16, 20, 22, 14, 28],
-      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Giờ đồng hồ lúc sửa', 'Bắt buộc · Tên hỏng hóc', 'Tên vật tư/phụ tùng', 'Mã vật tư (nếu có)', 'Chỉ nhập số', 'cái, bộ, lít...', 'Số VNĐ/đơn vị', 'Ghi 1 lần ở dòng đầu', 'Xưởng / nhà cung cấp', 'Khớp Danh mục dự án', 'Số ngày dừng', 'Ghi chú thêm'],
-      dd: {},
-      dates: [2], money: [9, 10], nums: [3, 7, 13], center: [1, 2, 8, 13],
+      widths: [14, 9, 9, 13, 30, 32, 10, 10, 15, 16, 14, 16, 13, 22, 20, 16],
+      hints: ['(Bắt buộc) dd/mm/yyyy', 'Tự tính', 'Tự tính', '(Bắt buộc) Khớp ThietBi', 'Tự dò từ ThietBi', '(Bắt buộc) Tên VT / việc', 'Cái, Bộ, Lít...', 'Chỉ nhập số', 'VNĐ (chưa VAT)', 'Tự tính = KL×ĐG', 'Tiền VAT (nếu có)', 'Tự tính', 'Chọn: Hoàn ứng / TT', 'Tên NCC / xưởng', 'Khớp Danh mục DA', 'VD: 8/2/2026'],
+      dd: { 13: '"Hoàn ứng,TT"' },
+      dates: [1], money: [9, 10, 11, 12], nums: [2, 3, 8], center: [1, 2, 3, 4, 7, 13, 16],
+      formulas: {
+        2: rr => `IF(A${rr}="","",MONTH(A${rr}))`,
+        3: rr => `IF(A${rr}="","",YEAR(A${rr}))`,
+        5: rr => `IF(D${rr}="","",IFERROR(VLOOKUP(D${rr},ThietBi!$A$5:$B$500,2,FALSE),""))`,
+        10: rr => `IF(AND(H${rr}="",I${rr}=""),"",H${rr}*I${rr})`,
+        12: rr => `IF(AND(J${rr}="",K${rr}=""),"",N(J${rr})+N(K${rr}))`,
+      },
     },
     NhapXuatKho: {
       title: 'PHIẾU NHẬP – XUẤT KHO VẬT TƯ THEO DỰ ÁN (Sheet: NhapXuatKho)',
@@ -1937,7 +1948,7 @@ async function template() {
     // Dòng 2: Ghi chú nhanh
     ws.mergeCells(2, 1, 2, nc);
     Object.assign(ws.getCell(2, 1), { value: 'Lưu ý: ' + M.note, font: { name: FNT, size: 10, italic: true, color: { argb: MUT } }, fill: fillOf(SUB), alignment: { vertical: 'middle', indent: 1, wrapText: true } });
-    ws.getRow(2).height = 24;
+    ws.getRow(2).height = 26;
     // Dòng 3: Tiêu đề cột
     ws.getRow(3).height = 32;
     cols.forEach(([, h], i) => {
@@ -1953,7 +1964,7 @@ async function template() {
       c.value = h; c.font = { name: FNT, size: 9.5, italic: true, color: { argb: 'FF1E3A5F' } };
       c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
     });
-    // Dòng 5+: Dòng ví dụ nền vàng kem + 30 dòng trống định dạng sẵn
+    // Dòng 5+: Dòng ví dụ nền vàng kem + 30 dòng trống định dạng sẵn (kèm công thức nếu có)
     const exRows = EX[n] || [], totalRows = exRows.length + 30;
     for (let idx = 0; idx < totalRows; idx++) {
       const rr = 5 + idx, isEx = idx < exRows.length, vals = isEx ? exRows[idx] : [];
@@ -1963,9 +1974,11 @@ async function template() {
         let v = isEx ? vals[j - 1] : null;
         if (v === '') v = null;
         if (v != null && M.dates.includes(j) && typeof v === 'string') v = parseExDate(v);
-        c.value = v;
+        if (M.formulas?.[j]) c.value = isEx && v != null ? { formula: M.formulas[j](rr), result: v } : { formula: M.formulas[j](rr) };
+        else c.value = v;
         c.font = { name: FNT, size: 10.5, italic: isEx, color: { argb: isEx ? 'FF713F12' : 'FF0F172A' } };
         if (isEx) c.fill = fillOf(CREAM);
+        else if (M.formulas?.[j]) c.fill = fillOf('FFF8FAFC');
         c.border = thinB;
         const hz = M.center.includes(j) ? 'center' : (M.money.includes(j) || M.nums.includes(j)) ? 'right' : 'left';
         c.alignment = { vertical: 'middle', horizontal: hz, wrapText: true };
@@ -2065,7 +2078,14 @@ async function exportAll(from, to) {
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
     BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.cap || (+x.level >= 500 ? 'C2' : 'C1'), x.items, +x.cost, x.done_by]),
     KiemDinh_BaoHiem: c.map(x => [code(x.equipment_id), x.kind, x.number, x.issuer, dt(x.issue_date), dt(x.expiry_date), +x.cost]),
-    SuaChua: r.flatMap(x => { const it = x.repair_items?.length ? x.repair_items : [{}]; return it.map((i, k) => [code(x.equipment_id), dt(x.repair_date), x.meter == null ? null : +x.meter, x.title, i.part_name, i.part_code, i.qty == null ? null : +i.qty, i.unit, i.unit_price == null ? null : +i.unit_price, k ? null : +x.labor_cost || 0, k ? '' : x.workshop, k ? '' : x.site, k ? null : x.down_days, k ? '' : x.note]); }),
+    Chi_tiet_sc: r.flatMap(x => {
+      const e = S.byId[x.equipment_id], it = x.repair_items?.length ? x.repair_items : [{ part_name: x.title, qty: 1, unit: '', unit_price: 0 }];
+      const pt = (String(x.note || '').match(/Thanh toán:\s*([^;]+)/i) || [])[1]?.trim() || '';
+      const hu = (String(x.note || '').match(/Hoàn ứng:\s*([^;]+)/i) || [])[1]?.trim() || '';
+      const out = it.map(i => { const q0 = i.qty == null ? 1 : +i.qty, p0 = +i.unit_price || 0, a0 = q0 * p0; return [dt(x.repair_date), +x.repair_date.slice(5, 7), +x.repair_date.slice(0, 4), e?.code || '', e?.name || '', i.part_name || x.title, i.unit || '', q0, p0, a0, null, a0, pt, x.workshop || '', x.site || '', hu]; });
+      if (+x.labor_cost) out.push([dt(x.repair_date), +x.repair_date.slice(5, 7), +x.repair_date.slice(0, 4), e?.code || '', e?.name || '', 'Nhân công: ' + (x.title || 'Sửa chữa'), 'Lần', 1, +x.labor_cost, +x.labor_cost, null, +x.labor_cost, pt, x.workshop || '', x.site || '', hu]);
+      return out;
+    }),
     NhapXuatKho: (() => { const byP = Object.fromEntries((stock || []).map(x => [x.id, x])); return (kmv || []).map(x => { const p = byP[x.part_id] || {}, d = x.doc || {}; return [d.doc_no || '', dt(x.move_date), x.qty < 0 ? 'X' : 'N', d.partner || x.receiver || '', d.site || '', p.code, p.name, p.category, p.unit, Math.abs(+x.qty), x.unit_price == null ? null : +x.unit_price, x.equipment_id ? code(x.equipment_id) : '', x.note]; }); })(),
   };
   const sheet = (name, heads, rowsD, fmtOf) => { const s = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }], properties: { tabColor: { argb: K } } });
@@ -2075,7 +2095,7 @@ async function exportAll(from, to) {
     s.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: heads.length } };
     for (let i = 2; i <= rowsD.length + 1; i++) if (i % 2) s.getRow(i).eachCell({ includeEmpty: true }, c => c.fill = fill('FFFAF9F6'));
     return s; };
-  const fmt = t => /^Ngày/.test(t) ? DT : /Chi phí|Đơn giá|Nhân công|Nguyên giá/.test(t) ? VND : /Đồng hồ|Giờ|Số lượng|Nhiên liệu|Định mức/.test(t) ? '#,##0.##' : null;
+  const fmt = t => /^Ngày(?! hoàn)/.test(t) ? DT : /Chi phí|Đơn giá|Thành tiền|Thuế VAT|Tổng cộng|Nhân công|Nguyên giá/.test(t) ? VND : /Đồng hồ|Giờ|Số lượng|^KL$|Nhiên liệu|Định mức/.test(t) ? '#,##0.##' : null;
   for (const [n, cols] of Object.entries(XS)) sheet(n, cols.map(x => x[1]), data[n], fmt);
   if ((stock || []).length) sheet('KhoPhuTung', ['Mã', 'Tên hàng', 'Loại hàng', 'ĐVT', 'Tồn kho', 'Tồn tối thiểu', 'Đơn giá', 'Giá trị tồn', 'Vị trí', 'Dùng cho máy', 'Trạng thái'],
     stock.map(x => [x.code, x.name, x.category, x.unit, +x.on_hand, +x.min_qty, +x.unit_price, Math.max(0, x.on_hand) * x.unit_price, x.location, x.fits, +x.min_qty > 0 && +x.on_hand <= +x.min_qty ? 'Cần đặt thêm' : 'Đủ']), t => /Tồn/.test(t) ? '#,##0.##' : /Đơn giá|Giá trị/.test(t) ? VND : null);
@@ -2088,19 +2108,50 @@ let XP = null; // kế hoạch nhập
 async function parseImport(file) {
   await xlsxLib();
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-  const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), sc = readSheet(wb, 'SuaChua'), kx = readSheet(wb, 'NhapXuatKho');
-  const codes = new Set([...S.eq.map(e => e.code), ...tb.map(r => String(r.code).trim())]);
-  const err = [], ok = r => { const c = String(r.code).trim(); if (!codes.has(c)) { err.push(`Mã TB "${c}" chưa có trong danh sách thiết bị`); return false; } return true; };
+  const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), scNew = readSheet(wb, 'Chi_tiet_sc'), scOld = readSheet(wb, 'SuaChua', XS_SC_OLD), kx = readSheet(wb, 'NhapXuatKho');
+  const codeMap = new Map([...S.eq.map(e => [norm(e.code), e.code]), ...tb.map(r => [norm(r.code), String(r.code).trim()])]);
+  const resCode = c => codeMap.get(norm(c)) || null;
+  const err = [], ok = r => { const c = resCode(r.code); if (!c) { const raw = String(r.code).trim(), nm = String(r.eq_name || '').trim(); err.push(`Mã TB "${raw}"${nm ? ' (' + nm + ')' : ''} chưa có trong danh sách thiết bị`); return false; } r.code = c; return true; };
   const eq = tb.filter(r => String(r.name).trim() || S.byCode[String(r.code).trim()]).map(r => { const o = { code: String(r.code).trim() }; for (const [k] of XS.ThietBi) { if (k === 'code') continue; const v = r[k]; if (v === '' || v == null) continue; o[k] = ['meter0', 'pm0', 'pm_interval', 'year', 'fuel_norm', 'value', 'life_years', 'rate_hour'].includes(k) ? xnum(v) : k === 'buy_date' ? xdate(v) || null : ['need_kd', 'need_bh'].includes(k) ? yes(v) : String(v).trim(); } return o; });
-  const hours = gio.filter(ok).map(r => ({ code: String(r.code).trim(), log_date: xdate(r.log_date), meter: xnum(r.meter), state: /^[LCHB]$/i.test(String(r.state).trim()) ? String(r.state).trim().toUpperCase() : 'L', fuel: xnum(r.fuel), note: String(r.note || '') || null })).filter(r => r.log_date || err.push(`Giờ hoạt động của ${r.code}: ngày không hợp lệ`) && false);
+  const hours = gio.filter(ok).map(r => ({ code: r.code, log_date: xdate(r.log_date), meter: xnum(r.meter), state: /^[LCHB]$/i.test(String(r.state).trim()) ? String(r.state).trim().toUpperCase() : 'L', fuel: xnum(r.fuel), note: String(r.note || '') || null })).filter(r => r.log_date || err.push(`Giờ hoạt động của ${r.code}: ngày không hợp lệ`) && false);
   const parseCap = v => { const s = String(v ?? '').trim().toUpperCase(); if (s === 'C1') return { cap: 'C1', level: 250 }; if (s === 'C2') return { cap: 'C2', level: 500 }; const n = xnum(v) || 250; return { cap: n >= 500 ? 'C2' : 'C1', level: n }; };
-  const maint = bd.filter(ok).map(r => { const cl = parseCap(r.level); return { code: String(r.code).trim(), done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: cl.level, cap: cl.cap, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null }; }).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
-  const certs = gt.filter(ok).map(r => ({ code: String(r.code).trim(), kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
+  const maint = bd.filter(ok).map(r => { const cl = parseCap(r.level); return { code: r.code, done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: cl.level, cap: cl.cap, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null }; }).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
+  const certs = gt.filter(ok).map(r => ({ code: r.code, kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
   const reps = {};
-  for (const r of sc.filter(ok)) {
+  // 1) đọc sheet Chi_tiet_sc chuẩn công ty (16 cột, gộp theo Mã TB + Ngày + Dự án + Loại TT + Ngày hoàn ứng)
+  const sc2 = {};
+  for (const r of scNew.filter(ok)) {
+    const d = xdate(r.repair_date); if (!d) { err.push(`Chi_tiet_sc của ${r.code}: thiếu hoặc sai định dạng ngày`); continue; }
+    const part = String(r.part_name || '').trim(); if (!part) continue;
+    const site = String(r.site || '').trim() || null, pt = String(r.pay_type || '').trim(), ncc = String(r.workshop || '').trim();
+    const hu = r.reimburse_date instanceof Date ? fd(xdate(r.reimburse_date)) : typeof r.reimburse_date === 'number' && r.reimburse_date > 30000 ? fd(xdate(r.reimburse_date)) : String(r.reimburse_date || '').trim();
+    const q0 = xnum(r.qty), p0 = xnum(r.unit_price), amt = xnum(r.amount), tot = xnum(r.total);
+    let qty = q0 ?? 1, unit_price = p0 ?? 0;
+    if (q0 != null && p0 != null) { qty = q0; unit_price = p0; }
+    else if (amt != null && amt !== 0) { qty = q0 || 1; unit_price = amt / (q0 || 1); }
+    else if (tot != null && tot !== 0) { qty = 1; unit_price = tot; }
+    const gkey = `2|${r.code}|${d}|${nk(site)}|${nk(pt)}|${nk(hu)}`;
+    const g = sc2[gkey] ??= { code: r.code, repair_date: d, title: '', meter: null, labor_cost: 0, workshop: null, site, down_days: 0, note: null, items: [], _nccs: new Set(), _pt: pt, _hu: hu };
+    if (ncc) g._nccs.add(ncc);
+    g.items.push({ part_name: part, part_code: null, qty, unit: String(r.unit || '').trim() || null, unit_price });
+  }
+  for (const [gkey, g] of Object.entries(sc2)) {
+    if (!g.items.length) continue;
+    const nccs = [...g._nccs];
+    g.title = g.items.length === 1 ? g.items[0].part_name : `${g.items[0].part_name} (+${g.items.length - 1} mục)`;
+    g.workshop = nccs.length ? nccs.slice(0, 3).join(', ') : null;
+    g.note = [g._pt ? 'Thanh toán: ' + g._pt : '', g._hu ? 'Hoàn ứng: ' + g._hu : ''].filter(Boolean).join('; ') || null;
+    const totAmt = Math.round(sum(g.items, i => i.qty * i.unit_price));
+    const ikey = `${g.code}|${g.repair_date}|${nk(g.site)}|${nk(g._pt)}|${nk(g._hu)}|${totAmt}|${g.items.length}`;
+    delete g._nccs; delete g._pt; delete g._hu;
+    g._ikey = 'SC2|' + ikey;
+    reps[ikey] = g;
+  }
+  // 2) giữ tương thích ngược với sheet SuaChua mẫu cũ
+  for (const r of scOld.filter(ok)) {
     const d = xdate(r.repair_date), t = String(r.title || '').trim() || 'Sửa chữa'; if (!d) { err.push(`Sửa chữa của ${r.code}: ngày không hợp lệ`); continue; }
-    const key = String(r.code).trim() + '|' + d + '|' + t;
-    const g = reps[key] ??= { code: String(r.code).trim(), repair_date: d, title: t, meter: null, labor_cost: 0, workshop: null, site: null, down_days: 0, note: null, items: [] };
+    const key = r.code + '|' + d + '|' + t;
+    const g = reps[key] ??= { code: r.code, repair_date: d, title: t, meter: null, labor_cost: 0, workshop: null, site: null, down_days: 0, note: null, items: [], _ikey: 'SC|' + key };
     if (xnum(r.meter) != null) g.meter = xnum(r.meter); g.labor_cost += xnum(r.labor_cost) || 0; g.down_days = Math.max(g.down_days, xnum(r.down_days) || 0);
     if (String(r.workshop).trim()) g.workshop = String(r.workshop).trim(); if (String(r.site ?? '').trim()) g.site = String(r.site).trim(); if (String(r.note).trim()) g.note = String(r.note).trim();
     if (String(r.part_name).trim()) g.items.push({ part_name: String(r.part_name).trim(), part_code: String(r.part_code || '').trim() || null, qty: xnum(r.qty) ?? 1, unit: String(r.unit || '').trim() || null, unit_price: xnum(r.unit_price) || 0 });
@@ -2110,22 +2161,25 @@ async function parseImport(file) {
   for (const [key, g] of Object.entries(reps)) { const pm = g.items.filter(i => isPmPart(i.part_name)); if (!pm.length) continue;
     const rest = g.items.filter(i => !isPmPart(i.part_name)), all = !rest.length;
     pmMvAll.push({ key, code: g.code, done_date: g.repair_date, meter: g.meter, eng: pm.some(i => isEngOil(i.part_name)), cap: pm.some(i => isEngOil(i.part_name)) && pm.some(i => /lọc|loc/i.test(i.part_name)) ? 'C2' : 'C1', items: pm.map(i => `${i.part_name} ${nf(i.qty, 2)} ${i.unit || ''}`.trim()).join('; '), cost: sum(pm, i => i.qty * i.unit_price) + (all ? g.labor_cost : 0), done_by: g.workshop, note: 'Tách từ sửa chữa: ' + g.title, all });
-    g.items = rest; if (all) delete reps[key]; }
-  // kiểm tra các phiếu sửa chữa đã có trên hệ thống -> chỉ nhập mục mới, bỏ qua mục đã tồn tại (không ghi đè)
+    g.items = rest; if (all) delete reps[key]; else if (g._ikey?.startsWith('SC2|')) g.title = g.items.length === 1 ? g.items[0].part_name : `${g.items[0].part_name} (+${g.items.length - 1} mục)`; }
+  // kiểm tra các phiếu sửa chữa đã có trên hệ thống (khớp import_key, tiêu đề, hoặc cùng máy + ngày + tổng tiền) -> chỉ nhập mục mới, bỏ qua mục đã tồn tại
   let repsNew = Object.entries(reps), repsSkip = [], pmMv = pmMvAll, pmMvSkip = [];
   if (repsNew.length || pmMvAll.length) {
     const [exRep, exPm] = await Promise.all([
-      all('tb_repairs', 'equipment_id,repair_date,title,import_key').catch(() => []),
-      all('tb_maintenance', 'import_key', x => x.like('import_key', 'SCBD|%')).catch(() => [])
+      all('tb_repairs', 'equipment_id,repair_date,title,labor_cost,import_key,repair_items:tb_repair_items(qty,unit_price)').catch(() => []),
+      all('tb_maintenance', 'equipment_id,done_date,cost,import_key').catch(() => [])
     ]);
     const exRepKey = new Set(exRep.map(r => r.import_key).filter(Boolean));
     const exRepSig = new Set(exRep.map(r => { const c = S.byId[r.equipment_id]?.code; return c ? `${c}|${r.repair_date}|${nk(r.title)}` : ''; }).filter(Boolean));
+    const exRepAmt = new Set(exRep.map(r => { const c = S.byId[r.equipment_id]?.code, t = Math.round(rTotal(r)); return c && t ? `${c}|${r.repair_date}|${t}` : ''; }).filter(Boolean));
     const exPmKey = new Set(exPm.map(m => m.import_key).filter(Boolean));
-    const hasRep = (k, g) => exRepKey.has('SC|' + k) || exRepSig.has(`${g.code}|${g.repair_date}|${nk(g.title)}`);
+    const exPmAmt = new Set(exPm.map(m => { const c = S.byId[m.equipment_id]?.code, t = Math.round(+m.cost || 0); return c && t ? `${c}|${m.done_date}|${t}` : ''; }).filter(Boolean));
+    const hasRep = (k, g) => { const t = Math.round(sum(g.items, i => i.qty * i.unit_price) + (g.labor_cost || 0)); return exRepKey.has(g._ikey || 'SC|' + k) || exRepSig.has(`${g.code}|${g.repair_date}|${nk(g.title)}`) || (t !== 0 && exRepAmt.has(`${g.code}|${g.repair_date}|${t}`)); };
+    const hasPm = x => { const t = Math.round(x.cost || 0); return exPmKey.has('SCBD|' + x.key) || (t !== 0 && exPmAmt.has(`${x.code}|${x.done_date}|${t}`)); };
     repsSkip = repsNew.filter(([k, g]) => hasRep(k, g));
     repsNew = repsNew.filter(([k, g]) => !hasRep(k, g));
-    pmMvSkip = pmMvAll.filter(x => exPmKey.has('SCBD|' + x.key));
-    pmMv = pmMvAll.filter(x => !exPmKey.has('SCBD|' + x.key));
+    pmMvSkip = pmMvAll.filter(hasPm);
+    pmMv = pmMvAll.filter(x => !hasPm(x));
   }
   const docs = {};
   for (const r of kx) {
@@ -2133,10 +2187,11 @@ async function parseImport(file) {
     if (!d) { err.push(`Phiếu kho ${no}: ngày không hợp lệ`); continue; }
     if (!nm && !pc) { err.push(`Phiếu kho ${no}: thiếu tên hàng`); continue; }
     if (!(qty > 0)) { err.push(`Phiếu kho ${no}, ${nm || pc}: số lượng phải lớn hơn 0`); continue; }
-    const ec = String(r.eq || '').trim(); if (ec && !codes.has(ec)) err.push(`Phiếu kho ${no}: Mã TB "${ec}" chưa có, dòng vẫn nhập nhưng không gắn máy`);
+    const ecRaw = String(r.eq || '').trim(), ec = ecRaw ? resCode(ecRaw) : null;
+    if (ecRaw && !ec) err.push(`Phiếu kho ${no}: Mã TB "${ecRaw}" chưa có, dòng vẫn nhập nhưng không gắn máy`);
     const g = docs[no + '|' + d + '|' + (out ? 'X' : 'N')] ??= { doc_no: no, doc_date: d, kind: out ? 'xuat' : 'nhap', partner: String(r.partner || '').trim() || null, site: String(r.site || '').trim() || null, note: null, lines: [] };
     if (String(r.note).trim() && !g.note) g.note = String(r.note).trim();
-    const gc = guessCat(nm); const rc = norm(r.category); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: codes.has(ec) ? ec : null });
+    const gc = guessCat(nm); const rc = norm(r.category); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: ec });
   }
   const ns = [...eq.map(o => o.site), ...repsNew.map(([, g]) => g.site), ...Object.values(docs).map(g => g.site)].map(x => String(x || '').trim()).filter(Boolean);
   const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x)).map(x => [nk(x), x])).values()] : [];
@@ -2161,14 +2216,16 @@ async function runImport(say) {
   say('Đang kiểm tra và nhập sửa chữa mới…');
   let repAdded = 0, repSkipped = P.repsSkip?.length || 0, pmAdded = 0, pmSkipped = P.pmMvSkip?.length || 0;
   if (P.reps.length) {
-    const exRep = await all('tb_repairs', 'equipment_id,repair_date,title,import_key').catch(() => []);
+    const exRep = await all('tb_repairs', 'equipment_id,repair_date,title,labor_cost,import_key,repair_items:tb_repair_items(qty,unit_price)').catch(() => []);
     const exRepKey = new Set(exRep.map(r => r.import_key).filter(Boolean));
     const exRepSig = new Set(exRep.map(r => `${r.equipment_id}|${r.repair_date}|${nk(r.title)}`));
+    const exRepAmt = new Set(exRep.map(r => { const t = Math.round(rTotal(r)); return t ? `${r.equipment_id}|${r.repair_date}|${t}` : ''; }).filter(Boolean));
     const rows = P.reps.filter(([k, g]) => {
       const eid = id(g.code); if (!eid) return false;
-      if (exRepKey.has('SC|' + k) || exRepSig.has(`${eid}|${g.repair_date}|${nk(g.title)}`)) { repSkipped++; return false; }
+      const ik = g._ikey || 'SC|' + k, t = Math.round(sum(g.items, i => i.qty * i.unit_price) + (g.labor_cost || 0));
+      if (exRepKey.has(ik) || exRepSig.has(`${eid}|${g.repair_date}|${nk(g.title)}`) || (t !== 0 && exRepAmt.has(`${eid}|${g.repair_date}|${t}`))) { repSkipped++; return false; }
       return true;
-    }).map(([k, g]) => { const { code, items, ...r } = g; return { row: { equipment_id: id(code), ...r, import_key: 'SC|' + k, approval: 'duyet', approved_by: 'Nhập Excel', approved_at: new Date().toISOString() }, items }; });
+    }).map(([k, g]) => { const { code, items, _ikey, ...r } = g; return { row: { equipment_id: id(code), ...r, import_key: _ikey || 'SC|' + k, approval: 'duyet', approved_by: 'Nhập Excel', approved_at: new Date().toISOString() }, items }; });
     for (const c of chunks(rows, 200)) {
       const got = await q(sb.from('tb_repairs').insert(c.map(x => x.row)).select('id, import_key'));
       const byKey = Object.fromEntries(got.map(g => [g.import_key, g.id]));
@@ -2179,9 +2236,10 @@ async function runImport(say) {
   }
   if (P.pmMv?.length) {
     say('Đang tách dầu, lọc mới sang bảo dưỡng…');
-    const exPm = await all('tb_maintenance', 'import_key', x => x.like('import_key', 'SCBD|%')).catch(() => []);
+    const exPm = await all('tb_maintenance', 'equipment_id,done_date,cost,import_key').catch(() => []);
     const exPmKey = new Set(exPm.map(m => m.import_key).filter(Boolean));
-    const mv = P.pmMv.filter(x => { if (!id(x.code)) return false; if (exPmKey.has('SCBD|' + x.key)) { pmSkipped++; return false; } return true; }), out = [];
+    const exPmAmt = new Set(exPm.map(m => { const t = Math.round(+m.cost || 0); return t ? `${m.equipment_id}|${m.done_date}|${t}` : ''; }).filter(Boolean));
+    const mv = P.pmMv.filter(x => { const eid = id(x.code); if (!eid) return false; const t = Math.round(x.cost || 0); if (exPmKey.has('SCBD|' + x.key) || (t !== 0 && exPmAmt.has(`${eid}|${x.done_date}|${t}`))) { pmSkipped++; return false; } return true; }), out = [];
     for (const x of mv) { let m = x.eng ? x.meter : 0; if (x.eng && m == null) { const h = await q(sb.from('tb_hour_logs').select('meter').eq('equipment_id', id(x.code)).lte('log_date', x.done_date).gt('meter', 0).order('log_date', { ascending: false }).limit(1)); m = h[0] ? +h[0].meter : 0; }
       out.push({ equipment_id: id(x.code), done_date: x.done_date, meter: m, level: x.eng && x.cap === 'C2' ? 500 : 250, cap: x.eng && m > 0 ? x.cap : null, items: x.items, cost: Math.round(x.cost), done_by: x.done_by || null, note: x.note, import_key: 'SCBD|' + x.key }); }
     for (const c of chunks(out)) await q(sb.from('tb_maintenance').insert(c));
@@ -2213,19 +2271,19 @@ VIEWS.excel = {
     const P = XP, sample = S.eq.filter(e => e.is_sample).length;
     return `<h1 class="pad">Nhập, xuất Excel</h1>
       <div class="cards">
-        <div class="card"><h3>1. Tải file mẫu</h3><p>File có 6 sheet: thiết bị, giờ hoạt động, bảo dưỡng, kiểm định và bảo hiểm, sửa chữa (mỗi vật tư thay thế một dòng), nhập xuất kho. Mỗi sheet có dòng ví dụ.</p><button class="btn" data-act="tpl">Tải file mẫu</button></div>
-        <div class="card"><h3>2. Upload file chi phí / dữ liệu</h3><p><b>Riêng chi phí sửa chữa (sheet SuaChua):</b> mỗi lần upload hệ thống <b>chỉ nhập thêm các mục chưa có</b>; các lần sửa chữa đã có sẵn sẽ tự động <b>bỏ qua, không ghi đè</b>.</p><input type="file" id="xfile" accept=".xlsx,.xls,.csv"></div>
+        <div class="card"><h3>1. Tải file mẫu</h3><p>File chuẩn FECON gồm 6 sheet: thiết bị, giờ hoạt động, bảo dưỡng C1/C2, kiểm định &amp; bảo hiểm, chi tiết sửa chữa (<code>Chi_tiet_sc</code> đúng mẫu công ty), nhập xuất kho dự án.</p><button class="btn" data-act="tpl">Tải file mẫu</button></div>
+        <div class="card"><h3>2. Upload file chi phí / dữ liệu</h3><p><b>Upload trực tiếp file <code>TH_Chi_Phí_Sửa_Chữa</code> của công ty (sheet <code>Chi_tiet_sc</code>)</b> hoặc file mẫu. Mỗi lần upload hệ thống <b>chỉ nhập thêm các mục chưa có</b>, tự bỏ qua phiếu đã có.</p><input type="file" id="xfile" accept=".xlsx,.xls,.csv"></div>
         <div class="card"><h3>3. Xuất báo cáo và dữ liệu</h3><p>File Excel có trang Dashboard cho Ban lãnh đạo (chỉ số, xếp hạng máy, xu hướng 12 tháng, việc cần xử lý) và các sheet dữ liệu cùng định dạng file mẫu để sao lưu.</p><button class="btn y" data-act="export">Xuất báo cáo Excel</button></div>
       </div>
       ${P ? `<h2>Kiểm tra trước khi nhập: ${esc(P.name)}</h2>
         <div class="cards"><div class="card"><b>${P.eq.length}</b>thiết bị</div><div class="card"><b>${P.hours.length}</b>dòng giờ</div><div class="card"><b>${P.maint.length}</b>lần bảo dưỡng</div><div class="card"><b>${P.certs.length}</b>giấy tờ</div><div class="card ok"><b>${P.reps.length}</b>sửa chữa MỚI sẽ nhập (${sum(P.reps, ([, g]) => g.items.length)} vật tư)</div>${P.repsSkip?.length ? `<div class="card"><b>${P.repsSkip.length}</b>sửa chữa đã có (bỏ qua)</div>` : ''}<div class="card"><b>${P.docs.length}</b>phiếu kho (${sum(P.docs, g => g.lines.length)} dòng hàng)</div></div>
         ${P.repsSkip?.length ? `<p class="pill info">Đã nhận diện ${P.repsSkip.length} lần sửa chữa đã tồn tại trên hệ thống — sẽ tự động bỏ qua, chỉ nhập ${P.reps.length} lần sửa chữa mới.</p>` : ''}
         ${P.pmMv?.length ? `<details class="more" open><summary><b>${P.pmMv.length} lần thay dầu, lọc, mỡ MỚI</b> tách khỏi sửa chữa, ghi vào chi phí bảo dưỡng: ${vnd(sum(P.pmMv, x => x.cost))}${P.pmMvSkip?.length ? ` (đã bỏ qua ${P.pmMvSkip.length} lần đã có)` : ''}</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung sửa chữa', 'Dầu, lọc tách ra', 'Cấp', '#Chi phí BD'], P.pmMv.slice(0, 100).map(x => `<tr><td>${esc(x.code)}</td><td>${fd(x.done_date)}</td><td>${esc(x.note.replace('Tách từ sửa chữa: ', ''))}${x.all ? '' : ' <span class="note">(phần còn lại vẫn là sửa chữa)</span>'}</td><td>${esc(x.items)}</td><td>${x.eng ? x.cap : '<span class="note">chỉ chi phí</span>'}</td><td class="num">${vnd(x.cost)}</td></tr>`))}<p class="note">Dầu, nhớt, lọc, mỡ được tách sang chi phí bảo dưỡng. Chỉ khi có thay dầu động cơ mới tính là 1 lần bảo dưỡng định kỳ (C1 hoặc C2).</p></details>` : (P.pmMvSkip?.length ? `<p class="note">Đã bỏ qua ${P.pmMvSkip.length} lần thay dầu/lọc đã có trước đó.</p>` : '')}
-        ${P.reps.length ? `<details class="more" open><summary>Xem ${P.reps.length} lần sửa chữa MỚI sẽ nhập (${vnd(sum(P.reps, ([, g]) => sum(g.items, i => i.qty * i.unit_price) + g.labor_cost))})</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Số dòng vật tư', '#Tiền vật tư', '#Nhân công'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
-        ${P.repsSkip?.length ? `<details class="more"><summary>Xem ${P.repsSkip.length} lần sửa chữa đã có trên hệ thống (sẽ bỏ qua, không nhập lại)</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Tiền vật tư', '#Nhân công'], P.repsSkip.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
+        ${P.reps.length ? `<details class="more" open><summary>Xem ${P.reps.length} lần sửa chữa MỚI sẽ nhập (${vnd(sum(P.reps, ([, g]) => sum(g.items, i => i.qty * i.unit_price) + g.labor_cost))})</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', 'Dự án', '#Vật tư', '#Thành tiền'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td>${esc(g.site || '')}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price) + (g.labor_cost || 0))}</td></tr>`))}</details>` : ''}
+        ${P.repsSkip?.length ? `<details class="more"><summary>Xem ${P.repsSkip.length} lần sửa chữa đã có trên hệ thống (sẽ bỏ qua, không nhập lại)</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', 'Dự án', '#Thành tiền'], P.repsSkip.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td>${esc(g.site || '')}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price) + (g.labor_cost || 0))}</td></tr>`))}</details>` : ''}
         ${P.docs.length ? `<details class="more"><summary>Xem các phiếu kho sẽ nhập</summary>${tbl('stack', ['Số phiếu', 'Ngày', 'Loại', 'Dự án', 'Bên giao, người nhận', 'Hàng'], P.docs.slice(0, 100).map(g => `<tr><td>${esc(g.doc_no)}</td><td>${fd(g.doc_date)}</td><td>${g.kind === 'nhap' ? 'Nhập' : 'Xuất'}</td><td>${esc(g.site)}</td><td>${esc(g.partner)}</td><td>${g.lines.map(l => `${esc(l.name)} (${esc(l.category)}): ${nf(l.qty, 1)} ${esc(l.unit)}`).join('<br>')}</td></tr>`))}</details>` : ''}
         ${P.newSites?.length ? `<p class="pill red">Có ${P.newSites.length} tên dự án chưa có trong Danh mục dự án: <b>${esc(P.newSites.join(', '))}</b>. Để tránh trùng tên dự án, hãy sửa lại trong file Excel hoặc thêm trước tại <a href="#du-an">Thiết bị → Danh mục dự án</a> rồi tải lại file.</p>` : ''}
-        ${P.err.length ? `<p class="err">${P.err.length} dòng bị bỏ qua:</p><ul>${P.err.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p class="note">Không có lỗi.</p>'}
+        ${P.err.length ? `<p class="err">${P.err.length} cảnh báo / dòng bị bỏ qua:</p><ul>${P.err.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p class="note">Không có lỗi.</p>'}
         <div class="bar"><button class="btn y" data-act="do-import" ${P.newSites?.length ? 'disabled' : ''}>Nhập dữ liệu mới vào hệ thống</button><button class="btn ghost" data-act="cancel-import">Hủy</button><span id="imsg" class="note"></span></div>` : ''}
       ${sample ? `<h2>Dữ liệu mẫu</h2><p>Hệ thống đang có ${sample} máy mẫu để bạn xem thử. Xóa chúng khi bắt đầu nhập dữ liệu thật.</p><button class="btn del" data-act="unseed">Xóa dữ liệu mẫu</button>` : ''}`;
   }
