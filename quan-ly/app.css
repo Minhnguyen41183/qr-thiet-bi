@@ -72,10 +72,10 @@ main.wrap{padding-bottom:56px}
 .subnav a[aria-current]{color:#fff;background:var(--navy)}
 
 /* Nhóm chuyển chế độ (Tuần/Ngày, Kho theo dự án/Tổng) */
-.seg{display:inline-flex;padding:3px;background:var(--card);border:1px solid var(--line);border-radius:10px;gap:3px}
-.seg button{border:0;background:transparent;color:var(--mut);padding:6px 13px;border-radius:7px;font-weight:600;font-size:13.5px;min-height:34px;transition:all .15s}
-.seg button:hover{color:var(--ink)}
-.seg button.on{background:var(--surf);color:var(--navy);box-shadow:0 1px 3px rgba(15,45,82,.12)}
+.seg{display:inline-flex;padding:4px;background:var(--surf);border:1.5px solid var(--line);border-radius:11px;gap:4px;box-shadow:var(--sh)}
+.seg button{border:0;background:transparent;color:var(--mut);padding:7px 16px;border-radius:8px;font-weight:600;font-size:13.5px;min-height:36px;transition:all .15s}
+.seg button:hover{color:var(--navy);background:var(--card)}
+.seg button.on{background:var(--navy);color:#fff;font-weight:700;box-shadow:0 2px 8px rgba(15,45,82,.24)}
 
 /* Nút & ô nhập */
 .btn{min-height:39px;border:0;border-radius:9px;padding:7px 15px;font-weight:600;font-size:13.5px;background:var(--navy);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:7px;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,transform .05s,box-shadow .15s}

@@ -136,11 +136,13 @@ function hasLogBetween(eid, a, b) {
   const ld = S.st[eid]?.last_log_date;
   return !!(ld && ld >= a && ld <= b);
 }
+const isKhoSite = s => !String(s || '').trim() || /^(kho|xưởng|bãi|chờ thanh lý)/i.test(String(s || '').trim());
 function bm04Status() {
   const t = today(), mo = t.slice(0, 7), wks = weeksOf(mo), wi = curWkIdx(t), [ws, we] = wks[wi], left = diff(t, we);
   const pmo = wi > 0 ? mo : ymd(new Date(+mo.slice(0, 4), +mo.slice(5, 7) - 2, 1)).slice(0, 7), pwi = wi > 0 ? wi - 1 : 3;
   const [pws, pwe] = weeksOf(pmo)[pwi], past = diff(pwe, t);
-  const act = S.eq.filter(e => e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung');
+  const bmPool = S.eq.filter(e => e.use_unit && e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung' && !isKhoSite(e.site));
+  const act = bmPool.length ? bmPool : S.eq.filter(e => e.status !== 'Dừng sử dụng' && e.grp !== 'Chi phí chung' && !isKhoSite(e.site));
   const curMiss = act.filter(e => !hasLogBetween(e.id, ws, we));
   const prevMiss = past >= 1 && past <= 3 ? act.filter(e => !hasLogBetween(e.id, pws, pwe)) : [];
   return { mo, wi, ws, we, left, curMiss, total: act.length, pmo, pwi, pws, pwe, past, prevMiss };
@@ -1193,12 +1195,12 @@ const pjAct = () => (S.pj || []).filter(x => x.active).map(x => x.name).sort((a,
 const pjFind = n => (S.pj || []).find(x => nk(x.name) === nk(n));
 const siteList = () => pjOn() ? pjAct() : Array.isArray(S.set?.sites) ? S.set.sites : [];
 const sitesAll = () => pjOn() ? pjAct() : [...new Set([...siteList(), ...S.eq.map(x => x.site), ...(S.trp || []).map(t => t.to_site)].filter(Boolean))].sort((x, y) => x.localeCompare(y, 'vi'));
-// ô chọn dự án: dự án đang hoạt động; giá trị cũ ngoài danh sách vẫn giữ để không đổi nghĩa bản ghi; Quản lý thêm dự án mới ngay tại ô
+// ô chọn dự án: chỉ chọn từ Danh mục dự án đang hoạt động (tạo/sửa dự án tập trung tại Thiết bị → Danh mục dự án)
 function pjSel(n, label, v, o = {}) {
   const L = pjAct(), cur = String(v || '').trim(), hit = L.find(x => nk(x) === nk(cur)), selv = hit || cur, old = cur && !hit ? pjFind(cur) : null;
-  const opts = [['', o.req ? '— Chọn dự án —' : '(Không ghi dự án)'], ...(cur && !hit ? [[cur, cur + (old ? ' (đã kết thúc)' : ' (chưa có trong danh mục)')]] : []), ...L.map(x => [x, x]), ...(mgr() && !ro() ? [['__new__', '+ Thêm dự án mới…']] : [])];
+  const opts = [['', o.req ? '— Chọn dự án —' : '(Không ghi dự án)'], ...(cur && !hit ? [[cur, cur + (old ? ' (đã kết thúc)' : ' (chưa có trong danh mục)')]] : []), ...L.map(x => [x, x])];
   const id = 'mf-' + n;
-  return `<label>${label}<select name="${n}" id="${id}" data-pj ${o.req ? 'required' : ''}>${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === selv ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><span class="pjnew" id="${id}-new" hidden><input id="${id}-nn" placeholder="Tên dự án mới" data-pjnn="${id}"><button type="button" class="btn sm y" data-act="pj-new" data-k="${id}">Thêm</button></span></label>`;
+  return `<label>${label}<select name="${n}" id="${id}" data-pj ${o.req ? 'required' : ''}>${opts.map(([k, t]) => `<option value="${esc(k)}" ${k === selv ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
 }
 async function pjAdd(name, kind) {
   const n = String(name || '').trim().replace(/\s+/g, ' '); if (!n) throw new Error('Chưa nhập tên dự án');
@@ -1299,7 +1301,7 @@ VIEWS['dieu-chuyen'] = {
     const route = t => `${esc(t.from_site || '—')} <span class="note">→</span> <b>${esc(t.to_site)}</b>`;
     return `<section class="hero"><h1>Điều chuyển máy giữa các dự án</h1>
       <div class="figs">${tile(sites.length, 'công trường, dự án')}${tile(S.eq.length, 'máy')}${tile(plan.length, 'máy sắp chuyển (kế hoạch)', plan.some(t => t.move_date < today()) ? 'f-red' : plan.length ? 'f-amb' : '')}${tile(done.length, 'lượt đã chuyển trong kỳ')}</div></section>
-      ${m ? '<div class="bar"><button class="btn y" data-act="transfer">Điều chuyển máy</button><button class="btn" data-act="site-add">Thêm dự án</button></div>' : ''}
+      ${m ? '<div class="bar"><button class="btn y" data-act="transfer">Điều chuyển máy</button><a class="btn ghost" href="#du-an">Quản lý danh mục dự án</a></div>' : ''}
       <h2>Máy đang ở đâu</h2><div class="sites">${sites.map(([st, L]) => `<div class="panel site"><div class="row"><b>${esc(st)}</b><span class="note">${L.length ? L.length + ' máy' : 'chưa có máy'}${inSite(st) ? ` · +${inSite(st)} sắp đến` : ''}${m && !L.length && !inSite(st) ? ` <button class="btn sm ghost" data-act="site-rm" data-k="${esc(st)}">Xóa</button>` : ''}</span></div>
         <div class="mchips">${L.map(e => `<a class="mchip" href="#tb-${encodeURIComponent(e.code)}" title="${esc(e.name + ' · ' + (e.status || ''))}"><i class="dot ${SC[e.status] || 'mut'}"></i>${esc(e.code)}<span class="mn"> - ${esc(e.name)}</span></a>`).join('')}</div></div>`).join('')}</div>
       <p class="note"><i class="dot grn"></i> Hoạt động <i class="dot red"></i> Đang sửa chữa <i class="dot mut"></i> Chờ việc, dừng</p>
@@ -1857,7 +1859,7 @@ async function parseImport(file) {
 }
 async function runImport(say) {
   const P = XP; let n = 0;
-  if (P.newSites?.length) { say('Đang thêm dự án mới vào danh mục…'); for (const x of P.newSites) await pjAdd(x); }
+  if (P.newSites?.length) throw new Error(`Có ${P.newSites.length} tên dự án chưa có trong Danh mục dự án (${P.newSites.join(', ')}). Hãy sửa đúng tên trong file Excel hoặc thêm trước tại Thiết bị → Danh mục dự án.`);
   say('Đang nhập thiết bị…');
   for (const o of P.eq) { if (!o.company_id && !S.byCode[o.code]) o.company_id = defCo(); await q(sb.from('tb_equipment').upsert(o, { onConflict: 'code' })); n++; }
   await loadCore();
@@ -1937,9 +1939,9 @@ VIEWS.excel = {
         ${P.reps.length ? `<details class="more" open><summary>Xem ${P.reps.length} lần sửa chữa MỚI sẽ nhập (${vnd(sum(P.reps, ([, g]) => sum(g.items, i => i.qty * i.unit_price) + g.labor_cost))})</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Số dòng vật tư', '#Tiền vật tư', '#Nhân công'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
         ${P.repsSkip?.length ? `<details class="more"><summary>Xem ${P.repsSkip.length} lần sửa chữa đã có trên hệ thống (sẽ bỏ qua, không nhập lại)</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', '#Tiền vật tư', '#Nhân công'], P.repsSkip.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price))}</td><td class="num">${vnd(g.labor_cost)}</td></tr>`))}</details>` : ''}
         ${P.docs.length ? `<details class="more"><summary>Xem các phiếu kho sẽ nhập</summary>${tbl('stack', ['Số phiếu', 'Ngày', 'Loại', 'Dự án', 'Bên giao, người nhận', 'Hàng'], P.docs.slice(0, 100).map(g => `<tr><td>${esc(g.doc_no)}</td><td>${fd(g.doc_date)}</td><td>${g.kind === 'nhap' ? 'Nhập' : 'Xuất'}</td><td>${esc(g.site)}</td><td>${esc(g.partner)}</td><td>${g.lines.map(l => `${esc(l.name)} (${esc(l.category)}): ${nf(l.qty, 1)} ${esc(l.unit)}`).join('<br>')}</td></tr>`))}</details>` : ''}
-        ${P.newSites?.length ? `<p class="pill amb">${P.newSites.length} tên dự án chưa có trong danh mục, sẽ được thêm khi nhập: ${esc(P.newSites.join(', '))}. Nếu là tên gõ khác của dự án đã có, hãy sửa trong file cho đúng tên trong Danh mục dự án rồi nhập lại.</p>` : ''}
+        ${P.newSites?.length ? `<p class="pill red">Có ${P.newSites.length} tên dự án chưa có trong Danh mục dự án: <b>${esc(P.newSites.join(', '))}</b>. Để tránh trùng tên dự án, hãy sửa lại trong file Excel hoặc thêm trước tại <a href="#du-an">Thiết bị → Danh mục dự án</a> rồi tải lại file.</p>` : ''}
         ${P.err.length ? `<p class="err">${P.err.length} dòng bị bỏ qua:</p><ul>${P.err.slice(0, 30).map(e => `<li>${esc(e)}</li>`).join('')}</ul>` : '<p class="note">Không có lỗi.</p>'}
-        <div class="bar"><button class="btn y" data-act="do-import">Nhập dữ liệu mới vào hệ thống</button><button class="btn ghost" data-act="cancel-import">Hủy</button><span id="imsg" class="note"></span></div>` : ''}
+        <div class="bar"><button class="btn y" data-act="do-import" ${P.newSites?.length ? 'disabled' : ''}>Nhập dữ liệu mới vào hệ thống</button><button class="btn ghost" data-act="cancel-import">Hủy</button><span id="imsg" class="note"></span></div>` : ''}
       ${sample ? `<h2>Dữ liệu mẫu</h2><p>Hệ thống đang có ${sample} máy mẫu để bạn xem thử. Xóa chúng khi bắt đầu nhập dữ liệu thật.</p><button class="btn del" data-act="unseed">Xóa dữ liệu mẫu</button>` : ''}`;
   }
 };
