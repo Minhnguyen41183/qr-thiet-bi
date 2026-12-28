@@ -659,12 +659,14 @@ function bm02Rows(a, z) {
   return S.eq.filter(e => inCo(e.id) && e.grp !== 'Chi phí chung' && !noTrack(e) && (e.use_unit || RP.some(r => r.equipment_id === e.id))).map(e => {
     const L = (V.hlBy?.[e.id] || []).filter(h => h.log_date >= a && h.log_date <= z), n = st => L.filter(h => (h.state || 'L') === st).length, last = L[L.length - 1]?.state;
     const rp = RP.filter(r => r.equipment_id === e.id), open = rp.filter(r => (r.status || 'xong') !== 'xong'), mt = (V.mtBy?.[e.id] || []).filter(m => +m.meter > 0 && m.done_date >= a && m.done_date <= z);
-    const act = e.status === 'Đang sửa chữa' || open.some(r => r.status === 'dang') ? 'Đang sửa chữa' : open.length || last === 'H' ? 'Máy hỏng, chờ sửa' : last === 'B' ? 'Đang bảo dưỡng' : e.status === 'Chờ việc' || last === 'C' ? 'Dừng chờ' : e.status === 'Dừng sử dụng' ? 'Dừng sử dụng' : 'Máy đang hoạt động bình thường';
-    const use = e.status === 'Hoạt động' ? 'Đang sử dụng' : e.status === 'Chờ việc' ? 'Dừng chờ' : e.status || 'Đang sử dụng';
+    // tình trạng hằng ngày quyết định: Sửa chữa = máy đang dừng, ghi Đang sửa chữa; có phiếu báo hỏng nhưng vẫn Hoạt động thì vẫn là hoạt động
+    const sc = last ? last === 'H' : e.status === 'Đang sửa chữa';
+    const act = e.status === 'Dừng sử dụng' ? 'Dừng sử dụng' : sc ? 'Đang sửa chữa' : last === 'B' ? 'Đang bảo dưỡng' : last === 'C' || (!last && e.status === 'Chờ việc') ? 'Dừng chờ' : open.length ? 'Máy đang hoạt động (có hỏng chờ sửa)' : 'Máy đang hoạt động bình thường';
+    const use = sc ? 'Đang dừng (sửa chữa)' : last === 'B' ? 'Đang dừng (bảo dưỡng)' : last === 'C' || (!last && e.status === 'Chờ việc') ? 'Dừng chờ' : e.status === 'Dừng sử dụng' ? 'Dừng sử dụng' : 'Đang sử dụng';
     const tm = rp.map(r => fd(r.repair_date) + (r.status === 'xong' ? (r.done_date && r.done_date !== r.repair_date ? ' → ' + fd(r.done_date) : '') : ' → chưa xong')).join('; ');
-    const days = [['L', 'làm việc'], ['H', 'hỏng'], ['B', 'bảo dưỡng'], ['C', 'chờ']].map(([k, t]) => n(k) ? `${n(k)} ngày ${t}` : '').filter(Boolean).join(', ');
-    const note = [days, mt.length ? 'BD ' + mt.map(m => (m.cap || '') + ' ' + fd(m.done_date)).join(', ') : '', e.pm_note || ''].filter(Boolean).join('; ');
-    return { e, act, kt: rp.length ? rp.map(r => r.title).join('; ') : 'Bình thường', vs: 'Đạt', use, dx: !rp.length ? '' : open.length ? 'Sửa chữa' : 'Đã khắc phục xong', cost: sum(rp, repTot), tm, note, bad: open.length > 0 || ['H'].includes(last) };
+    const days = [['L', 'làm việc'], ['H', 'sửa chữa'], ['B', 'bảo dưỡng'], ['C', 'chờ']].map(([k, t]) => n(k) ? `${n(k)} ngày ${t}` : '').filter(Boolean).join(', ');
+    const note = [!sc ? hienTuong(open) : '', days, mt.length ? 'BD ' + mt.map(m => (m.cap || '') + ' ' + fd(m.done_date)).join(', ') : '', e.pm_note || ''].filter(Boolean).join('; ');
+    return { e, act, kt: rp.length ? rp.map(r => r.title).join('; ') : 'Bình thường', vs: 'Đạt', use, dx: !rp.length ? '' : open.length ? (sc ? 'Đang sửa chữa' : 'Chờ sửa, máy vẫn hoạt động') : 'Đã khắc phục xong', cost: sum(rp, repTot), tm, note, bad: sc };
   }).sort((x, y) => (x.e.site || '').localeCompare(y.e.site || '') || (x.e.code || '').localeCompare(y.e.code || ''));
 }
 async function xlsTT() {
@@ -757,7 +759,7 @@ VIEWS['ke-hoach-bd'] = {
       const mo = gmPer(), G = gmRows(mo), cnt = k => G.rows.filter(r => r.st === k).length;
       body = `<div class="bar"><label>Tháng báo cáo<input type="month" data-f="kgm" data-load="1" value="${mo}"></label><button class="btn" data-act="gm-xls">Xuất Excel</button></div>
         <div class="cards"><div class="card"><div class="note">Máy báo cáo</div><b>${G.rows.length}</b></div><div class="card ok"><div class="note">Hoạt động</div><b>${cnt('Hoạt động')}</b></div><div class="card amb"><div class="note">Chờ việc tại dự án (CVDA)</div><b>${cnt('CVDA')}</b></div><div class="card"><div class="note">Chờ việc kho xưởng (CVKX)</div><b>${cnt('CVKX')}</b></div><div class="card red"><div class="note">Sửa chữa tại dự án (SCDA)</div><b>${cnt('SCDA')}</b></div><div class="card"><div class="note">Tổng giờ máy</div><b>${nf(sum(G.rows, r => r.tot))}</b>${G.plan ? pct(sum(G.rows, r => r.tot) / (G.plan * G.rows.length)) + ' định mức' : ''}</div></div>
-        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức ${nf(+cfg().std_hours || 8)} giờ × ${G.days} ngày = ${G.plan} giờ/máy. Trạng thái: SCDA = sửa chữa ở dự án, CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
+        <p class="note">Vị trí lấy tại thời điểm báo cáo. Giờ lấy từ số đồng hồ nhập hàng ngày: đầu tuần = số cuối tuần trước, cuối tuần = số mới nhất trong tuần. Định mức ${nf(+cfg().std_hours || 8)} giờ × ${G.days} ngày = ${G.plan} giờ/máy. Trạng thái: SCDA = sửa chữa ở dự án (tình trạng ngày cuối tháng là Sửa chữa; máy có phiếu báo hỏng mà vẫn Hoạt động thì tính Hoạt động), CVDA = chờ việc dự án, CVKX = chờ việc kho xưởng (máy ở kho, xưởng, bãi, chờ thanh lý, kể cả đang sửa ở xưởng).</p>
         ${tbl('stack scroll', ['TT', 'Mã TB', 'Tên thiết bị', 'Vị trí', 'Lái máy', ...G.wk.map((w, i) => `#Tuần ${i + 1} (${fd(w[0]).slice(0, 5)}–${fd(w[1]).slice(0, 5)})`), '#Tổng giờ', '#HQSD', 'Trạng thái', 'Ghi chú'], G.rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.e.code)}</td><td>${esc(r.e.name)}</td><td>${esc(r.site)}</td><td>${esc(r.e.operator || '')}</td>${r.w.map(w => `<td class="n">${w.h == null ? '' : nf(w.h)}</td>`).join('')}<td class="n"><b>${nf(r.tot)}</b></td><td class="n">${pct(r.tot / G.plan)}</td><td>${r.st === 'Hoạt động' ? r.st : pill(r.st === 'SCDA' ? 'red' : 'amb', r.st)}</td><td class="note">${esc(r.note)}</td></tr>`))}`;
     } else {
       const [a, z] = repRange(), R = (V.rep || []).filter(r => r.repair_date >= a && r.repair_date <= z && (t === 'sc' || S.byId[r.equipment_id]?.grp !== 'Chi phí chung'));
@@ -772,8 +774,8 @@ VIEWS['ke-hoach-bd'] = {
           ${open.length ? `<h3>Phiếu báo hỏng chưa xong <span class="note">· cũng đưa vào phần II</span></h3>${tbl('stack scroll', ['Mã TB', 'Tên máy', 'Vị trí', 'Nội dung', 'Ngày báo', 'Tình trạng'], open.map(r => { const e = S.byId[r.equipment_id]; return `<tr><td>${esc(e?.code)}</td><td>${esc(e?.name)}</td><td>${esc(r.site || e?.site || '')}</td><td>${esc(r.title)}</td><td>${fd(r.repair_date)}</td><td>${RST[r.status] || ''}</td></tr>`; }))}` : ''}`;
       } else if (t === 'tt') { const T = bm02Rows(a, z), cnt = k => T.filter(r => r.act === k).length;
         body = `<div class="bar">${rng}<button class="btn" data-act="tt-xls">Xuất Excel</button></div>
-          <div class="cards"><div class="card ok"><div class="note">Hoạt động bình thường</div><b>${cnt('Máy đang hoạt động bình thường')}</b></div><div class="card red"><div class="note">Hỏng, đang sửa</div><b>${cnt('Máy hỏng, chờ sửa') + cnt('Đang sửa chữa')}</b></div><div class="card"><div class="note">Dừng chờ, bảo dưỡng</div><b>${cnt('Dừng chờ') + cnt('Đang bảo dưỡng')}</b></div><div class="card amb"><div class="note">Máy có sửa chữa trong kỳ</div><b>${T.filter(r => r.tm).length}</b>${vnd(sum(T, r => r.cost))}</div></div>
-          <p class="note">Tình trạng hoạt động lấy theo trạng thái ngày cuối kỳ trong Giờ, nhiên liệu (hoạt động, chờ việc, sửa chữa, bảo dưỡng) và các phiếu sửa chữa chưa xong. Tình trạng kỹ thuật, chi phí và thời gian (ngày hỏng → ngày khắc phục xong) lấy từ phiếu sửa chữa trong kỳ.</p>
+          <div class="cards"><div class="card ok"><div class="note">Đang hoạt động</div><b>${cnt('Máy đang hoạt động bình thường') + cnt('Máy đang hoạt động (có hỏng chờ sửa)')}</b>${cnt('Máy đang hoạt động (có hỏng chờ sửa)') ? `<div class="note">trong đó ${cnt('Máy đang hoạt động (có hỏng chờ sửa)')} máy có hỏng chờ sửa</div>` : ''}</div><div class="card red"><div class="note">Đang dừng sửa chữa</div><b>${cnt('Đang sửa chữa')}</b></div><div class="card"><div class="note">Dừng chờ, bảo dưỡng</div><b>${cnt('Dừng chờ') + cnt('Đang bảo dưỡng')}</b></div><div class="card amb"><div class="note">Máy có sửa chữa trong kỳ</div><b>${T.filter(r => r.tm).length}</b>${vnd(sum(T, r => r.cost))}</div></div>
+          <p class="note">Tình trạng hoạt động lấy theo tình trạng ngày cuối kỳ trong Giờ, nhiên liệu: Sửa chữa thì máy đang dừng và ghi Đang sửa chữa; có phiếu báo hỏng nhưng máy vẫn Hoạt động thì vẫn tính là đang hoạt động. Tình trạng kỹ thuật, chi phí và thời gian (ngày hỏng → ngày khắc phục xong) lấy từ phiếu sửa chữa trong kỳ.</p>
           ${tbl('stack scroll', ['TT', 'Mã TB', 'Tên thiết bị', 'Vị trí', 'Tình trạng hoạt động', 'Tình trạng kỹ thuật', 'Sử dụng', 'Đề xuất', '#Chi phí', 'Thời gian', 'Ghi chú'], T.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.e.code)}</td><td>${esc(r.e.name)}</td><td>${esc(r.e.site || '')}</td><td>${r.act === 'Máy đang hoạt động bình thường' ? 'Bình thường' : pill(r.bad ? 'red' : 'amb', r.act)}</td><td>${esc(r.kt)}</td><td>${esc(r.use)}</td><td>${esc(r.dx)}</td><td class="n">${r.cost ? vnd(r.cost) : ''}</td><td>${esc(r.tm)}</td><td class="note">${esc(r.note)}</td></tr>`))}`;
       } else {
         body = `<div class="bar">${rng}<button class="btn" data-act="cb-xls">Xuất Excel</button></div><p class="note">Lấy từ các phiếu báo hỏng, sửa chữa trong khoảng ngày (trừ nhóm Chi phí chung). Lái máy cảnh báo là người báo hỏng; để trống thì lấy người vận hành của máy.</p>
@@ -967,6 +969,7 @@ async function xlsSC() {
 }
 // BM04 giờ máy tháng: tuần 1 (1–8), 2 (9–16), 3 (17–23), 4 (24–cuối tháng)
 const gmPer = () => F.kgm || (+today().slice(8) >= 24 ? today().slice(0, 7) : perAdd(today().slice(0, 7), -1));
+const lc1 = t => { t = String(t || '').trim(); return t ? t[0].toLowerCase() + t.slice(1) : ''; }, hienTuong = L => L.length ? 'Máy có hiện tượng ' + L.map(r => lc1(r.title)).join('; ') + ', vẫn hoạt động, chờ sửa' : '';
 const isKho = s => /^(kho|xưởng|bãi|chờ thanh lý)/i.test((s || '').trim());
 const CL = g => /lu|đầm/i.test(g) ? 'Máy lu Đầm rung' : /đào|xúc/i.test(g) ? 'Máy đào, máy xúc' : /san/i.test(g) ? 'Máy san' : /ủi/i.test(g) ? 'Máy ủi' : /ô tô|xe/i.test(g) ? 'Xe ben, xe tưới nước' : 'Máy thi công cơ giới';
 function gmRows(mo) {
@@ -977,8 +980,11 @@ function gmRows(mo) {
     const w = wk.map(([, b]) => { const s0 = prev, v = at(b) ?? s0; prev = v; return { s: s0, e: v, h: s0 != null && v != null ? Math.max(0, Math.round((v - s0) * 10) / 10) : null }; });
     const tot = sum(w, x => x.h || 0), site = e.site || '';
     const rp = (V.rep || []).filter(r => r.equipment_id === e.id && r.repair_date <= end && (r.repair_date >= wk[0][0] || (r.status || 'xong') !== 'xong' || (r.done_date || '') >= wk[0][0]));
-    const st = isKho(site) ? (tot > 0 && e.status === 'Hoạt động' ? 'Hoạt động' : 'CVKX') : e.status === 'Đang sửa chữa' || rp.some(r => (r.status || 'xong') !== 'xong') ? 'SCDA' : (e.status !== 'Hoạt động' || tot === 0) ? 'CVDA' : 'Hoạt động';
-    const note = rp.map(r => r.title + ' ' + fd(r.repair_date).slice(0, 5) + (r.done_date && r.done_date !== r.repair_date ? '–' + fd(r.done_date).slice(0, 5) : (r.status || 'xong') !== 'xong' ? ' (chưa xong)' : '')).join('; ');
+    // tình trạng hằng ngày quyết định: ngày cuối trong tháng là Sửa chữa thì SCDA; có phiếu báo hỏng nhưng máy vẫn Hoạt động thì vẫn là Hoạt động
+    const sl = (V.hlBy?.[e.id] || []).filter(h => h.log_date >= wk[0][0] && h.log_date <= end && h.state), lastSt = sl[sl.length - 1]?.state, sc = lastSt ? lastSt === 'H' : e.status === 'Đang sửa chữa';
+    const st = isKho(site) ? (tot > 0 && e.status === 'Hoạt động' ? 'Hoạt động' : 'CVKX') : sc ? 'SCDA' : (e.status !== 'Hoạt động' || tot === 0) ? 'CVDA' : 'Hoạt động';
+    const op = rp.filter(r => (r.status || 'xong') !== 'xong'), ht = !sc ? hienTuong(op) : '';
+    const note = (ht ? ht + (rp.length > op.length ? '; ' : '') : '') + rp.filter(r => !ht || !op.includes(r)).map(r => r.title + ' ' + fd(r.repair_date).slice(0, 5) + (r.done_date && r.done_date !== r.repair_date ? '–' + fd(r.done_date).slice(0, 5) : (r.status || 'xong') !== 'xong' ? ' (chưa xong)' : '')).join('; ');
     return { e, site, w, tot, st, note };
   });
   const cnt = {}; rows.forEach(r => { if (!isKho(r.site)) cnt[r.site] = (cnt[r.site] || 0) + 1; });
