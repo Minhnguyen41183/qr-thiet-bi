@@ -657,7 +657,7 @@ function bm02Rows(a, z) {
     const use = sc ? 'Đang dừng (sửa chữa)' : last === 'B' ? 'Đang dừng (bảo dưỡng)' : last === 'C' || (!last && e.status === 'Chờ việc') ? 'Dừng chờ' : e.status === 'Dừng sử dụng' ? 'Dừng sử dụng' : 'Đang sử dụng';
     const tm = rp.map(r => fd(r.repair_date) + (r.status === 'xong' ? (r.done_date && r.done_date !== r.repair_date ? ' → ' + fd(r.done_date) : '') : ' → chưa xong')).join('; ');
     const days = [['L', 'làm việc'], ['H', 'sửa chữa'], ['B', 'bảo dưỡng'], ['C', 'chờ']].map(([k, t]) => n(k) ? `${n(k)} ngày ${t}` : '').filter(Boolean).join(', ');
-    const note = [days, mt.length ? 'BD ' + mt.map(m => (m.cap || '') + ' ' + fd(m.done_date)).join(', ') : '', e.pm_note || ''].filter(Boolean).join('; ');
+    const note = [!sc ? hienTuong(open) : '', days, mt.length ? 'BD ' + mt.map(m => (m.cap || '') + ' ' + fd(m.done_date)).join(', ') : '', e.pm_note || ''].filter(Boolean).join('; ');
     return { e, act, kt: rp.length ? rp.map(r => r.title).join('; ') : 'Bình thường', vs: 'Đạt', use, dx: !rp.length ? '' : open.length ? (sc ? 'Đang sửa chữa' : 'Chờ sửa, máy vẫn hoạt động') : 'Đã khắc phục xong', cost: sum(rp, repTot), tm, note, bad: sc };
   }).sort((x, y) => (x.e.site || '').localeCompare(y.e.site || '') || (x.e.code || '').localeCompare(y.e.code || ''));
 }
@@ -961,6 +961,7 @@ async function xlsSC() {
 }
 // BM04 giờ máy tháng: tuần 1 (1–8), 2 (9–16), 3 (17–23), 4 (24–cuối tháng)
 const gmPer = () => F.kgm || (+today().slice(8) >= 24 ? today().slice(0, 7) : perAdd(today().slice(0, 7), -1));
+const lc1 = t => { t = String(t || '').trim(); return t ? t[0].toLowerCase() + t.slice(1) : ''; }, hienTuong = L => L.length ? 'Máy có hiện tượng ' + L.map(r => lc1(r.title)).join('; ') + ', vẫn hoạt động, chờ sửa' : '';
 const isKho = s => /^(kho|xưởng|bãi|chờ thanh lý)/i.test((s || '').trim());
 const CL = g => /lu|đầm/i.test(g) ? 'Máy lu Đầm rung' : /đào|xúc/i.test(g) ? 'Máy đào, máy xúc' : /san/i.test(g) ? 'Máy san' : /ủi/i.test(g) ? 'Máy ủi' : /ô tô|xe/i.test(g) ? 'Xe ben, xe tưới nước' : 'Máy thi công cơ giới';
 function gmRows(mo) {
@@ -974,7 +975,8 @@ function gmRows(mo) {
     // tình trạng hằng ngày quyết định: ngày cuối trong tháng là Sửa chữa thì SCDA; có phiếu báo hỏng nhưng máy vẫn Hoạt động thì vẫn là Hoạt động
     const sl = (V.hlBy?.[e.id] || []).filter(h => h.log_date >= wk[0][0] && h.log_date <= end && h.state), lastSt = sl[sl.length - 1]?.state, sc = lastSt ? lastSt === 'H' : e.status === 'Đang sửa chữa';
     const st = isKho(site) ? (tot > 0 && e.status === 'Hoạt động' ? 'Hoạt động' : 'CVKX') : sc ? 'SCDA' : (e.status !== 'Hoạt động' || tot === 0) ? 'CVDA' : 'Hoạt động';
-    const note = rp.map(r => r.title + ' ' + fd(r.repair_date).slice(0, 5) + (r.done_date && r.done_date !== r.repair_date ? '–' + fd(r.done_date).slice(0, 5) : (r.status || 'xong') !== 'xong' ? ' (chưa xong)' : '')).join('; ');
+    const op = rp.filter(r => (r.status || 'xong') !== 'xong'), ht = !sc ? hienTuong(op) : '';
+    const note = (ht ? ht + (rp.length > op.length ? '; ' : '') : '') + rp.filter(r => !ht || !op.includes(r)).map(r => r.title + ' ' + fd(r.repair_date).slice(0, 5) + (r.done_date && r.done_date !== r.repair_date ? '–' + fd(r.done_date).slice(0, 5) : (r.status || 'xong') !== 'xong' ? ' (chưa xong)' : '')).join('; ');
     return { e, site, w, tot, st, note };
   });
   const cnt = {}; rows.forEach(r => { if (!isKho(r.site)) cnt[r.site] = (cnt[r.site] || 0) + 1; });
