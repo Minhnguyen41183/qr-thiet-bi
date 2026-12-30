@@ -53,7 +53,8 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const sum = (a, f) => a.reduce((s, x) => s + (+f(x) || 0), 0);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const GROUPS = ['Máy lu rung', 'Máy đào bánh xích', 'Máy khoan cọc nhồi', 'Cẩu bánh xích', 'Máy ép cọc', 'Máy ủi', 'Ô tô tự đổ', 'Máy phát điện', 'Khác'];
-const EQST = ['Hoạt động', 'Chờ việc', 'Đang sửa chữa', 'Dừng sử dụng'];
+// tình trạng chính của máy = tình trạng ngày gần nhất ở Giờ, nhiên liệu (máy chủ tự đồng bộ tb_equipment.status theo, migration 029)
+const EQST = ['Hoạt động', 'Chờ việc', 'Đang sửa chữa', 'Đang bảo dưỡng', 'Dừng sử dụng'], ST2H = { 'Hoạt động': 'L', 'Chờ việc': 'C', 'Đang sửa chữa': 'H', 'Đang bảo dưỡng': 'B' };
 const HST = { L: 'Hoạt động', C: 'Chờ việc', H: 'Sửa chữa', B: 'Bảo dưỡng' };
 const LVL = { red: 'Quá hạn', amb: 'Sắp đến hạn', ok: 'Trong hạn', info: 'Cần nhập', na: 'Không áp dụng' };
 const ROLE = { quan_ly: 'P.QLTB (toàn quyền)', lanh_dao: 'BLĐ (chỉ xem báo cáo)', van_hanh: 'Thợ vận hành (dùng chung)', tho: 'Thư ký P.QLTB', cho_duyet: 'Chờ duyệt' };
@@ -95,7 +96,7 @@ const coSel = v => !SINGLE_CO && S.cos?.length > 1 ? sel('company_id', 'Công ty
 const cfg = () => ({ warn_hours: 25, warn_days: 30, std_hours: 8, work_days: 26, fuel_price: 20000, replace_pct: 30, company: COMPANY_DEF, ...S.set });
 // hd = có hư hỏng nhưng máy vẫn hoạt động (không tính ngày dừng); cho, dang = máy dừng, web tính ngày dừng từ stop_date tới ngày xong
 const RST = { hd: 'Hoạt động (máy vẫn chạy)', cho: 'Chờ sửa', dang: 'Đang sửa', xong: 'Đã xong' }, RSL = { hd: 'info', cho: 'red', dang: 'amb', xong: 'ok' };
-const repStop = r => r.status === 'cho' || r.status === 'dang', defSt = id => (S.open || []).some(r => r.equipment_id === id && repStop(r)) ? 'H' : 'L';
+const repStop = r => r.status === 'cho' || r.status === 'dang', defSt = id => (S.open || []).some(r => r.equipment_id === id && repStop(r)) ? 'H' : S.byId?.[id]?.status === 'Chờ việc' ? 'C' : 'L';
 // số ngày dừng: cộng dồn các đoạn dừng (stop_date tới ngày máy chạy lại / xong)
 const addDown = (r, to) => (+r.down_days || 0) + (r.stop_date ? Math.max(1, diff(r.stop_date, to)) : 0);
 
@@ -323,7 +324,7 @@ VIEWS['tong-quan'] = {
     const act = EQ.filter(e => e.status === 'Hoạt động').length, pend = (S.pend || []).filter(r => rTotal(r) && inCo(r.equipment_id));
     const title = red ? `${red} việc quá hạn, thiếu hồ sơ` : amb ? `Không có việc quá hạn` : 'Mọi thiết bị đều trong hạn';
     // tình trạng đội máy
-    const STC = { 'Hoạt động': '--grn', 'Chờ việc': '--blu', 'Đang sửa chữa': '--red', 'Dừng sử dụng': '--mut' };
+    const STC = { 'Hoạt động': '--grn', 'Chờ việc': '--blu', 'Đang sửa chữa': '--red', 'Đang bảo dưỡng': '--amb', 'Dừng sử dụng': '--mut' };
     const arrow = (a, b) => b ? `<span class="chg ${a > b ? 'up' : 'dn'}">${a > b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b)}</span>` : '';
     // việc cần xử lý theo nhóm
     const cats = {}; W.forEach(w => { const k = WCAT(w); (cats[k] ??= { n: 0, red: 0 }); cats[k].n++; if (w.lvl === 'red') cats[k].red++; });
@@ -415,11 +416,11 @@ VIEWS.tb = {
     const opR = (S.open || []).filter(r => r.equipment_id === e.id);
     const cFiles = {}; fl.filter(x => x.ref_table === 'tb_certificates' && x.ref_id).forEach(x => (cFiles[x.ref_id] ??= []).push(x));
     return `<section class="hero"><div class="kicker">${esc(e.grp || '')}${e.site ? ' · ' + esc(e.site) : ''}</div><h1>${esc(e.code)} · ${esc(e.name)}</h1>
-      <p>${esc([e.brand, e.model, e.year && 'SX ' + e.year, e.serial && 'Số ' + e.serial].filter(Boolean).join(' · '))}${e.operator ? ' · Vận hành: ' + esc(e.operator) : ''} · ${esc(opR.some(repStop) ? 'Đang sửa chữa (máy dừng)' : opR.length ? e.status + ' (có hư hỏng, máy vẫn chạy)' : e.status)}</p>
+      <p>${esc([e.brand, e.model, e.year && 'SX ' + e.year, e.serial && 'Số ' + e.serial].filter(Boolean).join(' · '))}${e.operator ? ' · Vận hành: ' + esc(e.operator) : ''} · <b>${esc(e.status)}</b>${opR.length && !opR.some(repStop) ? ' (có hư hỏng, máy vẫn chạy)' : ''}</p>
       <div class="figs">${nt ? '' : `<div><b>${nf(f.cur)}<small>${f.pm.u}</small></b><span>đồng hồ hiện tại</span></div><div><b>${nf(f.avg, 1)}</b><span>${f.pm.u}/ngày TB (30 ngày)</span></div>`}${mgr() ? `<div><b>${trd(repCost)}</b><span>chi phí sửa chữa đã ghi</span></div>` : ''}${nt ? '' : `<div><b>${fuel30 && h30 > 0 ? nf(fuel30 / h30, 1) : '—'}</b><span>lít/${f.pm.u} (30 ngày)${e.fuel_norm ? ', định mức ' + nf(e.fuel_norm, 1) : ''}</span></div>`}</div></section>
       ${nt
         ? `<div class="bar"><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button><span class="note">Thiết bị phụ trợ — không nhập giờ hàng ngày/tuần và không thuộc diện bảo dưỡng định kỳ C1/C2.</span></div>`
-        : `<form class="quick" id="quick"><label>Ngày chốt<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ hiện tại (${f.pm.u})<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === defSt(e.id) ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>Nhiên liệu cấp (lít)<input type="number" step="1" inputmode="decimal" id="qk-f"></label><label>Ghi chú<input id="qk-n"></label><button class="btn y">Lưu giờ</button><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button></form>`}
+        : `<form class="quick" id="quick"><label>Ngày chốt<input type="date" id="qk-date" value="${today()}" max="${today()}"></label><label>Đồng hồ hiện tại (${f.pm.u})<input type="number" step="0.1" inputmode="decimal" id="qk-m" placeholder="Lần trước ${nf(f.cur)}"></label><label>Tình trạng<select id="qk-s">${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === (logs.find(l => l.log_date === today())?.state || defSt(e.id)) ? 'selected' : ''}>${v}</option>`).join('')}</select></label><label>Nhiên liệu cấp (lít)<input type="number" step="1" inputmode="decimal" id="qk-f"></label><label>Ghi chú<input id="qk-n"></label><button class="btn y">Lưu giờ</button><button type="button" class="btn del" data-act="report" data-id="${e.id}">Báo hỏng</button></form>`}
       ${opR.map(r => `<div class="bar card ${RSL[r.status]}"><span>${pill(RSL[r.status], RST[r.status])}</span><span><b>${esc(r.title)}</b> <span class="note">· báo ${fd(r.repair_date)}${r.stop_date ? ' · máy dừng từ ' + fd(r.stop_date) : ''}${r.reported_by ? ' · ' + esc(r.reported_by) : ''}</span></span>${ro() ? '' : `<button type="button" class="btn sm ghost" data-act="edit-rep" data-id="${r.id}">Cập nhật phiếu</button>`}</div>`).join('')}
       <div class="cards">
         ${nt
@@ -1427,7 +1428,7 @@ VIEWS['dieu-chuyen'] = {
     const m = mgr() && !ro(), { his = [] } = V, plan = (S.trp || []).filter(t => inCo(t.equipment_id)), by = {};
     S.eq.forEach(e => (by[e.site || 'Chưa ghi công trường'] ??= []).push(e)); siteList().forEach(x => by[x] ??= []);
     const sites = Object.entries(by).sort((a, b) => b[1].length - a[1].length), done = his.filter(t => t.status === 'xong');
-    const SC = { 'Hoạt động': 'grn', 'Chờ việc': 'mut', 'Đang sửa chữa': 'red', 'Dừng sử dụng': 'mut' };
+    const SC = { 'Hoạt động': 'grn', 'Chờ việc': 'mut', 'Đang sửa chữa': 'red', 'Đang bảo dưỡng': 'amb', 'Dừng sử dụng': 'mut' };
     const inSite = st => (S.trp || []).filter(t => t.to_site === st && inCo(t.equipment_id)).length;
     const route = t => `${esc(t.from_site || '—')} <span class="note">→</span> <b>${esc(t.to_site)}</b>`;
     return `<section class="hero"><h1>Điều chuyển máy giữa các dự án</h1>
@@ -2463,6 +2464,9 @@ async function openEq(id) {
     async v => { const o = { ...v, year: nn(v.year), meter0: nn(v.meter0) || 0, pm0: nn(v.pm0), pm_interval: nn(v.pm_interval) || 250, use_unit: v.use_unit || null, pm_note: v.pm_note || null, fuel_norm: nn(v.fuel_norm), company_id: v.company_id || e.company_id || defCo() }; if ('site' in o) o.site = o.site || null;
       if ('value' in v) Object.assign(o, { value: nn(v.value), buy_date: v.buy_date || null, life_years: nn(v.life_years) || 10, rate_hour: nn(v.rate_hour) });
       if (id) await q(sb.from('tb_equipment').update(o).eq('id', id)); else await q(sb.from('tb_equipment').insert(o));
+      if (id && o.status !== e.status && ST2H[o.status]) { // đổi trạng thái ở đây thì ghi luôn tình trạng hôm nay ở Giờ, nhiên liệu
+        const ex = await q(sb.from('tb_hour_logs').update({ state: ST2H[o.status] }).eq('equipment_id', id).eq('log_date', today()).select('equipment_id')).catch(() => []);
+        if (!ex.length) await q(sb.from('tb_hour_logs').insert({ equipment_id: id, log_date: today(), state: ST2H[o.status], site: o.site ?? e.site ?? null, note: 'Đổi trạng thái máy' })).catch(() => {}); }
       await loadCore(); if (!id || e.code !== o.code) location.hash = 'tb-' + encodeURIComponent(o.code); });
 }
 async function openMaint(eqId, id) {
