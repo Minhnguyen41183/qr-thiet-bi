@@ -543,6 +543,8 @@ const isOil = k => /lít|lit|^l$/i.test(String(k.unit || '').trim()) || /^dầu|
 const kKey = k => k.part_code || k.part_name;
 const unitOf = e => e.pm_unit === 'km' ? 'km' : 'h';
 // chi phí bảo dưỡng chỉ gồm dầu, lọc động cơ, lọc nhiên liệu kỳ C1/C2; dòng đánh dấu cost_sc tính vào sửa chữa (migration 026)
+// dầu, lọc ghi rõ loại không thuộc C1/C2 (thủy lực, lọc gió, hộp số, mỡ, dầu phanh, dầu lạnh…) tính sửa chữa; dầu mỡ, dầu nhớt, lọc ghi chung tính bảo dưỡng
+const SC_OIL = /thủy lực|thuỷ lực|hyspin|AW ?68|AWH|HLP|lọc gió|lọc khí|hộp số|80W|\bmỡ\b|phanh|thắng|lạnh|lốc|lóc|cantex|VS oil|trợ lực/i, isScOil = t => { t = String(t || ''); return SC_OIL.test(t.replace(/dầu mỡ/gi, '')) || !/dầu|nhớt|lọc/i.test(t); };
 const mCostBD = m => m.cost_sc ? 0 : +m.cost || 0, mCostSC = m => m.cost_sc ? +m.cost || 0 : 0;
 // xe theo km: 1.500 km tương đương 250 giờ (6 km = 1 giờ) khi tính giờ chạy, hiệu quả; số đồng hồ và mốc bảo dưỡng vẫn theo km
 const KM_PER_H = 1500 / 250, kmToH = v => Math.round(v / KM_PER_H * 10) / 10;
@@ -2341,7 +2343,7 @@ async function runImport(say) {
     const exPmAmt = new Set(exPm.map(m => { const t = Math.round(+m.cost || 0); return t ? `${m.equipment_id}|${m.done_date}|${t}` : ''; }).filter(Boolean));
     const mv = P.pmMv.filter(x => { const eid = id(x.code); if (!eid) return false; const t = Math.round(x.cost || 0); if (exPmKey.has('SCBD|' + x.key) || (t !== 0 && exPmAmt.has(`${eid}|${x.done_date}|${t}`))) { pmSkipped++; return false; } return true; }), out = [];
     for (const x of mv) { let m = x.eng ? x.meter : 0; if (x.eng && m == null) { const h = await q(sb.from('tb_hour_logs').select('meter').eq('equipment_id', id(x.code)).lte('log_date', x.done_date).gt('meter', 0).order('log_date', { ascending: false }).limit(1)); m = h[0] ? +h[0].meter : 0; }
-      out.push({ equipment_id: id(x.code), done_date: x.done_date, meter: m, level: x.eng && x.cap === 'C2' ? 500 : 250, cap: x.eng && m > 0 ? x.cap : null, items: x.items, cost: Math.round(x.cost), done_by: x.done_by || null, note: x.note, import_key: 'SCBD|' + x.key }); }
+      out.push({ equipment_id: id(x.code), done_date: x.done_date, meter: m, level: x.eng && x.cap === 'C2' ? 500 : 250, cap: x.eng && m > 0 ? x.cap : null, items: x.items, cost: Math.round(x.cost), cost_sc: !(x.eng && m > 0) && isScOil(x.items), done_by: x.done_by || null, note: x.note, import_key: 'SCBD|' + x.key }); }
     for (const c of chunks(out)) await q(sb.from('tb_maintenance').insert(c));
     pmAdded = out.length;
   }
