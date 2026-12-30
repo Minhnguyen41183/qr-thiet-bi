@@ -206,7 +206,9 @@ details summary{cursor:pointer;color:var(--brand);font-size:13.5px;font-weight:6
 .quick{display:flex;flex-wrap:wrap;gap:10px;align-items:end;background:var(--surf);border:1px solid var(--line);border-left:3.5px solid var(--brand);border-radius:var(--r);padding:16px;margin:14px 0;box-shadow:var(--sh)}
 .quick label{display:grid;gap:4px;font-size:12px;font-weight:600;color:var(--mut)}
 .quick .btn.del{background:var(--surf)!important}
-.sheet input{width:8.5em}.sheet input.w{width:12em}.sheet select{width:9em}
+.sheet input{width:6.5em}.sheet input.w{width:9em}.sheet select{width:7.8em}
+/* bảng nhập giờ gọn trong một màn hình: chữ nhỏ hơn, ô hẹp, tiêu đề xuống dòng */
+@media (min-width:701px){.sheet th,.sheet td{padding:8px 6px}.sheet th{white-space:normal;letter-spacing:0}.sheet td{font-size:13.5px}.sheet td:first-child{min-width:10em}.sheet td:last-child{white-space:nowrap}.sheet input,.sheet select{padding-inline:8px}}
 
 /* Ảnh, chứng từ */
 .files{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
