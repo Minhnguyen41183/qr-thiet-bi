@@ -501,7 +501,9 @@ VIEWS.gio = {
         <label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}" placeholder="Mã, tên máy…"></label>
         <button class="btn y" data-act="save-day">Lưu tất cả</button></div>
       ${tbl('stack sheet', ['Thiết bị', 'Dự án', isWk ? 'Lần chốt gần nhất' : 'Lần trước', isWk ? '#Đồng hồ cuối tuần' : '#Đồng hồ hôm nay', isWk ? '#Chạy trong tuần' : '#Giờ chạy', isWk ? '#Tổng dầu tuần (lít)' : '#Nhiên liệu (lít)', 'Tình trạng', 'Ghi chú', ''], L.map(e => { const r = V.rows?.[e.id] || {}, x = D[e.id] || {}, u = unitOf(e); const m = x.m ?? (r.meter ?? ''); const st = x.s ?? (r.state || defSt(e.id)); const inW = isWk && hasInWk(e);
-        return `<tr><td>${eqName(e.id)}${isWk ? `<div>${inW ? pill('ok', 'Đã có trong tuần') : pill('na', 'Chưa nhập tuần')}</div>` : ''}</td><td>${esc(e.site || '')}</td><td>${r.prev_meter != null ? nf(r.prev_meter, 1) + ' ' + u + '<div class="note">' + fd(r.prev_date) + '</div>' : '<span class="note">chưa có</span>'}</td><td class="n"><input type="number" step="0.1" inputmode="decimal" id="m-${e.id}" data-d="${e.id}|m" value="${esc(m)}"></td><td class="n" id="hc-${e.id}">${hc(r.prev_meter, m, r.prev_date, d, u === 'km')}</td><td class="n"><input type="number" step="1" inputmode="decimal" id="fu-${e.id}" data-d="${e.id}|f" value="${esc(x.f ?? r.fuel ?? '')}" style="width:6.5em"></td><td><select id="s-${e.id}" data-d="${e.id}|s">${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><input class="w" id="n-${e.id}" data-d="${e.id}|n" value="${esc(x.n ?? r.note ?? '')}"></td><td>${ro() ? '' : `<button type="button" class="btn sm ghost" data-act="save-one" data-id="${e.id}" title="Lưu riêng máy này">Lưu</button>`}</td></tr>`; }))}
+        // ngày đã nhập thì khóa, bấm Sửa mới nhập lại được
+        const done = r.state != null || r.meter != null, lk = done && !UNL[d + '|' + e.id] ? 'disabled' : '';
+        return `<tr><td>${eqName(e.id)}${isWk ? `<div>${inW ? pill('ok', 'Đã có trong tuần') : pill('na', 'Chưa nhập tuần')}</div>` : done ? `<div>${pill('ok', 'Đã nhập ngày này')}</div>` : ''}</td><td>${esc(e.site || '')}</td><td>${r.prev_meter != null ? nf(r.prev_meter, 1) + ' ' + u + '<div class="note">' + fd(r.prev_date) + '</div>' : '<span class="note">chưa có</span>'}</td><td class="n"><input type="number" step="0.1" inputmode="decimal" id="m-${e.id}" data-d="${e.id}|m" value="${esc(m)}" ${lk}></td><td class="n" id="hc-${e.id}">${hc(r.prev_meter, m, r.prev_date, d, u === 'km')}</td><td class="n"><input type="number" step="1" inputmode="decimal" id="fu-${e.id}" data-d="${e.id}|f" value="${esc(x.f ?? r.fuel ?? '')}" style="width:6.5em" ${lk}></td><td><select id="s-${e.id}" data-d="${e.id}|s" ${lk}>${Object.entries(HST).map(([k, v]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${v}</option>`).join('')}</select></td><td><input class="w" id="n-${e.id}" data-d="${e.id}|n" value="${esc(x.n ?? r.note ?? '')}" ${lk}></td><td>${ro() ? '' : lk ? `<button type="button" class="btn sm ghost" data-act="edit-one" data-id="${e.id}" title="Sửa số đã nhập ngày này">Sửa</button>` : `<button type="button" class="btn sm ghost" data-act="save-one" data-id="${e.id}" title="Lưu riêng máy này">Lưu</button>`}</td></tr>`; }))}
       <div class="bar"><button class="btn y" data-act="save-day">Lưu tất cả</button><span class="note" id="day-msg"></span></div>`;
   }
 };
@@ -2637,6 +2639,7 @@ async function openRep(eqId, id, preset = {}) {
 function confirmBox(text, fn) { modal('Xác nhận', `<p>${esc(text)}</p>`, fn); $('#msave').textContent = 'Đồng ý'; }
 
 // ---------- lưu giờ ----------
+let UNL = {}; // máy đang mở khóa để sửa số đã nhập: khóa theo ngày|máy
 async function saveDay(only) { // only: lưu riêng một máy, các máy khác đang nhập dở vẫn giữ
   const d0 = gioDate(), rows = [], bad = [];
   for (const [id, d] of Object.entries(D).filter(([id]) => !only || id === only)) {
@@ -2648,7 +2651,7 @@ async function saveDay(only) { // only: lưu riêng một máy, các máy khác 
   if (!rows.length) { toast('Chưa có gì thay đổi'); return; }
   await q(sb.from('tb_hour_logs').upsert(rows, { onConflict: 'equipment_id,log_date' }));
   await syncRep(rows).catch(() => {});
-  if (only) delete D[only]; else D = {}; toast(only ? `Đã lưu ${S.byId[only]?.code} (ngày chốt ${fd(d0)})` : `Đã lưu ${rows.length} máy (ngày chốt ${fd(d0)})`); await loadCore(); await render(true);
+  if (only) { delete D[only]; delete UNL[d0 + '|' + only]; } else { D = {}; UNL = {}; } toast(only ? `Đã lưu ${S.byId[only]?.code} (ngày chốt ${fd(d0)})` : `Đã lưu ${rows.length} máy (ngày chốt ${fd(d0)})`); await loadCore(); await render(true);
 }
 
 // liên kết tình trạng ngày với phiếu báo hỏng đang mở: ghi Sửa chữa thì phiếu Hoạt động chuyển Chờ sửa;
@@ -2833,6 +2836,7 @@ document.addEventListener('click', async ev => {
       case 'add-line': RL.push({ qty: 1 }); drawLines(); $(`[data-l="${RL.length - 1}|part_name"]`).focus(); break;
       case 'rm-line': RL.splice(+k, 1); drawLines(); break;
       case 'save-day': b.disabled = true; try { await saveDay(); } finally { b.disabled = false; } break;
+      case 'edit-one': UNL[gioDate() + '|' + id] = true; render(false); setTimeout(() => $('#m-' + id)?.focus(), 50); break;
       case 'save-one': b.disabled = true; try { await saveDay(id); } finally { b.disabled = false; } break;
       case 'preset': F.ef = b.dataset.a; F.et = b.dataset.b; render(true); break;
       case 'print': window.print(); break;
