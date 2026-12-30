@@ -238,7 +238,8 @@ function warns(extra = []) {
   // kiểm tra trước ca
   const ck = {}; (S.ck || []).forEach(c => ck[c.equipment_id] = c);
   for (const e of S.eq) { if (e.status !== 'Hoạt động') continue; const c = ck[e.id];
-    if (c && !c.ok) out.push({ e, lvl: 'red', k: 'Kiểm tra trước ca không đạt', t: `${fd(c.check_date)}${c.checked_by ? ' · ' + c.checked_by : ''}: ${(c.failed || []).join(', ')}`, act: 'report', o: -2e4 });
+    // không đạt: hiện tới khi đã lập phiếu báo hỏng cho máy từ ngày kiểm tra (hoặc lần kiểm tra sau đạt)
+    if (c && !c.ok && !(S.open || []).some(r => r.equipment_id === e.id && r.repair_date >= c.check_date)) out.push({ e, lvl: 'red', k: 'Kiểm tra trước ca có mục không đạt', pl: 'Không đạt', t: `${fd(c.check_date)}${c.checked_by ? ' · ' + c.checked_by : ''} · Mục không đạt: ${(c.failed || []).join('; ')}${c.note ? ' · Ghi chú: ' + c.note : ''}`, act: 'report', bl: 'Lập báo hỏng', o: -2e4 });
     else if (CHK_STRICT(e) && !(c && c.check_date === today())) out.push({ e, lvl: 'info', k: 'Kiểm tra trước ca', t: 'Hôm nay chưa kiểm tra trước ca', pl: 'Cần làm', act: 'check', bl: 'Kiểm tra', o: 1 }); }
   // chứng chỉ thợ vận hành
   const c0 = cfg();
