@@ -539,6 +539,8 @@ const pmDay = () => +cfg().pm_day || 20;
 const defPer = () => perAdd(today().slice(0, 7), +today().slice(8, 10) >= pmDay() ? 1 : 0);
 const planDate = p => perAdd(p, -1) + '-' + pad(pmDay());
 const capTxt = c => c === 'C1' ? 'Thay dầu' : c === 'C2' ? 'Thay dầu + lọc' : '';
+// định mức vật tư: levels 'C2' (chỉ C2), 'C1,C2' (mọi lần), 'KCN' (thay thế khi cần: lọc gió, lọc thủy lực… không tự tính vào nhu cầu kỳ nào)
+const kitAt = (k, cap) => k.levels !== 'KCN' && (isOil(k) || String(k.levels || 'C2').includes(cap));
 const isOil = k => /lít|lit|^l$/i.test(String(k.unit || '').trim()) || /^dầu|^nhớt|^mỡ/i.test(String(k.part_name || ''));
 const kKey = k => k.part_code || k.part_name;
 const unitOf = e => e.pm_unit === 'km' ? 'km' : 'h';
@@ -631,7 +633,7 @@ function reqRows(p, rows) {
   const bySite = {};
   for (const r of sortPlan(rows)) { if (r.e.pm_note) continue; const kit = (V.kitBy?.[r.e.id] || []); if (!kit.length) continue;
     const siteParts = S.stkSite ? S.stkSite.filter(x => nk(x.site) === nk(r.site)) : null;
-    const lines = kit.map(k => { const key = kKey(k), oil = isOil(k), need = (oil || String(k.levels || 'C2').includes(r.cap)) ? +k.qty || 0 : 0;
+    const lines = kit.map(k => { const key = kKey(k), oil = isOil(k), need = k.levels !== 'KCN' && (oil || String(k.levels || 'C2').includes(r.cap)) ? +k.qty || 0 : 0;
       const sv = (V.req || []).find(x => x.period === p && x.equipment_id === r.e.id && x.part_key === key), pv = prevOf(r.e.id, key);
       const hitSite = !oil && sv?.ton == null && siteParts ? matchKitPart(k, siteParts) : null;
       const ton = oil ? null : sv?.ton != null ? +sv.ton : hitSite ? Math.max(0, +hitSite.on_hand || 0) : pv ? Math.max(0, (+pv.ton || 0) + (+pv.xin || 0) - (+pv.need || 0)) : 0;
@@ -648,7 +650,7 @@ function forecast(n = 6) {
       out.push({ e, cap, due, date, late: due <= s.cur_meter, rate: s.rate }); H = due; cap = cap === 'C1' ? 'C2' : 'C1'; } }
   return out;
 }
-const kitNeed = (e, cap) => (V.kitBy?.[e.id] || []).map(k => ({ k, q: (isOil(k) || String(k.levels || 'C2').includes(cap)) ? +k.qty || 0 : 0 })).filter(x => x.q > 0);
+const kitNeed = (e, cap) => (V.kitBy?.[e.id] || []).map(k => ({ k, q: kitAt(k, cap) ? +k.qty || 0 : 0 })).filter(x => x.q > 0);
 // giám sát bảo dưỡng: kế hoạch đã chốt của kỳ p so với thực tế
 function superRows(p) {
   const P = (V.plans || []).filter(x => x.period === p && inCo(x.equipment_id) && S.byId[x.equipment_id]), end = perEnd(p);
@@ -811,12 +813,12 @@ async function vtSave(p) {
 let KL = [];
 function drawKL() {
   const tb = $('#kl tbody'); if (!tb) return;
-  tb.innerHTML = KL.map((l, i) => `<tr><td><input data-kl="${i}|part_name" value="${esc(l.part_name)}" placeholder="VD: Lọc nhớt P550406"></td><td><input data-kl="${i}|part_code" value="${esc(l.part_code)}" style="width:7em"></td><td><input data-kl="${i}|equiv" value="${esc(l.equiv)}" style="width:7em"></td><td><input data-kl="${i}|unit" value="${esc(l.unit)}" style="width:4em"></td><td><input type="number" step="any" min="0" data-kl="${i}|qty" value="${esc(l.qty)}" style="width:5em"></td><td><select data-kl="${i}|levels"><option value="C2" ${l.levels !== 'C1,C2' ? 'selected' : ''}>Chỉ C2</option><option value="C1,C2" ${l.levels === 'C1,C2' ? 'selected' : ''}>C1 và C2</option></select></td><td><button type="button" class="btn sm del" data-act="kl-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
+  tb.innerHTML = KL.map((l, i) => `<tr><td><input data-kl="${i}|part_name" value="${esc(l.part_name)}" placeholder="VD: Lọc nhớt P550406"></td><td><input data-kl="${i}|part_code" value="${esc(l.part_code)}" style="width:7em"></td><td><input data-kl="${i}|equiv" value="${esc(l.equiv)}" style="width:7em"></td><td><input data-kl="${i}|unit" value="${esc(l.unit)}" style="width:4em"></td><td><input type="number" step="any" min="0" data-kl="${i}|qty" value="${esc(l.qty)}" style="width:5em"></td><td><select data-kl="${i}|levels"><option value="C2" ${l.levels !== 'C1,C2' ? 'selected' : ''}>Chỉ C2</option><option value="C1,C2" ${l.levels === 'C1,C2' ? 'selected' : ''}>C1 và C2</option><option value="KCN" ${l.levels === 'KCN' ? 'selected' : ''}>Thay thế khi cần</option></select></td><td><button type="button" class="btn sm del" data-act="kl-rm" data-k="${i}" aria-label="Xóa dòng">×</button></td></tr>`).join('');
 }
 function openKit(eid) {
   const e = S.byId[eid]; KL = (V.kitBy?.[eid] || S.kitsBy?.[eid] || []).map(k => ({ ...k }));
   if (!KL.length) KL = [{ part_name: 'Lọc nhớt', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Lọc nhiên liệu thô', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Lọc nhiên liệu tinh', unit: 'Cái', qty: 1, levels: 'C2' }, { part_name: 'Dầu động cơ 20W50', unit: 'Lít', qty: '', levels: 'C1,C2' }];
-  modal('Vật tư bảo dưỡng · ' + e.code + ' ' + e.name, `<p class="note">Lọc thường chỉ thay ở cấp C2; dầu động cơ thay mọi lần (C1 và C2). Số lượng là số cần cho một lần bảo dưỡng.</p>
+  modal('Vật tư bảo dưỡng · ' + e.code + ' ' + e.name, `<p class="note">Lọc thường chỉ thay ở cấp C2; dầu động cơ thay mọi lần (C1 và C2). Lọc gió, lọc thủy lực, dầu thủy lực chọn "Thay thế khi cần": khi ghi phiếu C1/C2 sẽ hiện ra để tick nếu thay cùng kỳ (tính chi phí bảo dưỡng); thay riêng ngoài kỳ thì ghi phiếu sửa chữa. Số lượng là số cần cho một lần thay.</p>
     <div class="scroll"><table class="lines" id="kl"><thead><tr><th>Tên vật tư</th><th>Mã</th><th>Tương đương</th><th>ĐVT</th><th>SL</th><th>Thay ở</th><th></th></tr></thead><tbody></tbody></table></div>
     <div class="row" style="justify-content:flex-start"><button type="button" class="btn sm ghost" data-act="kl-add">Thêm dòng</button></div>`,
     async () => { const rows = KL.filter(l => String(l.part_name || '').trim()).map((l, i) => ({ equipment_id: eid, part_name: l.part_name.trim(), part_code: (l.part_code || '').trim() || (l.part_name.match(/\b([PR]0?\d{5,6})\b/) || [])[1] || null, equiv: l.equiv || null, unit: l.unit || 'Cái', qty: +l.qty || 0, levels: l.levels || 'C2', sort: i }));
@@ -1173,7 +1175,7 @@ function drawVL() {
 }
 function openMaintVh(e) {
   const f = info(e), kit = S.kitsBy?.[e.id] || [];
-  const fill = () => { const cap = $('#mf-cap').value; VL = [...kit.filter(k => +k.qty > 0 && (isOil(k) || String(k.levels || 'C2').includes(cap))).map(k => ({ fix: 1, part: matchKitPart(k, S.vhParts)?.id || null, name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: +k.qty })), ...VL.filter(l => !l.fix)]; drawVL(); };
+  const fill = () => { const cap = $('#mf-cap').value; VL = [...kit.filter(k => +k.qty > 0 && kitAt(k, cap)).map(k => ({ fix: 1, part: matchKitPart(k, S.vhParts)?.id || null, name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: +k.qty })), ...VL.filter(l => !l.fix)]; drawVL(); };
   VL = [];
   modal('Khai bảo dưỡng · ' + e.code, `<div class="grid2">${fld('done_by', 'Họ tên người khai *', vhName(), 'text', 'required minlength="2" maxlength="80" placeholder="VD: Nguyễn Văn An"')}${fld('done_date', 'Ngày bảo dưỡng', today(), 'date', `required min="${vhMin()}" max="${today()}"`)}${fld('meter', `Số đồng hồ lúc bảo dưỡng (${f.pm.u}) *`, '', 'number', `required min="1" placeholder="Lần trước ${nf(f.cur, 1)}"`)}${sel('cap', 'Cấp bảo dưỡng', [['C1', 'C1 · Thay dầu động cơ'], ['C2', 'C2 · Thay dầu + lọc']], f.pm.cap || 'C1')}</div>
     <h3 style="margin:14px 0 4px">Dầu, lọc đã thay</h3><p class="note">${kit.length ? 'Danh sách theo định mức của máy. Sửa số lượng cho đúng thực tế, xóa dòng nào không thay.' : 'Máy này chưa có định mức. Ghi tay từng loại dầu, lọc đã thay.'}</p>
@@ -1204,13 +1206,14 @@ function drawML() {
   const bySite = ML_STKS !== null && !!ML_SITE;
   const th = $('#ml-th-stock'); if (th) th.textContent = bySite ? `Tồn tại ${ML_SITE}` : 'Tồn kho toàn Cty';
   tb.innerHTML = ML.map((l, i) => {
-    if (l.free || (!l.part && !MLP.length)) return `<tr><td><input data-ml="${i}|name" value="${esc(l.name || '')}" placeholder="Tên vật tư" ${ro ? 'disabled' : ''} style="min-width:14em">${l.code ? `<div class="note">${esc(l.code)}</div>` : ''}</td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty ?? '')}" ${ro ? 'disabled' : ''} style="width:6em"> <input data-ml="${i}|unit" value="${esc(l.unit || '')}" placeholder="ĐVT" ${ro ? 'disabled' : ''} style="width:4.5em"></td><td class="n"><span class="note">Chưa có trong kho</span></td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
+    const op = l.opt ? `<label class="chk"><input type="checkbox" data-mlopt="${i}" ${+l.qty > 0 ? 'checked' : ''} ${ro ? 'disabled' : ''}> Thay cùng kỳ <span class="note">(thay thế khi cần)</span></label>` : '';
+    if (l.free || (!l.part && !MLP.length)) return `<tr><td>${op}<input data-ml="${i}|name" value="${esc(l.name || '')}" placeholder="Tên vật tư" ${ro ? 'disabled' : ''} style="min-width:14em">${l.code ? `<div class="note">${esc(l.code)}</div>` : ''}</td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty ?? '')}" ${ro ? 'disabled' : ''} style="width:6em"> <input data-ml="${i}|unit" value="${esc(l.unit || '')}" placeholder="ĐVT" ${ro ? 'disabled' : ''} style="width:4.5em"></td><td class="n"><span class="note">Chưa có trong kho</span></td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
     const p = MLP.find(x => x.id === l.part);
     const sQty = p && bySite ? siteOnHand(p.id, ML_SITE, ML_STKS) : null;
     const avail = p ? (bySite ? sQty : +p.on_hand) : 0;
     const need = (+l.qty || 0) - (l.had || 0);
     const short = p && need > avail;
-    return `<tr><td><select data-ml="${i}|part" ${ro ? 'disabled' : ''}><option value="">Chọn vật tư…</option>${MLP.map(x => { const sq = bySite ? siteOnHand(x.id, ML_SITE, ML_STKS) : +x.on_hand; return `<option value="${x.id}" ${x.id === l.part ? 'selected' : ''}>${esc((x.code ? x.code + ' · ' : '') + x.name)} (tồn ${nf(sq, 1)} ${esc(x.unit)})</option>`; }).join('')}</select></td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty)}" ${ro ? 'disabled' : ''} style="width:7em"></td><td class="n">${p ? `<span class="${short ? 'tred' : ''}"><b>${nf(avail, 1)}</b> ${esc(p.unit)}</span>${short ? '<div class="note tred">Thiếu kho dự án</div>' : bySite && +p.on_hand !== avail ? `<div class="note">Tổng Cty: ${nf(p.on_hand, 1)}</div>` : ''}` : ''}</td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
+    return `<tr><td>${op}<select data-ml="${i}|part" ${ro ? 'disabled' : ''}><option value="">Chọn vật tư…</option>${MLP.map(x => { const sq = bySite ? siteOnHand(x.id, ML_SITE, ML_STKS) : +x.on_hand; return `<option value="${x.id}" ${x.id === l.part ? 'selected' : ''}>${esc((x.code ? x.code + ' · ' : '') + x.name)} (tồn ${nf(sq, 1)} ${esc(x.unit)})</option>`; }).join('')}</select></td><td><input type="number" step="any" min="0" data-ml="${i}|qty" value="${esc(l.qty)}" ${ro ? 'disabled' : ''} style="width:7em"></td><td class="n">${p ? `<span class="${short ? 'tred' : ''}"><b>${nf(avail, 1)}</b> ${esc(p.unit)}</span>${short ? '<div class="note tred">Thiếu kho dự án</div>' : bySite && +p.on_hand !== avail ? `<div class="note">Tổng Cty: ${nf(p.on_hand, 1)}</div>` : ''}` : ''}</td><td>${ro ? '' : `<button type="button" class="btn sm del" data-act="ml-rm" data-k="${i}" aria-label="Xóa dòng">×</button>`}</td></tr>`;
   }).join('');
   const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)), n = ML.filter(l => l.part || String(l.name || '').trim()).length;
   const src = ML.some(l => l.kit) ? ', tự điền theo định mức C1/C2' : ML.some(l => l.sug) ? ', gợi ý theo lần BD trước' : '';
@@ -2499,10 +2502,12 @@ async function openMaint(eqId, id) {
     if (reload) hist = await q(sb.from('tb_maintenance').select('id,meter,level,cap,done_tasks,parts').eq('equipment_id', eid).order('meter', { ascending: false }).limit(200));
     const missEl = $('#ml-miss');
     if (!id && !ML.some(l => l.touched && !l.extra)) {
-      const kit = (S.kitsBy?.[eid] || []).filter(k => +k.qty > 0 && (isOil(k) || String(k.levels || 'C2').includes(cap)));
+      const kit = (S.kitsBy?.[eid] || []).filter(k => +k.qty > 0 && kitAt(k, cap));
       const ex = ML.filter(l => l.extra); ML = [];
       if (kit.length) {
         for (const k of kit) { const p = matchKitPart(k, MLP); ML.push(p ? { part: p.id, qty: +k.qty, kit: 1 } : { name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: +k.qty, kit: 1, free: 1 }); }
+        // vật tư "thay thế khi cần": hiện ra để tick nếu thay cùng kỳ C1/C2
+        for (const k of (S.kitsBy?.[eid] || []).filter(k => k.levels === 'KCN' && +k.qty > 0)) { const p = matchKitPart(k, MLP); ML.push(p ? { part: p.id, qty: 0, kq: +k.qty, opt: 1, kit: 1 } : { name: k.part_name, code: k.part_code || '', unit: k.unit || '', qty: 0, kq: +k.qty, opt: 1, kit: 1, free: 1 }); }
       } else {
         const prev = hist.find(h => (h.cap || (+h.level >= 500 ? 'C2' : 'C1')) === cap);
         if (prev) ML = [...(await q(sb.from('tb_stock_moves').select('part_id,qty').eq('maint_id', prev.id)).catch(() => [])).map(x => ({ part: x.part_id, qty: -x.qty, sug: 1 })), ...(prev.parts || []).map(x => ({ name: x.name, code: x.code || '', unit: x.unit || '', qty: x.qty, sug: 1, free: 1 }))];
@@ -2647,6 +2652,7 @@ document.addEventListener('input', ev => {
     $('#dl-sum') && ($('#dl-sum').textContent = `${DL.length} dòng` + (mgr() && $('[data-d2$="|price"]') ? ` · tổng ${vnd(sum(DL, l => (+l.qty || 0) * (+l.price || 0)))}` : '')); }
   if (t.dataset.sm) { const [i, k] = t.dataset.sm.split('|'); SM[i][k] = t.value; if (k === 'name' && !SM[i].unitSet) { const g = guessCat(t.value); SM[i].cat = g.cat; } const st = $('#sm-st-' + i); if (st) st.innerHTML = smStat(SM[i]); }
   if (t.dataset.vl) { const [i, k] = t.dataset.vl.split('|'); VL[i][k] = t.value; return; }
+  if (t.dataset.mlopt != null) { const l = ML[+t.dataset.mlopt]; if (l) { l.qty = t.checked ? l.kq || 1 : 0; drawML(); } }
   if (t.dataset.ml) { const [i, k] = t.dataset.ml.split('|'); ML[i][k] = t.value; ML[i].touched = 1; if (k === 'part') drawML(); else { const val = sum(ML, l => (+l.qty || 0) * (+MLP.find(x => x.id === l.part)?.unit_price || 0)); $('#ml-sum').textContent = `(${ML.filter(l => l.part || String(l.name || '').trim()).length} loại${mgr() && val ? ', ' + vnd(val) : ''})`; } }
   if (t.dataset.kl) { const [i, k] = t.dataset.kl.split('|'); KL[i][k] = t.value; }
   if (t.dataset.l) { const [i, k] = t.dataset.l.split('|'); RL[i][k] = t.value; const el = $('#lt-' + i); if (el) el.textContent = vnd((+RL[i].qty || 0) * (+RL[i].unit_price || 0)); lineTotal(); }
