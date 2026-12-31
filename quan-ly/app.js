@@ -32,6 +32,11 @@ const lunarYmd = (d, m, y) => { const r = lunar2solar(d, m, y); return r ? `${r[
 function autoHol(y) {
   const T = lunarYmd(1, 1, y), G = lunarYmd(10, 3, y), o = [[`${y}-01-01`, `${y}-01-01`, 'Tết Dương lịch'], [addD(T, -2), addD(T, 4), 'Tết Nguyên đán'], [G, G, 'Giỗ Tổ Hùng Vương'], [`${y}-04-30`, `${y}-05-01`, '30/4 – 1/5'], [`${y}-09-02`, `${y}-09-03`, 'Quốc khánh']];
   if (y >= 2027) o.push([`${y}-07-27`, `${y}-07-27`, 'Ngày Thương binh liệt sĩ'], [`${y}-11-24`, `${y}-11-24`, 'Ngày Văn hóa Việt Nam']);
+  // nghỉ bù (BLLĐ 2019, Đ.111 k.3): ngày lễ trùng Chủ nhật thì nghỉ bù ngày làm việc kế tiếp, không trùng Chủ nhật, ngày lễ khác. Tết đã gồm 7 ngày liền nên không bù thêm
+  const on = new Set(), sun = s => pd(s).getDay() === 0;
+  for (const [a, b] of o) for (let x = a; x <= b; x = addD(x, 1)) on.add(x);
+  for (const [a, b, name] of o.filter(h => h[2] !== 'Tết Nguyên đán')) for (let x = a; x <= b; x = addD(x, 1)) if (sun(x)) {
+    let z = addD(b, 1); while (sun(z) || on.has(z)) z = addD(z, 1); on.add(z); o.push([z, z, 'Nghỉ bù ' + name]); }
   return o.map(([from, to, name]) => ({ from, to, name, auto: true })).sort((a, b) => a.from.localeCompare(b.from));
 }
 let HOL_C = null, HOL_K = '';
