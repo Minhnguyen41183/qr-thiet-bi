@@ -1794,7 +1794,10 @@ VIEWS['tem-qr'] = {
 
 // ---------- Excel ----------
 const XS = {
+  DuAn: [['code', 'Tên dự án, công trường'], ['note', 'Ghi chú']],
   ThietBi: [['code', 'Mã TB'], ['name', 'Tên thiết bị'], ['grp', 'Nhóm'], ['brand', 'Hãng'], ['model', 'Model'], ['serial', 'Số serial'], ['year', 'Năm SX'], ['site', 'Dự án, công trường'], ['operator', 'Người vận hành'], ['status', 'Trạng thái'], ['meter0', 'Giờ đồng hồ hiện tại'], ['pm0', 'Giờ BD gần nhất'], ['pm_interval', 'Chu kỳ BD (giờ)'], ['need_kd', 'Cần kiểm định (C/K)'], ['need_bh', 'Cần bảo hiểm (C/K)'], ['fuel_norm', 'Định mức nhiên liệu (lít/giờ)'], ['value', 'Nguyên giá (đ)'], ['buy_date', 'Ngày đưa vào sử dụng'], ['life_years', 'Thời gian khấu hao (năm)'], ['rate_hour', 'Đơn giá giờ máy nội bộ (đ/giờ)'], ['note', 'Ghi chú']],
+  VatTuBD: [['code', 'Mã vật tư'], ['part_name', 'Tên vật tư'], ['equiv', 'Mã tương đương'], ['unit', 'ĐVT'], ['category', 'Loại hàng'], ['levels', 'Thay ở'], ['unit_price', 'Đơn giá'], ['note', 'Ghi chú']],
+  DinhMucBD: [['code', 'Áp dụng cho (Model hoặc Mã TB)'], ['n_eq', 'Số máy áp dụng'], ['part_code', 'Mã vật tư'], ['part_name', 'Tên vật tư'], ['equiv', 'Mã tương đương'], ['unit', 'ĐVT'], ['qty', 'Số lượng một lần thay'], ['levels', 'Thay ở']],
   GioHoatDong: [['code', 'Mã TB'], ['log_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['state', 'Tình trạng (L/C/H/B)'], ['fuel', 'Nhiên liệu (lít)'], ['note', 'Ghi chú']],
   BaoDuong: [['code', 'Mã TB'], ['done_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['level', 'Cấp BD (C1/C2)'], ['items', 'Nội dung'], ['cost', 'Chi phí'], ['done_by', 'Người thực hiện']],
   KiemDinh_BaoHiem: [['code', 'Mã TB'], ['kind', 'Loại (KD/BH)'], ['number', 'Số giấy'], ['issuer', 'Đơn vị cấp'], ['issue_date', 'Ngày cấp'], ['expiry_date', 'Ngày hết hạn'], ['cost', 'Chi phí']],
@@ -1804,33 +1807,62 @@ const XS = {
 // giữ tương thích ngược khi upload file mẫu cũ có sheet SuaChua
 const XS_SC_OLD = [['code', 'Mã TB'], ['repair_date', 'Ngày'], ['meter', 'Đồng hồ giờ'], ['title', 'Nội dung sửa chữa'], ['part_name', 'Phụ tùng, vật tư'], ['part_code', 'Mã phụ tùng'], ['qty', 'Số lượng'], ['unit', 'ĐVT'], ['unit_price', 'Đơn giá'], ['labor_cost', 'Nhân công'], ['workshop', 'Đơn vị sửa'], ['site', 'Công trường, dự án'], ['down_days', 'Số ngày dừng máy'], ['note', 'Ghi chú']];
 const EX = {
+  DuAn: [['VD Gói thầu 3', 'Dòng ví dụ, web tự bỏ qua']],
+  VatTuBD: [
+    ['VD-LN01', 'Lọc nhớt động cơ', 'VD-LN01B', 'cái', 'Phụ tùng', 'C2', 420000, 'Dòng ví dụ, web tự bỏ qua'],
+    ['VD-NL01', 'Lọc nhiên liệu tinh', '', 'cái', 'Phụ tùng', 'C2', 380000, 'Dòng ví dụ, web tự bỏ qua'],
+    ['VD-LG01', 'Lọc gió ngoài', '', 'cái', 'Phụ tùng', 'Khi cần', 650000, 'Dòng ví dụ, web tự bỏ qua'],
+  ],
+  DinhMucBD: [
+    ['VD-PC200-8', 1, 'DAU-DC-15W40', 'Dầu động cơ 15W40', '', 'lít', 24, 'C1 và C2'],
+    ['VD-PC200-8', 1, 'VD-LN01', 'Lọc nhớt động cơ', 'VD-LN01B', 'cái', 1, 'C2'],
+    ['VD-PC200-8', 1, 'VD-NL01', 'Lọc nhiên liệu tinh', '', 'cái', 1, 'C2'],
+    ['VD-CX01', 1, 'VD-LG01', 'Lọc gió ngoài', '', 'cái', 1, 'Khi cần'],
+  ],
   ThietBi: [
-    ['DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Máy đào bánh xích', 'Komatsu', 'PC200-8', 'K12345', 2018, 'Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, 'Dòng ví dụ — xóa trước khi nhập'],
-    ['CX-01', 'Cẩu bánh xích Kobelco 7055', 'Cẩu bánh xích', 'Kobelco', '7055', 'JC05-1234', 2019, 'Gói thầu 3', 'Trần Văn B', 'Hoạt động', 8400, 8250, 250, 'C', 'C', 14, 5800000000, '20/06/2019', 12, 1450000, 'Dòng ví dụ — xóa trước khi nhập'],
+    ['VD-DX01', 'Máy đào bánh xích Komatsu PC200-8', 'Máy đào bánh xích', 'Komatsu', 'VD-PC200-8', 'K12345', 2018, 'VD Gói thầu 3', 'Nguyễn Văn A', 'Hoạt động', 12500, 12250, 250, 'K', 'C', 18, 3200000000, '15/03/2018', 10, 950000, 'Dòng ví dụ, web tự bỏ qua'],
+    ['VD-CX01', 'Cẩu bánh xích Kobelco 7055', 'Cẩu bánh xích', 'Kobelco', 'VD-7055', 'JC05-1234', 2019, 'VD Gói thầu 3', 'Trần Văn B', 'Hoạt động', 8400, 8250, 250, 'C', 'C', 14, 5800000000, '20/06/2019', 12, 1450000, 'Dòng ví dụ, web tự bỏ qua'],
   ],
   GioHoatDong: [
-    ['DX-01', '23/12/2026', 12548, 'L', 210, 'Chốt cuối Tuần 3 (BM04a)'],
-    ['CX-01', '23/12/2026', 8436, 'L', 145, 'Chốt cuối Tuần 3 (BM04a)'],
+    ['VD-DX01', '23/12/2026', 12548, 'L', 210, 'Chốt cuối Tuần 3 (BM04a)'],
+    ['VD-CX01', '23/12/2026', 8436, 'L', 145, 'Chốt cuối Tuần 3 (BM04a)'],
   ],
   BaoDuong: [
-    ['DX-01', '15/12/2026', 12250, 'C1', 'Thay dầu động cơ 15W40', 2200000, 'Tổ sửa chữa'],
-    ['CX-01', '18/12/2026', 8250, 'C2', 'Thay dầu động cơ + bộ lọc dầu, lọc nhiên liệu', 4850000, 'Tổ sửa chữa'],
+    ['VD-DX01', '15/12/2026', 12250, 'C1', 'Thay dầu động cơ', 2200000, 'Tổ sửa chữa'],
+    ['VD-CX01', '18/12/2026', 8250, 'C2', 'Thay dầu động cơ + lọc nhớt, lọc nhiên liệu', 4850000, 'Tổ sửa chữa'],
   ],
   KiemDinh_BaoHiem: [
-    ['CX-01', 'KD', 'KD-2026-018', 'Trung tâm Kiểm định II', '10/01/2026', '10/01/2027', 4500000],
-    ['DX-01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000],
+    ['VD-CX01', 'KD', 'KD-2026-018', 'Trung tâm Kiểm định II', '10/01/2026', '10/01/2027', 4500000],
+    ['VD-DX01', 'BH', 'BH-2026-001', 'Bảo hiểm PVI', '01/03/2026', '28/02/2027', 12000000],
   ],
   Chi_tiet_sc: [
-    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Bơm thủy lực chính', 'Cái', 1, 85000000, 85000000, 6800000, 91800000, 'TT', 'NCC Minh Khang', 'Gói thầu 3', '15/11/2026'],
-    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Gioăng phớt bơm', 'Bộ', 1, 2400000, 2400000, '', 2400000, 'Hoàn ứng', 'Cty Quốc Chỉnh', 'Gói thầu 3', '15/11/2026'],
-    ['10/11/2026', 11, 2026, 'DX-01', 'Máy đào bánh xích Komatsu PC200-8', 'Dầu thủy lực HO46', 'Lít', 200, 65000, 13000000, 1040000, 14040000, 'TT', 'Cty Cao Hoàng Phát', 'Gói thầu 3', '15/11/2026'],
+    ['10/11/2026', 11, 2026, 'VD-DX01', 'Máy đào bánh xích Komatsu PC200-8', 'Bơm thủy lực chính', 'Cái', 1, 85000000, 85000000, 6800000, 91800000, 'TT', 'NCC Minh Khang', 'VD Gói thầu 3', '15/11/2026'],
+    ['10/11/2026', 11, 2026, 'VD-DX01', 'Máy đào bánh xích Komatsu PC200-8', 'Gioăng phớt bơm', 'Bộ', 1, 2400000, 2400000, '', 2400000, 'Hoàn ứng', 'Cty Quốc Chỉnh', 'VD Gói thầu 3', '15/11/2026'],
+    ['10/11/2026', 11, 2026, 'VD-DX01', 'Máy đào bánh xích Komatsu PC200-8', 'Dầu thủy lực HO46', 'Lít', 200, 65000, 13000000, 1040000, 14040000, 'TT', 'Cty Cao Hoàng Phát', 'VD Gói thầu 3', '15/11/2026'],
   ],
   NhapXuatKho: [
-    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 209, 62000, '', 'Nhập tồn kho dự án Gói thầu 3'],
-    ['PN-001', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'Gói thầu 3', 'LF-9009', 'Lọc nhớt động cơ', 'Phụ tùng', 'cái', 10, 420000, '', ''],
-    ['PX-001', '15/12/2026', 'X', 'Nguyễn Văn A', 'Gói thầu 3', 'DO-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 24, '', 'DX-01', 'Xuất thay dầu BD C1'],
+    ['VD-PN01', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'VD Gói thầu 3', 'DAU-DC-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 209, 62000, '', 'Nhập tồn kho dự án VD Gói thầu 3'],
+    ['VD-PN01', '05/12/2026', 'N', 'Cty Dầu nhớt ABC', 'VD Gói thầu 3', 'VD-LN01', 'Lọc nhớt động cơ', 'Phụ tùng', 'cái', 10, 420000, '', ''],
+    ['VD-PX01', '15/12/2026', 'X', 'Nguyễn Văn A', 'VD Gói thầu 3', 'DAU-DC-15W40', 'Dầu động cơ 15W40', 'Dầu mỡ', 'lít', 24, '', 'VD-DX01', 'Xuất thay dầu BD C1'],
   ],
 };
+// mã của các dòng ví dụ trong file mẫu: đọc file thì tự bỏ qua, người dùng không phải xóa
+const EX_CODE = new Set(Object.entries(EX).flatMap(([n, rows]) => rows.map(r => norm(r[XS[n].findIndex(([k]) => k === 'code')]))));
+// danh mục dầu mỡ thông dụng điền sẵn trong sheet VatTuBD; lọc chỉ điền sẵn tên loại vì mã lọc khác nhau theo từng model máy
+const STD_OIL = [
+  ['DAU-DC-15W40', 'Dầu động cơ 15W40', 'lít', 'Dầu mỡ', 'C1 và C2'], ['DAU-DC-20W50', 'Dầu động cơ 20W50', 'lít', 'Dầu mỡ', 'C1 và C2'],
+  ['DAU-TL-46', 'Dầu thủy lực 46', 'lít', 'Dầu mỡ', 'Khi cần'], ['DAU-TL-68', 'Dầu thủy lực 68', 'lít', 'Dầu mỡ', 'Khi cần'],
+  ['DAU-HS-80W90', 'Dầu cầu, hộp số 80W90', 'lít', 'Dầu mỡ', 'Khi cần'], ['DAU-HS-ATF', 'Dầu hộp số tự động ATF', 'lít', 'Dầu mỡ', 'Khi cần'],
+  ['DAU-PHANH-DOT4', 'Dầu phanh DOT 4', 'lít', 'Dầu mỡ', 'Khi cần'], ['MO-EP2', 'Mỡ bôi trơn EP2', 'kg', 'Dầu mỡ', 'Khi cần'],
+  ['NUOC-LM', 'Nước làm mát động cơ', 'lít', 'Vật tư tiêu hao', 'Khi cần'],
+];
+const STD_LOC = [['Lọc nhớt động cơ', 'C2'], ['Lọc nhiên liệu thô', 'C2'], ['Lọc nhiên liệu tinh', 'C2'], ['Lọc tách nước', 'C2'], ['Lọc gió ngoài', 'Khi cần'], ['Lọc gió trong', 'Khi cần'], ['Lọc thủy lực hồi', 'Khi cần'], ['Lọc thủy lực hút', 'Khi cần'], ['Lọc dầu điều khiển', 'Khi cần'], ['Lọc thông hơi thùng dầu thủy lực', 'Khi cần']];
+// cột "Thay ở" trong Excel <-> levels trong tb_pm_kits; để trống thì đoán theo tên vật tư
+const LV_TXT = { 'C1,C2': 'C1 và C2', KCN: 'Khi cần' }, lvTxt = l => LV_TXT[l] || 'C2';
+function lvOf(v, name) {
+  const x = norm(v); if (/can|kcn/.test(x)) return 'KCN'; if (x.includes('c1')) return 'C1,C2'; if (x.includes('c2')) return 'C2';
+  return isEngOil(name) ? 'C1,C2' : /lọc.*(nhớt|nhiên liệu|tách nước|động cơ)/i.test(name) ? 'C2' : 'KCN';
+}
 async function xlsxLib() { if (window.XLSX) return; await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'vendor/xlsx-0.18.5.mini.min.js'; s.onload = ok; s.onerror = () => no(new Error('Không tải được thư viện Excel')); document.head.append(s); }); }
 function xdate(v) {
   if (v == null || v === '') return '';
@@ -1860,6 +1892,7 @@ function readSheet(wb, name, colsOverride) {
     for (const [k, j] of map) o[k] = j >= 0 ? (r[j] ?? '') : '';
     const c0 = String(o.code ?? '').trim(), f0 = String(r[0] ?? '').trim();
     if (!c0 || /^\(?\s*bắt buộc\b/i.test(c0) || /^\(?\s*bắt buộc\b/i.test(f0)) continue; // tự bỏ qua dòng trống và dòng hướng dẫn định dạng
+    if (EX_CODE.has(norm(c0))) continue;
     out.push(o);
   }
   return out;
@@ -1868,6 +1901,16 @@ async function saveFile(name, wb) { await xlsxLib(); XLSX.writeFile(wb, name); }
 async function template() {
   toast('Đang tạo file mẫu chuẩn FECON…');
   await exjLib();
+  // điền sẵn những gì web đã có, để các sheet khác chọn được ngay; máy chỉ điền mã, tên, model nên upload lại không đổi dự án hay trạng thái máy
+  const parts = (await q(sb.from('tb_parts').select('code,name,unit,category,unit_price,company_id').order('name')).catch(() => [])).filter(x => x.code && coOk(x.company_id));
+  const hasP = new Set(parts.flatMap(x => [norm(x.code), norm(x.name)]));
+  const PRE = {
+    DuAn: (S.pj || []).filter(x => x.active).map(x => [x.name, x.note]),
+    ThietBi: S.eq.filter(e => !e.is_sample).map(e => [e.code, e.name, null, null, e.model]),
+    VatTuBD: [...parts.map(x => [x.code, x.name, null, x.unit, x.category.split(',')[0], isPmPart(x.name) ? lvTxt(lvOf('', x.name)) : null, +x.unit_price || null]),
+      ...STD_OIL.filter(([c, n]) => !hasP.has(norm(c)) && !hasP.has(norm(n))).map(([c, n, u, cat, lv]) => [c, n, null, u, cat, lv]),
+      ...STD_LOC.map(([n, lv]) => [null, n, null, 'cái', 'Phụ tùng', lv, null, 'Điền mã lọc của máy; máy khác mã thì thêm dòng'])],
+  };
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Công ty CP Xây dựng Hạ tầng FECON · QLTB';
   wb.created = new Date();
@@ -1936,9 +1979,9 @@ async function template() {
   tblHead(['Bước', 'Thao tác thực hiện', 'Chi tiết cần lưu ý', '', '']);
   g.mergeCells(r - 1, 3, r - 1, 5);
   [
-    ['Bước 1', 'Chuẩn hóa Danh mục dự án trước', 'Vào Thiết bị → Danh mục dự án trên web để khai báo đúng tên tất cả dự án đang chạy. Khi upload Excel, hệ thống sẽ chặn nếu gặp tên dự án lạ để tránh trùng/lệch tên dự án.'],
+    ['Bước 1', 'Điền theo thứ tự sheet', 'DuAn → ThietBi → VatTuBD → DinhMucBD, sau đó mới đến các sheet còn lại. Tên dự án chỉ gõ ở sheet DuAn (web tự thêm dự án mới), các sheet khác chọn từ danh sách. Tên dự án không có trong DuAn hoặc trên web sẽ bị chặn.'],
     ['Bước 2', 'Giữ nguyên cấu trúc file mẫu', 'KHÔNG đổi tên sheet, KHÔNG xóa hoặc đổi tên cột ở dòng tiêu đề (dòng 3). Dòng hướng dẫn định dạng màu xanh nhạt (dòng 4) hệ thống tự động bỏ qua khi đọc file.'],
-    ['Bước 3', 'Xóa dòng ví dụ màu vàng & nhập liệu', 'Xóa các dòng ví dụ nền vàng kem (từ dòng 5) rồi nhập hoặc dán (Paste Values) dữ liệu thật. Riêng chi phí sửa chữa, có thể upload TRỰC TIẾP file "TH_Chi_Phí_Sửa_Chữa_2026_TH.xlsx" của công ty (có sheet Chi_tiet_sc) mà không cần chỉnh sửa cột!'],
+    ['Bước 3', 'Nhập liệu bên dưới dòng ví dụ', 'Các dòng ví dụ nền vàng kem (mã bắt đầu bằng VD) web tự bỏ qua, không cần xóa. Nhập hoặc dán (Paste Values) dữ liệu thật từ dòng trống đầu tiên. Riêng chi phí sửa chữa, có thể upload TRỰC TIẾP file "TH_Chi_Phí_Sửa_Chữa_2026_TH.xlsx" của công ty (có sheet Chi_tiet_sc) mà không cần chỉnh sửa cột!'],
     ['Bước 4', 'Kiểm tra bản xem trước trên Web', 'Vào Quản trị → Nhập, xuất Excel → chọn file Excel. Hệ thống tự phân tích và hiển thị rõ số dòng mới, số phiếu sửa chữa đã có (tự bỏ qua) và cảnh báo lỗi (nếu có).'],
     ['Bước 5', 'Xác nhận nhập vào hệ thống', 'Sau khi kiểm tra không còn dòng lỗi, bấm nút "Nhập dữ liệu mới vào hệ thống" và chờ thông báo hoàn tất.'],
   ].forEach(([b, t, d], idx) => {
@@ -1948,6 +1991,17 @@ async function template() {
   });
 
   r++;
+  secBar('ĐIỀN MỘT LẦN: THÔNG TIN NÀO ĐIỀN Ở ĐÂU');
+  tblHead(['Thông tin', 'Chỉ điền ở sheet', 'Các sheet tự lấy hoặc chọn', 'Cách lấy', 'Ghi chú']);
+  [
+    ['Tên dự án', 'DuAn', 'ThietBi, Chi_tiet_sc, NhapXuatKho', 'Chọn từ danh sách', 'Chi_tiet_sc tự lấy dự án của máy; nếu lúc sửa máy ở dự án khác thì gõ đè lên.'],
+    ['Mã, tên, model máy', 'ThietBi', 'Tất cả sheet còn lại', 'Chọn Mã TB; tên máy tự hiện', 'DinhMucBD chọn Model, các máy cùng model dùng chung một định mức.'],
+    ['Tên, ĐVT, đơn giá lọc dầu', 'VatTuBD', 'DinhMucBD, NhapXuatKho', 'Chọn Mã vật tư, các cột khác tự hiện', 'Giá thực tế của phiếu khác giá danh mục thì gõ đè lên.'],
+    ['Giờ đồng hồ hiện tại', 'GioHoatDong', 'ThietBi: để trống', 'Web lấy theo số mới nhất', 'Chỉ điền ở ThietBi khi máy chưa có dòng nào ở GioHoatDong.'],
+    ['Giờ BD gần nhất', 'BaoDuong', 'ThietBi: để trống', 'Web lấy theo lần bảo dưỡng mới nhất', 'Chỉ điền ở ThietBi khi máy chưa có dòng nào ở BaoDuong.'],
+  ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 32));
+
+  r++;
   secBar('II. QUY TẮC ĐỊNH DẠNG DỮ LIỆU CHUNG');
   tblHead(['Hạng mục', 'Quy cách chuẩn', 'Ví dụ đúng', 'Tránh nhập sai', 'Ghi chú áp dụng']);
   [
@@ -1955,15 +2009,18 @@ async function template() {
     ['Số tiền (VNĐ)', 'Chỉ nhập số nguyên (chưa VAT)', '85000000', '85.000.000 đ hoặc 85tr', 'Excel tự hiển thị dấu phân cách nghìn; cho phép số âm cho dòng trừ bình cũ/trả hàng.'],
     ['Giờ máy / KL', 'Nhập số thập phân bình thường', '12500 hoặc 24.5', '12.500 h hoặc 24 lít', 'Không gõ đơn vị vào ô số (đơn vị đã tách sang cột Đơn vị / ĐVT).'],
     ['Mã thiết bị (Mã TB)', 'Khớp chính xác với danh mục', '110480 hoặc DX-01', '110 480 (dư dấu cách)', 'Các sheet phụ bắt buộc dùng đúng Mã TB đã có ở sheet ThietBi hoặc trên web.'],
-    ['Tên dự án / công trường', 'Khớp Danh mục dự án trên web', 'Phú Mỹ 3, Danh Thắng 2', 'Phu My 3 / DT2', 'Nhất quán để tổng hợp chi phí & xuất kho vật tư bảo dưỡng theo đúng dự án.'],
+    ['Tên dự án / công trường', 'Khớp sheet DuAn hoặc trên web', 'Phú Mỹ 3, Danh Thắng 2', 'Phu My 3 / DT2', 'Nhất quán để tổng hợp chi phí & xuất kho vật tư bảo dưỡng theo đúng dự án.'],
     ['Thiết bị phụ trợ', 'Vẫn nhập ở ThietBi để quản lý TS', 'Máy hàn, bơm vữa, trạm trộn, máy phát nhỏ', '—', 'Hệ thống tự loại khỏi bảng nhập giờ & bảo dưỡng C1/C2, vẫn theo dõi sửa chữa & KĐ/BH.'],
   ].forEach((row, idx) => tblRow(row, idx % 2 ? 'FFF8FAFC' : null, 32));
 
   r++;
-  secBar('III. CHI TIẾT 6 SHEET DỮ LIỆU & QUY TẮC CHỐNG TRÙNG KHI UPLOAD LẠI');
+  secBar('III. CHI TIẾT 9 SHEET DỮ LIỆU & QUY TẮC CHỐNG TRÙNG KHI UPLOAD LẠI');
   tblHead(['Tên sheet', 'Mục đích sử dụng', 'Cột bắt buộc phải có', 'Khi upload lại cùng dữ liệu', 'Lưu ý quan trọng khi điền']);
   [
-    ['ThietBi', 'Danh mục tài sản máy móc', 'Mã TB, Tên thiết bị', 'Cập nhật thông tin theo Mã TB (không tạo trùng)', 'Nhập Giờ đồng hồ hiện tại, Giờ BD gần nhất lúc khởi tạo. Nhập Nguyên giá để cảnh báo máy sửa chữa vượt 30%.'],
+    ['DuAn', 'Danh mục dự án, công trường', 'Tên dự án', 'Chỉ thêm dự án chưa có trên web', 'Đã điền sẵn các dự án đang có trên web.'],
+    ['VatTuBD', 'Danh mục lọc, dầu, vật tư bảo dưỡng', 'Mã vật tư, Tên vật tư', 'Chỉ thêm vật tư chưa có, không sửa vật tư đã có trong kho', 'Đã điền sẵn dầu mỡ thông dụng và tên các loại lọc. Dòng lọc chưa điền mã thì web bỏ qua. Vật tư chỉ vào kho khi có đơn giá hoặc được dùng ở DinhMucBD.'],
+    ['DinhMucBD', 'Lọc, dầu cho một lần bảo dưỡng của từng loại máy', 'Model hoặc Mã TB, Mã vật tư, Số lượng', 'THAY toàn bộ định mức cũ của các máy có trong sheet', 'Mỗi vật tư một dòng. Điền theo Model thì áp dụng cho mọi máy cùng model; máy nào có dòng riêng theo Mã TB thì chỉ dùng các dòng riêng đó.'],
+    ['ThietBi', 'Danh mục tài sản máy móc', 'Mã TB, Tên thiết bị', 'Cập nhật thông tin theo Mã TB (không tạo trùng)', 'Giờ đồng hồ và Giờ BD gần nhất chỉ điền khi máy chưa có dòng ở GioHoatDong, BaoDuong. Nhập Nguyên giá để cảnh báo máy sửa chữa vượt 30%.'],
     ['GioHoatDong', 'Nhập giờ hoạt động & dầu (ngày hoặc tuần BM04a)', 'Mã TB, Ngày, Đồng hồ giờ', 'Cập nhật theo khóa Mã TB + Ngày', 'Có thể nhập theo ngày hoặc chốt 1 lần cuối tuần (ngày 8, 16, 23, cuối tháng). Chọn tình trạng L/C/H/B.'],
     ['BaoDuong', 'Lịch sử bảo dưỡng định kỳ C1/C2', 'Mã TB, Ngày, Đồng hồ giờ, Cấp BD', 'Cập nhật theo Mã TB + Ngày + Đồng hồ + Cấp', 'Cấp BD chọn C1 (thay dầu, 250h) hoặc C2 (thay dầu + lọc, 500h). Hệ thống vẫn hiểu số 250/500 nếu file cũ.'],
     ['KiemDinh_BaoHiem', 'Theo dõi hạn kiểm định & bảo hiểm', 'Mã TB, Loại (KD/BH), Ngày hết hạn', 'Cập nhật theo Mã TB + Loại + Số giấy + Hết hạn', 'Loại chọn KD (Kiểm định an toàn) hoặc BH (Bảo hiểm). Hệ thống tự cảnh báo trước 30 ngày.'],
@@ -1976,8 +2033,9 @@ async function template() {
   tblHead(['Cột dữ liệu', 'Sheet áp dụng', 'Các giá trị hợp lệ', 'Ý nghĩa chi tiết', '']);
   g.mergeCells(r - 1, 4, r - 1, 5);
   [
-    ['Trạng thái', 'ThietBi', 'Hoạt động | Chờ việc | Đang sửa chữa | Dừng sử dụng', 'Máy "Dừng sử dụng" sẽ không còn hiện cảnh báo nhập giờ & bảo dưỡng.'],
-    ['Cần kiểm định / bảo hiểm', 'ThietBi', 'C | K', 'C = Có bắt buộc (hệ thống cảnh báo nếu thiếu/hết hạn); K = Không áp dụng.'],
+    ['Cần kiểm định, Cần bảo hiểm', 'ThietBi', 'C | K', 'C = Có, máy phải có giấy kiểm định (hoặc bảo hiểm), web cảnh báo khi thiếu hoặc sắp hết hạn. K = Không cần, web không cảnh báo. Để trống: máy mới tính là C. Số giấy và ngày hết hạn điền ở sheet KiemDinh_BaoHiem.'],
+    ['Thay ở', 'VatTuBD, DinhMucBD', 'C2 | C1 và C2 | Khi cần', 'C2 = lọc nhớt, lọc nhiên liệu. C1 và C2 = dầu động cơ. Khi cần = lọc gió, lọc thủy lực, dầu thủy lực (không tự tính vào kỳ nào).'],
+    ['Trạng thái', 'ThietBi', 'Hoạt động | Chờ việc | Đang sửa chữa | Đang bảo dưỡng | Dừng sử dụng', 'Máy "Dừng sử dụng" sẽ không còn hiện cảnh báo nhập giờ & bảo dưỡng.'],
     ['Tình trạng (L/C/H/B)', 'GioHoatDong', 'L | C | H | B', 'L = Hoạt động · C = Chờ việc · H = Sửa chữa · B = Bảo dưỡng.'],
     ['Cấp BD (C1/C2)', 'BaoDuong', 'C1 | C2', 'C1 = Bảo dưỡng thay dầu động cơ (250h) · C2 = Thay dầu + thay lọc (500h).'],
     ['Loại (KD/BH)', 'KiemDinh_BaoHiem', 'KD | BH', 'KD = Kiểm định an toàn kỹ thuật · BH = Bảo hiểm máy móc/TNDS.'],
@@ -1985,46 +2043,78 @@ async function template() {
     ['Loại (N/X)', 'NhapXuatKho', 'N | X', 'N = Phiếu nhập kho dự án · X = Phiếu xuất kho (nếu xuất cho máy, điền thêm Mã TB nhận).'],
   ].forEach(([a, b, c, d], idx) => {
     g.mergeCells(r, 4, r, 5);
-    tblRow([a, b, c, d], idx % 2 ? 'FFF8FAFC' : null, 28);
+    tblRow([a, b, c, d], idx % 2 ? 'FFF8FAFC' : null, d.length > 120 || c.length > 60 ? 44 : 28);
     for (let k = 4; k <= 5; k++) g.getCell(r - 1, k).border = thinB;
   });
 
-  // ===== Sheets 2-7: 6 sheet nhập liệu chuẩn =====
+  // ===== 9 sheet nhập liệu =====
+  // danh sách chọn và công thức lấy từ sheet gốc, để mỗi thông tin chỉ điền một lần
+  const L_EQ = 'ThietBi!$A$5:$A$2000', L_MODEL = 'ThietBi!$E$5:$E$2000', L_PJ = 'DuAn!$A$5:$A$2000', L_VT = 'VatTuBD!$A$5:$A$2000', L_LV = '"C2,C1 và C2,Khi cần"', L_CAT = '"Dầu mỡ,Phụ tùng,Vật tư tiêu hao,Đồ dùng chung"';
+  const vtCol = (cell, k) => `IF(${cell}="","",IFERROR(VLOOKUP(${cell},VatTuBD!$A$5:$H$2000,${k},FALSE)&"",""))`;
+  const CK = (t, c, k) => ({ title: t, text: `C = Có: ${c}\nK = Không: ${k}` });
   const META = {
+    DuAn: {
+      title: 'DANH MỤC DỰ ÁN, CÔNG TRƯỜNG (Sheet: DuAn)',
+      note: 'Điền sheet này đầu tiên. Các sheet khác chọn tên dự án từ đây.',
+      tab: 'FF516D7A', widths: [44, 60], hints: ['(Bắt buộc) Mỗi dự án một dòng', 'Ghi chú thêm'],
+      dd: {}, dates: [], money: [], nums: [], center: [], blank: 60,
+    },
+    VatTuBD: {
+      title: 'DANH MỤC LỌC, DẦU, VẬT TƯ BẢO DƯỠNG (Sheet: VatTuBD)',
+      note: 'Mỗi mã một dòng. Dầu mỡ thông dụng đã điền sẵn; dòng lọc cần điền mã theo máy của công ty, chưa điền mã thì web bỏ qua.',
+      tab: 'FFFF5E14', widths: [20, 34, 20, 10, 18, 16, 16, 44],
+      hints: ['(Bắt buộc) Mã duy nhất', 'Bắt buộc', 'Mã hãng khác dùng thay', 'lít, cái, kg...', 'Chọn danh sách', 'Chọn danh sách', 'Số VNĐ/đơn vị', 'Ghi chú thêm'],
+      dd: { 5: L_CAT, 6: L_LV }, tips: { 6: { title: 'Thay ở', text: 'C2: lọc nhớt, lọc nhiên liệu\nC1 và C2: dầu động cơ\nKhi cần: lọc gió, lọc và dầu thủy lực' } },
+      dates: [], money: [7], nums: [], center: [4, 6], blank: 150,
+    },
+    DinhMucBD: {
+      title: 'ĐỊNH MỨC LỌC, DẦU CHO MỘT LẦN BẢO DƯỠNG (Sheet: DinhMucBD)',
+      note: 'Chỉ điền 3 cột: Áp dụng cho, Mã vật tư, Số lượng. Các cột nền xám tự hiện. Chọn Model thì mọi máy cùng model dùng chung; máy khác biệt thì gõ Mã TB và điền đủ vật tư của riêng máy đó.',
+      tab: 'FFFF5E14', widths: [24, 12, 20, 34, 20, 10, 16, 16],
+      hints: ['(Bắt buộc) Chọn Model hoặc gõ Mã TB', 'Tự đếm', 'Chọn từ VatTuBD', 'Tự hiện', 'Tự hiện', 'Tự hiện', 'Bắt buộc · > 0', 'Tự hiện, sửa được'],
+      dd: { 1: L_MODEL, 3: L_VT, 8: L_LV }, tips: { 8: { title: 'Thay ở', text: 'C2: lọc nhớt, lọc nhiên liệu\nC1 và C2: dầu động cơ\nKhi cần: lọc gió, lọc và dầu thủy lực' } },
+      dates: [], money: [], nums: [2, 7], center: [2, 6, 8], blank: 400,
+      formulas: {
+        2: rr => `IF(A${rr}="","",COUNTIF(${L_EQ},A${rr})+COUNTIF(${L_MODEL},A${rr}))`,
+        4: rr => vtCol('C' + rr, 2), 5: rr => vtCol('C' + rr, 3), 6: rr => vtCol('C' + rr, 4), 8: rr => vtCol('C' + rr, 6),
+      },
+    },
     ThietBi: {
       title: 'DANH SÁCH THIẾT BỊ THI CÔNG (Sheet: ThietBi)',
-      note: 'Giữ nguyên tiêu đề dòng 3. Dòng xanh nhạt (dòng 4) là hướng dẫn định dạng, hệ thống tự bỏ qua. Xóa 2 dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      note: 'Giữ nguyên tiêu đề dòng 3. Dòng xanh nhạt (dòng 4) là hướng dẫn định dạng, hệ thống tự bỏ qua. Dòng ví dụ màu vàng web cũng tự bỏ qua.',
       tab: 'FF516D7A',
-      widths: [13, 30, 20, 14, 15, 16, 10, 22, 18, 16, 16, 16, 14, 14, 14, 16, 18, 16, 14, 18, 26],
-      hints: ['(Bắt buộc) Mã duy nhất', 'Bắt buộc', 'VD: Máy đào, Cẩu...', 'Hãng SX', 'Đời máy', 'Số khung/serial', 'Số năm (4 chữ số)', 'Khớp Danh mục dự án', 'Họ tên lái máy', 'Chọn danh sách', 'Số giờ lúc bắt đầu', 'Số giờ lần BD cuối', 'Mặc định 250', 'Chọn C hoặc K', 'Chọn C hoặc K', 'Số lít/giờ', 'Số VNĐ (không chữ đ)', 'dd/mm/yyyy', 'Số năm (VD: 10)', 'Số VNĐ/giờ', 'Ghi chú thêm'],
-      dd: { 10: '"Hoạt động,Chờ việc,Đang sửa chữa,Dừng sử dụng"', 14: '"C,K"', 15: '"C,K"' },
+      widths: [13, 30, 20, 14, 15, 16, 10, 22, 18, 16, 18, 18, 14, 18, 18, 16, 18, 16, 14, 18, 26],
+      hints: ['(Bắt buộc) Mã duy nhất', 'Bắt buộc', 'VD: Máy đào, Cẩu...', 'Hãng SX', 'Đời máy', 'Số khung/serial', 'Số năm (4 chữ số)', 'Chọn từ sheet DuAn', 'Họ tên lái máy', 'Chọn danh sách', 'Trống nếu có ở GioHoatDong', 'Trống nếu có ở BaoDuong', 'Mặc định 250', 'C = Có, K = Không cần', 'C = Có, K = Không cần', 'Số lít/giờ', 'Số VNĐ (không chữ đ)', 'dd/mm/yyyy', 'Số năm (VD: 10)', 'Số VNĐ/giờ', 'Ghi chú thêm'],
+      blank: 200, dd: { 8: L_PJ, 10: '"Hoạt động,Chờ việc,Đang sửa chữa,Đang bảo dưỡng,Dừng sử dụng"', 14: '"C,K"', 15: '"C,K"' },
+      tips: { 14: CK('Cần kiểm định', 'máy phải kiểm định, web cảnh báo khi thiếu hoặc sắp hết hạn', 'không cần, không cảnh báo'), 15: CK('Cần bảo hiểm', 'máy phải mua bảo hiểm, web cảnh báo khi thiếu hoặc sắp hết hạn', 'không cần, không cảnh báo') },
       dates: [18], money: [17, 20], nums: [7, 11, 12, 13, 16, 19], center: [1, 7, 10, 14, 15, 18],
     },
     GioHoatDong: {
       title: 'NHẬT TRÌNH GIỜ HOẠT ĐỘNG & NHIÊN LIỆU (Sheet: GioHoatDong)',
-      note: 'Nhập hàng ngày hoặc chốt 1 lần cuối tuần BM04a (ngày 8, 16, 23, cuối tháng). Xóa dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      note: 'Nhập hàng ngày hoặc chốt 1 lần cuối tuần BM04a (ngày 8, 16, 23, cuối tháng). Dòng ví dụ màu vàng web tự bỏ qua.',
       tab: 'FF0F766E',
       widths: [15, 15, 18, 20, 18, 36],
       hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số đồng hồ giờ cuối kỳ', 'Chọn: L / C / H / B', 'Số lít dầu diesel đã cấp', 'Ghi chú ca máy / tuần'],
-      dd: { 4: '"L,C,H,B"' },
+      blank: 200, dd: { 1: L_EQ, 4: '"L,C,H,B"' },
       dates: [2], money: [], nums: [3, 5], center: [1, 2, 4],
     },
     BaoDuong: {
       title: 'LỊCH SỬ BẢO DƯỠNG ĐỊNH KỲ C1 / C2 (Sheet: BaoDuong)',
-      note: 'Mỗi lần bảo dưỡng ghi 1 dòng. Chọn C1 (thay dầu động cơ) hoặc C2 (thay dầu + lọc). Xóa dòng ví dụ màu vàng (dòng 5–6) trước khi nhập dữ liệu thật.',
+      note: 'Mỗi lần bảo dưỡng ghi 1 dòng. Chọn C1 (thay dầu động cơ) hoặc C2 (thay dầu + lọc). Dòng ví dụ màu vàng web tự bỏ qua.',
       tab: 'FFFF5E14',
       widths: [15, 15, 18, 18, 42, 18, 22],
-      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số giờ lúc bảo dưỡng', 'Chọn: C1 hoặc C2', 'Mô tả dầu, lọc, hạng mục', 'Số VNĐ (không chữ đ)', 'Tổ/người thực hiện'],
-      dd: { 4: '"C1,C2"' },
+      hints: ['(Bắt buộc) Khớp ThietBi', 'Bắt buộc · dd/mm/yyyy', 'Số giờ lúc bảo dưỡng', 'Chọn: C1 hoặc C2', 'Tự hiện theo cấp, sửa được', 'Số VNĐ (không chữ đ)', 'Tổ/người thực hiện'],
+      blank: 100, dd: { 1: L_EQ, 4: '"C1,C2"' },
+      formulas: { 5: rr => `IF(D${rr}="C1","Thay dầu động cơ",IF(D${rr}="C2","Thay dầu động cơ + lọc nhớt, lọc nhiên liệu",""))` },
       dates: [2], money: [6], nums: [3], center: [1, 2, 4],
     },
     KiemDinh_BaoHiem: {
       title: 'THEO DÕI KIỂM ĐỊNH & BẢO HIỂM THIẾT BỊ (Sheet: KiemDinh_BaoHiem)',
-      note: 'Mỗi giấy kiểm định (KD) hoặc hợp đồng bảo hiểm (BH) ghi 1 dòng. Hệ thống tự cảnh báo trước khi hết hạn 30 ngày. Xóa dòng ví dụ màu vàng trước khi nhập.',
+      note: 'Mỗi giấy kiểm định (KD) hoặc hợp đồng bảo hiểm (BH) ghi 1 dòng. Hệ thống tự cảnh báo trước khi hết hạn 30 ngày. Dòng ví dụ màu vàng web tự bỏ qua.',
       tab: 'FF15803D',
       widths: [15, 16, 20, 28, 16, 16, 18],
       hints: ['(Bắt buộc) Khớp ThietBi', 'Chọn: KD hoặc BH', 'Số giấy / số HĐ', 'Đơn vị kiểm định / BH', 'dd/mm/yyyy', 'Bắt buộc · dd/mm/yyyy', 'Số VNĐ (không chữ đ)'],
-      dd: { 2: '"KD,BH"' },
+      blank: 100, dd: { 1: L_EQ, 2: '"KD,BH"' },
       dates: [5, 6], money: [7], nums: [], center: [1, 2, 5, 6],
     },
     Chi_tiet_sc: {
@@ -2032,24 +2122,29 @@ async function template() {
       note: 'Cấu trúc khớp 100% file TH_Chi_Phí_Sửa_Chữa của công ty (có thể upload trực tiếp file công ty). Upload lại chỉ thêm mục mới, bỏ qua mục đã có. Cột Tháng, Năm, Tên TB, Thành tiền, Tổng cộng tự tính công thức.',
       tab: 'FFB91C1C',
       widths: [14, 9, 9, 13, 30, 32, 10, 10, 15, 16, 14, 16, 13, 22, 20, 16],
-      hints: ['(Bắt buộc) dd/mm/yyyy', 'Tự tính', 'Tự tính', '(Bắt buộc) Khớp ThietBi', 'Tự dò từ ThietBi', '(Bắt buộc) Tên VT / việc', 'Cái, Bộ, Lít...', 'Chỉ nhập số', 'VNĐ (chưa VAT)', 'Tự tính = KL×ĐG', 'Tiền VAT (nếu có)', 'Tự tính', 'Chọn: Hoàn ứng / TT', 'Tên NCC / xưởng', 'Khớp Danh mục DA', 'VD: 8/2/2026'],
-      dd: { 13: '"Hoàn ứng,TT"' },
+      hints: ['(Bắt buộc) dd/mm/yyyy', 'Tự tính', 'Tự tính', '(Bắt buộc) Khớp ThietBi', 'Tự dò từ ThietBi', '(Bắt buộc) Tên VT / việc', 'Cái, Bộ, Lít...', 'Chỉ nhập số', 'VNĐ (chưa VAT)', 'Tự tính = KL×ĐG', 'Tiền VAT (nếu có)', 'Tự tính', 'Chọn: Hoàn ứng / TT', 'Tên NCC / xưởng', 'Tự lấy từ ThietBi, sửa được', 'VD: 8/2/2026'],
+      blank: 200, dd: { 4: L_EQ, 13: '"Hoàn ứng,TT"', 15: L_PJ },
       dates: [1], money: [9, 10, 11, 12], nums: [2, 3, 8], center: [1, 2, 3, 4, 7, 13, 16],
       formulas: {
         2: rr => `IF(A${rr}="","",MONTH(A${rr}))`,
         3: rr => `IF(A${rr}="","",YEAR(A${rr}))`,
-        5: rr => `IF(D${rr}="","",IFERROR(VLOOKUP(D${rr},ThietBi!$A$5:$B$500,2,FALSE),""))`,
+        5: rr => `IF(D${rr}="","",IFERROR(VLOOKUP(D${rr},ThietBi!$A$5:$B$2000,2,FALSE),""))`,
         10: rr => `IF(AND(H${rr}="",I${rr}=""),"",H${rr}*I${rr})`,
         12: rr => `IF(AND(J${rr}="",K${rr}=""),"",N(J${rr})+N(K${rr}))`,
+        15: rr => `IF(D${rr}="","",IFERROR(VLOOKUP(D${rr},ThietBi!$A$5:$H$2000,8,FALSE)&"",""))`,
       },
     },
     NhapXuatKho: {
       title: 'PHIẾU NHẬP – XUẤT KHO VẬT TƯ THEO DỰ ÁN (Sheet: NhapXuatKho)',
-      note: 'Dùng để nhập tồn đầu kỳ hoặc phiếu nhập/xuất theo từng dự án. Các dòng cùng Số phiếu + Ngày + Loại tự gộp thành 1 phiếu. Xóa dòng ví dụ màu vàng trước khi nhập.',
+      note: 'Dùng để nhập tồn đầu kỳ hoặc phiếu nhập/xuất theo từng dự án. Các dòng cùng Số phiếu + Ngày + Loại tự gộp thành 1 phiếu. Dòng ví dụ màu vàng web tự bỏ qua.',
       tab: 'FF334155',
       widths: [14, 14, 14, 24, 22, 15, 26, 18, 10, 12, 16, 18, 28],
-      hints: ['(Bắt buộc) Số phiếu', 'Bắt buộc · dd/mm/yyyy', 'Chọn: N hoặc X', 'NCC giao / Người nhận', 'Khớp Danh mục dự án', 'Mã vật tư (nếu có)', 'Bắt buộc · Tên hàng', 'Dầu mỡ, Phụ tùng...', 'lít, cái, kg...', 'Bắt buộc · > 0', 'Số VNĐ/đơn vị', 'Điền Mã TB nếu xuất', 'Số BB / ghi chú'],
-      dd: { 3: '"N,X"', 8: '"Dầu mỡ,Phụ tùng,Vật tư tiêu hao,Đồ dùng chung"' },
+      hints: ['(Bắt buộc) Số phiếu', 'Bắt buộc · dd/mm/yyyy', 'Chọn: N hoặc X', 'NCC giao / Người nhận', 'Chọn từ sheet DuAn', 'Chọn từ VatTuBD', 'Tự hiện, hoặc gõ tên hàng', 'Tự hiện, sửa được', 'Tự hiện, sửa được', 'Bắt buộc · > 0', 'Tự hiện khi nhập, sửa được', 'Điền Mã TB nếu xuất', 'Số BB / ghi chú'],
+      blank: 200, dd: { 3: '"N,X"', 5: L_PJ, 6: L_VT, 8: L_CAT, 12: L_EQ },
+      formulas: {
+        7: rr => vtCol('F' + rr, 2), 8: rr => vtCol('F' + rr, 5), 9: rr => vtCol('F' + rr, 4),
+        11: rr => `IF(OR(F${rr}="",C${rr}="X"),"",IFERROR(IF(VLOOKUP(F${rr},VatTuBD!$A$5:$H$2000,7,FALSE)=0,"",VLOOKUP(F${rr},VatTuBD!$A$5:$H$2000,7,FALSE)),""))`,
+      },
       dates: [2], money: [11], nums: [10], center: [1, 2, 3, 9, 12],
     },
   };
@@ -2085,14 +2180,14 @@ async function template() {
       c.value = h; c.font = { name: FNT, size: 9.5, italic: true, color: { argb: 'FF425B67' } };
       c.fill = fillOf(ICE); c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = thinB;
     });
-    // Dòng 5+: Dòng ví dụ nền vàng kem + 30 dòng trống định dạng sẵn (kèm công thức nếu có)
-    const exRows = EX[n] || [], totalRows = exRows.length + 30;
+    // Dòng 5+: Dòng ví dụ nền vàng kem + dòng web điền sẵn + dòng trống định dạng sẵn (kèm công thức nếu có)
+    const exRows = EX[n] || [], pre = PRE[n] || [], totalRows = exRows.length + pre.length + M.blank;
     for (let idx = 0; idx < totalRows; idx++) {
-      const rr = 5 + idx, isEx = idx < exRows.length, vals = isEx ? exRows[idx] : [];
+      const rr = 5 + idx, isEx = idx < exRows.length, vals = isEx ? exRows[idx] : pre[idx - exRows.length] || [];
       ws.getRow(rr).height = 22;
       for (let j = 1; j <= nc; j++) {
         const c = ws.getCell(rr, j);
-        let v = isEx ? vals[j - 1] : null;
+        let v = vals[j - 1] ?? null;
         if (v === '') v = null;
         if (v != null && M.dates.includes(j) && typeof v === 'string') v = parseExDate(v);
         if (M.formulas?.[j]) c.value = isEx && v != null ? { formula: M.formulas[j](rr), result: v } : { formula: M.formulas[j](rr) };
@@ -2106,9 +2201,11 @@ async function template() {
         if (M.dates.includes(j)) c.numFmt = 'dd/mm/yyyy';
         else if (M.money.includes(j)) c.numFmt = '#,##0';
         else if (M.nums.includes(j)) c.numFmt = '#,##0.##';
-        if (M.dd[j]) c.dataValidation = { type: 'list', allowBlank: true, formulae: [M.dd[j]], showErrorMessage: false };
+        if (M.dd[j]) c.dataValidation = { type: 'list', allowBlank: true, formulae: [M.dd[j]], showErrorMessage: false, ...(M.tips?.[j] ? { showInputMessage: true, promptTitle: M.tips[j].title, prompt: M.tips[j].text } : {}) };
       }
     }
+    // định mức ghi model hoặc mã máy không có trong ThietBi: tô đỏ ô đếm
+    if (n === 'DinhMucBD') ws.addConditionalFormatting({ ref: `B5:B${4 + totalRows}`, rules: [{ type: 'expression', priority: 1, formulae: ['AND($A5<>"",$B5=0)'], style: { fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFDECEA' } }, font: { bold: true, color: { argb: 'FFC21F3A' } } } }] });
   }
   await saveXlsx(wb, 'mau-nhap-thiet-bi.xlsx');
 }
@@ -2202,6 +2299,9 @@ async function exportAll(from, to) {
 
   // ===== sheet dữ liệu =====
   const data = {
+    DuAn: (S.pj || []).filter(x => x.active).map(x => [x.name, x.note]),
+    VatTuBD: (stock || []).filter(x => x.code).map(x => [x.code, x.name, null, x.unit, x.category, isPmPart(x.name) ? lvTxt(lvOf('', x.name)) : null, +x.unit_price || null, null]),
+    DinhMucBD: S.eq.flatMap(e => (S.kitsBy?.[e.id] || []).map(k => [e.code, 1, k.part_code, k.part_name, k.equiv, k.unit, +k.qty, lvTxt(k.levels)])),
     ThietBi: S.eq.map(e => [e.code, e.name, e.grp, e.brand, e.model, e.serial, e.year, e.site, e.operator, e.status, e.meter0, e.pm0, e.pm_interval, e.need_kd ? 'C' : 'K', e.need_bh ? 'C' : 'K', e.fuel_norm, e.value == null ? null : +e.value, dt(e.buy_date), e.life_years == null ? null : +e.life_years, e.rate_hour == null ? null : +e.rate_hour, e.note]),
     GioHoatDong: h.map(x => [code(x.equipment_id), dt(x.log_date), x.meter == null ? null : +x.meter, x.state, x.fuel == null ? null : +x.fuel, x.note]),
     BaoDuong: m.map(x => [code(x.equipment_id), dt(x.done_date), +x.meter, x.cap || (+x.level >= 500 ? 'C2' : 'C1'), x.items, +x.cost, x.done_by]),
@@ -2236,7 +2336,8 @@ let XP = null; // kế hoạch nhập
 async function parseImport(file) {
   await xlsxLib();
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
-  const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), scNew = readSheet(wb, 'Chi_tiet_sc'), scOld = readSheet(wb, 'SuaChua', XS_SC_OLD), kx = readSheet(wb, 'NhapXuatKho');
+  const tb = readSheet(wb, 'ThietBi'), gio = readSheet(wb, 'GioHoatDong'), bd = readSheet(wb, 'BaoDuong'), gt = readSheet(wb, 'KiemDinh_BaoHiem'), scNew = readSheet(wb, 'Chi_tiet_sc'), scOld = readSheet(wb, 'SuaChua', XS_SC_OLD), kx = readSheet(wb, 'NhapXuatKho'), da = readSheet(wb, 'DuAn'), vt = readSheet(wb, 'VatTuBD'), dm = readSheet(wb, 'DinhMucBD');
+  const str = v => String(v ?? '').trim();
   const codeMap = new Map([...S.eq.map(e => [norm(e.code), e.code]), ...tb.map(r => [norm(r.code), String(r.code).trim()])]);
   const resCode = c => codeMap.get(norm(c)) || null;
   const err = [], ok = r => { const c = resCode(r.code); if (!c) { const raw = String(r.code).trim(), nm = String(r.eq_name || '').trim(); err.push(`Mã TB "${raw}"${nm ? ' (' + nm + ')' : ''} chưa có trong danh sách thiết bị`); return false; } r.code = c; return true; };
@@ -2245,6 +2346,35 @@ async function parseImport(file) {
   const parseCap = v => { const s = String(v ?? '').trim().toUpperCase(); if (s === 'C1') return { cap: 'C1', level: 250 }; if (s === 'C2') return { cap: 'C2', level: 500 }; const n = xnum(v) || 250; return { cap: n >= 500 ? 'C2' : 'C1', level: n }; };
   const maint = bd.filter(ok).map(r => { const cl = parseCap(r.level); return { code: r.code, done_date: xdate(r.done_date), meter: xnum(r.meter) ?? 0, level: cl.level, cap: cl.cap, items: String(r.items || '') || null, cost: xnum(r.cost) || 0, done_by: String(r.done_by || '') || null }; }).filter(r => r.done_date || err.push(`Bảo dưỡng của ${r.code}: ngày không hợp lệ`) && false);
   const certs = gt.filter(ok).map(r => ({ code: r.code, kind: /^b/i.test(norm(r.kind)) ? 'BH' : 'KD', number: String(r.number || '') || null, issuer: String(r.issuer || '') || null, issue_date: xdate(r.issue_date) || null, expiry_date: xdate(r.expiry_date), cost: xnum(r.cost) || 0 })).filter(r => r.expiry_date || err.push(`Giấy tờ của ${r.code}: thiếu ngày hết hạn`) && false);
+  for (const [k, col, t] of [['KD', 'need_kd', 'kiểm định'], ['BH', 'need_bh', 'bảo hiểm']]) for (const o of eq) if (o[col] === false && certs.some(c => c.kind === k && c.code === o.code)) err.push(`${o.code}: cột Cần ${t} ghi K (Không) nhưng sheet KiemDinh_BaoHiem có giấy ${t}`);
+  // dự án mới khai ở sheet DuAn; tên chỉ khác dấu, khác cách viết với dự án đã có thì không thêm
+  const pjNew = [];
+  if (pjOn()) for (const r of da) { const name = str(r.code).replace(/\s+/g, ' '); if (pjFind(name) || pjNew.some(x => nk(x.name) === nk(name))) continue;
+    const near = [...S.pj, ...pjNew].find(x => norm(x.name) === norm(name)); if (near) { err.push(`Sheet DuAn: "${name}" gần trùng với dự án "${near.name}", không thêm`); continue; }
+    pjNew.push({ name, note: str(r.note) || null }); }
+  // danh mục vật tư (VatTuBD) và định mức theo model hoặc mã máy (DinhMucBD)
+  const vtBy = {}, partsWeb = vt.length || dm.length || kx.length ? (await all('tb_parts', 'id,code,name,unit,category,unit_price,company_id', x => x.order('id'))).filter(x => coOk(x.company_id)) : [];
+  for (const r of vt) { const code = str(r.code), name = str(r.part_name), k = norm(code); if (!name) { err.push(`VatTuBD: mã ${code} thiếu tên vật tư`); continue; }
+    if (vtBy[k]) { err.push(`VatTuBD: mã ${code} bị trùng, chỉ lấy dòng đầu`); continue; }
+    const gc = guessCat(name), rc = norm(r.category); vtBy[k] = { code, name, equiv: str(r.equiv) || null, unit: str(r.unit) || gc.unit || 'cái', category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, levels: str(r.levels), unit_price: xnum(r.unit_price) || 0 }; }
+  const vtOf = c => { const k = norm(c); return k ? vtBy[k] || partsWeb.find(p => norm(p.code) === k) || null : null; }, used = new Set();
+  const mach = new Map(S.eq.map(e => [e.code, { code: e.code, model: e.model }])); for (const o of eq) { const c = resCode(o.code) || o.code; mach.set(c, { code: c, model: o.model ?? mach.get(c)?.model }); }
+  const byTarget = {};
+  for (const r of dm) { const t = str(r.code), pc = str(r.part_code), p = vtOf(pc), name = str(r.part_name) || p?.name || '', qty = xnum(r.qty), where = `DinhMucBD, ${t}`;
+    if (!name) { err.push(pc ? `${where}: mã vật tư ${pc} chưa có ở sheet VatTuBD` : `${where}: có dòng thiếu mã và tên vật tư`); continue; }
+    if (!(qty > 0)) { err.push(`${where}, ${name}: thiếu số lượng`); continue; }
+    const g = byTarget[norm(t)] ??= { t, rows: [] }, row = { part_name: name, part_code: pc || null, equiv: str(r.equiv) || p?.equiv || null, unit: str(r.unit) || p?.unit || guessCat(name).unit || 'cái', qty, levels: lvOf(str(r.levels) || p?.levels, name) };
+    if (g.rows.some(x => norm(kKey(x)) === norm(kKey(row)))) { err.push(`${where}: ${name} bị ghi hai lần, chỉ lấy dòng đầu`); continue; }
+    if (pc) used.add(norm(pc)); g.rows.push({ ...row, sort: g.rows.length }); }
+  const kitBy = new Map(), own = new Set();
+  for (const [k, g] of Object.entries(byTarget)) { const one = [...mach.values()].find(m => norm(m.code) === k);
+    if (one) { own.add(one.code); kitBy.set(one.code, { from: 'riêng', rows: g.rows }); continue; }
+    const L = [...mach.values()].filter(m => m.model && norm(m.model) === k); if (!L.length) err.push(`DinhMucBD: "${g.t}" không khớp Model hay Mã TB nào`);
+    for (const m of L) if (!own.has(m.code)) kitBy.set(m.code, { from: 'model ' + g.t, rows: g.rows }); }
+  const kSig = L => JSON.stringify(L.map(k => [k.part_name, k.part_code || '', k.equiv || '', k.unit, +k.qty, k.levels]));
+  const kitsAll = [...kitBy].map(([code, k]) => ({ code, ...k, old: S.kitsBy?.[S.byCode[code]?.id] || [] })), kits = kitsAll.filter(k => kSig(k.rows) !== kSig(k.old));
+  // chỉ đưa vào kho vật tư mới có dùng ở định mức hoặc có đơn giá; danh mục điền sẵn chưa dùng thì bỏ qua
+  const partsNew = Object.entries(vtBy).filter(([k, p]) => (used.has(k) || p.unit_price > 0) && !partsWeb.some(w => norm(w.code) === k)).map(([, { code, name, unit, category, unit_price }]) => ({ code, name, unit, category, unit_price }));
   const reps = {};
   // 1) đọc sheet Chi_tiet_sc chuẩn công ty (16 cột, gộp theo Mã TB + Ngày + Dự án + Loại TT + Ngày hoàn ứng)
   const sc2 = {};
@@ -2311,7 +2441,7 @@ async function parseImport(file) {
   }
   const docs = {};
   for (const r of kx) {
-    const d = xdate(r.doc_date), out = /^x/i.test(norm(r.kind)), no = String(r.code).trim(), nm = String(r.part_name || '').trim(), pc = String(r.part_code || '').trim(), qty = xnum(r.qty);
+    const d = xdate(r.doc_date), out = /^x/i.test(norm(r.kind)), no = String(r.code).trim(), pc = str(r.part_code), vp = vtOf(pc), nm = str(r.part_name) || vp?.name || '', qty = xnum(r.qty);
     if (!d) { err.push(`Phiếu kho ${no}: ngày không hợp lệ`); continue; }
     if (!nm && !pc) { err.push(`Phiếu kho ${no}: thiếu tên hàng`); continue; }
     if (!(qty > 0)) { err.push(`Phiếu kho ${no}, ${nm || pc}: số lượng phải lớn hơn 0`); continue; }
@@ -2319,20 +2449,27 @@ async function parseImport(file) {
     if (ecRaw && !ec) err.push(`Phiếu kho ${no}: Mã TB "${ecRaw}" chưa có, dòng vẫn nhập nhưng không gắn máy`);
     const g = docs[no + '|' + d + '|' + (out ? 'X' : 'N')] ??= { doc_no: no, doc_date: d, kind: out ? 'xuat' : 'nhap', partner: String(r.partner || '').trim() || null, site: String(r.site || '').trim() || null, note: null, lines: [] };
     if (String(r.note).trim() && !g.note) g.note = String(r.note).trim();
-    const gc = guessCat(nm); const rc = norm(r.category); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, unit: String(r.unit || '').trim() || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price), eq: ec });
+    const gc = guessCat(nm); const rc = norm(r.category || vp?.category); g.lines.push({ code: pc || null, name: nm || pc, category: CATS.find(c => rc && (norm(c) === rc || norm(c.split(',')[0]) === rc)) || gc.cat, unit: str(r.unit) || vp?.unit || gc.unit || 'cái', qty, unit_price: xnum(r.unit_price) ?? (out ? null : +vp?.unit_price || null), eq: ec });
   }
   const ns = [...eq.map(o => o.site), ...repsNew.map(([, g]) => g.site), ...Object.values(docs).map(g => g.site)].map(x => String(x || '').trim()).filter(Boolean);
-  const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x)).map(x => [nk(x), x])).values()] : [];
-  XP = { eq, hours, maint, certs, pmMv, pmMvSkip, reps: repsNew, repsSkip, docs: Object.values(docs), err: [...new Set(err)], name: file.name, newSites };
+  const newSites = pjOn() ? [...new Map(ns.filter(x => !pjFind(x) && !pjNew.some(p => nk(p.name) === nk(x))).map(x => [nk(x), x])).values()] : [];
+  XP = { eq, hours, maint, certs, pmMv, pmMvSkip, reps: repsNew, repsSkip, docs: Object.values(docs), err: [...new Set(err)], name: file.name, newSites, pjNew, partsNew, kits, kitSame: kitsAll.length - kits.length };
 }
 async function runImport(say) {
   const P = XP; let n = 0;
   if (P.newSites?.length) throw new Error(`Có ${P.newSites.length} tên dự án chưa có trong Danh mục dự án (${P.newSites.join(', ')}). Hãy sửa đúng tên trong file Excel hoặc thêm trước tại Thiết bị → Danh mục dự án.`);
+  if (P.pjNew?.length) { say('Đang thêm dự án…'); await q(sb.from('tb_projects').insert(P.pjNew.map(x => ({ ...x, active: true, kind: /^kho/i.test(x.name) ? 'kho' : /^xưởng/i.test(x.name) ? 'xuong' : 'du_an', company_id: F.co || null })))); }
   say('Đang nhập thiết bị…');
   for (const o of P.eq) { if (!o.company_id && !S.byCode[o.code]) o.company_id = defCo(); await q(sb.from('tb_equipment').upsert(o, { onConflict: 'code' })); n++; }
   await loadCore();
   const id = c => S.byCode[c]?.id;
   const chunks = (a, k = 400) => Array.from({ length: Math.ceil(a.length / k) }, (_, i) => a.slice(i * k, i * k + k));
+  if (P.partsNew?.length) { say('Đang thêm danh mục vật tư…'); for (const c of chunks(P.partsNew)) await q(sb.from('tb_parts').insert(c.map(x => ({ ...x, company_id: defCo() })))); }
+  let kitN = 0;
+  if (P.kits?.length) { say('Đang nhập định mức lọc, dầu…');
+    for (const k of P.kits) { const eid = id(k.code); if (!eid) continue; if (k.old.length && !P.kitReplace) continue; // máy đã có định mức: chỉ thay khi người nhập đã tick; ghi định mức mới xong mới xóa cái cũ, để lỗi giữa chừng không làm mất định mức
+      const old = await q(sb.from('tb_pm_kits').select('id').eq('equipment_id', eid));
+      await q(sb.from('tb_pm_kits').insert(k.rows.map(r => ({ ...r, equipment_id: eid })))); if (old.length) await q(sb.from('tb_pm_kits').delete().in('id', old.map(o => o.id))); kitN++; } }
   say('Đang nhập giờ hoạt động…');
   const hmap = {}; P.hours.forEach(({ code, ...r }) => id(code) && (hmap[id(code) + r.log_date] = { equipment_id: id(code), ...r }));
   for (const c of chunks(Object.values(hmap))) await q(sb.from('tb_hour_logs').upsert(c, { onConflict: 'equipment_id,log_date' }));
@@ -2391,7 +2528,7 @@ async function runImport(say) {
       await q(sb.from('tb_stock_moves').insert(mv));
     } }
   await loadCore();
-  return `Đã nhập ${n} thiết bị, ${Object.keys(hmap).length} dòng giờ, ${P.maint.length} lần bảo dưỡng, ${P.certs.length} giấy tờ, ${repAdded} sửa chữa mới${repSkipped ? ` (bỏ qua ${repSkipped} sửa chữa đã có)` : ''}${pmAdded || pmSkipped ? `, ${pmAdded} dầu/lọc mới${pmSkipped ? ` (bỏ qua ${pmSkipped} đã có)` : ''}` : ''}, ${P.docs.length} phiếu kho.`;
+  return `Đã nhập ${P.pjNew?.length ? P.pjNew.length + ' dự án mới, ' : ''}${n} thiết bị, ${kitN ? `định mức lọc dầu của ${kitN} máy, ` : ''}${P.partsNew?.length ? P.partsNew.length + ' vật tư mới, ' : ''}${Object.keys(hmap).length} dòng giờ, ${P.maint.length} lần bảo dưỡng, ${P.certs.length} giấy tờ, ${repAdded} sửa chữa mới${repSkipped ? ` (bỏ qua ${repSkipped} sửa chữa đã có)` : ''}${pmAdded || pmSkipped ? `, ${pmAdded} dầu/lọc mới${pmSkipped ? ` (bỏ qua ${pmSkipped} đã có)` : ''}` : ''}, ${P.docs.length} phiếu kho.`;
 }
 VIEWS.excel = {
   draw() {
@@ -2399,12 +2536,15 @@ VIEWS.excel = {
     const P = XP, sample = S.eq.filter(e => e.is_sample).length;
     return `<h1 class="pad">Nhập, xuất Excel</h1>
       <div class="cards">
-        <div class="card"><h3>1. Tải file mẫu</h3><p>File chuẩn FECON gồm 6 sheet: thiết bị, giờ hoạt động, bảo dưỡng C1/C2, kiểm định &amp; bảo hiểm, chi tiết sửa chữa (<code>Chi_tiet_sc</code> đúng mẫu công ty), nhập xuất kho dự án.</p><button class="btn" data-act="tpl">Tải file mẫu</button></div>
+        <div class="card"><h3>1. Tải file mẫu</h3><p>File chuẩn FECON gồm 9 sheet: dự án, thiết bị, danh mục lọc dầu, định mức lọc dầu theo model máy, giờ hoạt động, bảo dưỡng C1/C2, kiểm định &amp; bảo hiểm, chi tiết sửa chữa (<code>Chi_tiet_sc</code> đúng mẫu công ty), nhập xuất kho dự án. Mỗi thông tin chỉ điền một lần, sheet khác tự lấy.</p><button class="btn" data-act="tpl">Tải file mẫu</button></div>
         <div class="card"><h3>2. Upload file chi phí / dữ liệu</h3><p><b>Upload trực tiếp file <code>TH_Chi_Phí_Sửa_Chữa</code> của công ty (sheet <code>Chi_tiet_sc</code>)</b> hoặc file mẫu. Mỗi lần upload hệ thống <b>chỉ nhập thêm các mục chưa có</b>, tự bỏ qua phiếu đã có.</p><input type="file" id="xfile" accept=".xlsx,.xls,.csv"></div>
         <div class="card"><h3>3. Xuất báo cáo và dữ liệu</h3><p>File Excel có trang Dashboard cho Ban lãnh đạo (chỉ số, xếp hạng máy, xu hướng 12 tháng, việc cần xử lý) và các sheet dữ liệu cùng định dạng file mẫu để sao lưu.</p><button class="btn y" data-act="export">Xuất báo cáo Excel</button></div>
       </div>
       ${P ? `<h2>Kiểm tra trước khi nhập: ${esc(P.name)}</h2>
-        <div class="cards"><div class="card"><b>${P.eq.length}</b>thiết bị</div><div class="card"><b>${P.hours.length}</b>dòng giờ</div><div class="card"><b>${P.maint.length}</b>lần bảo dưỡng</div><div class="card"><b>${P.certs.length}</b>giấy tờ</div><div class="card ok"><b>${P.reps.length}</b>sửa chữa MỚI sẽ nhập (${sum(P.reps, ([, g]) => g.items.length)} vật tư)</div>${P.repsSkip?.length ? `<div class="card"><b>${P.repsSkip.length}</b>sửa chữa đã có (bỏ qua)</div>` : ''}<div class="card"><b>${P.docs.length}</b>phiếu kho (${sum(P.docs, g => g.lines.length)} dòng hàng)</div></div>
+        <div class="cards"><div class="card"><b>${P.eq.length}</b>thiết bị${P.eq.length ? ` (${P.eq.filter(o => o.is_main ?? S.byCode[o.code]?.is_main).length} thiết bị chính)` : ''}</div>${P.pjNew.length ? `<div class="card"><b>${P.pjNew.length}</b>dự án mới</div>` : ''}${P.partsNew.length ? `<div class="card"><b>${P.partsNew.length}</b>vật tư mới vào danh mục kho</div>` : ''}${P.kits.length || P.kitSame ? `<div class="card"><b>${P.kits.length}</b>máy được ghi định mức lọc, dầu${P.kitSame ? ` (${P.kitSame} máy không đổi)` : ''}</div>` : ''}<div class="card"><b>${P.hours.length}</b>dòng giờ</div><div class="card"><b>${P.maint.length}</b>lần bảo dưỡng</div><div class="card"><b>${P.certs.length}</b>giấy tờ</div><div class="card ok"><b>${P.reps.length}</b>sửa chữa MỚI sẽ nhập (${sum(P.reps, ([, g]) => g.items.length)} vật tư)</div>${P.repsSkip?.length ? `<div class="card"><b>${P.repsSkip.length}</b>sửa chữa đã có (bỏ qua)</div>` : ''}<div class="card"><b>${P.docs.length}</b>phiếu kho (${sum(P.docs, g => g.lines.length)} dòng hàng)</div></div>
+        ${P.pjNew.length ? `<p class="note">Dự án mới sẽ thêm: <b>${esc(P.pjNew.map(x => x.name).join(', '))}</b></p>` : ''}
+        ${P.kits.some(k => k.old.length) ? `<p class="err">${P.kits.filter(k => k.old.length).length} máy đã có định mức trên web và khác định mức trong file: <b>${esc(P.kits.filter(k => k.old.length).map(k => k.code).join(', '))}</b>. Mặc định web GIỮ định mức đang có của các máy này, chỉ thêm định mức cho máy chưa có.</p><label class="chk"><input type="checkbox" id="kit-replace" ${P.kitReplace ? 'checked' : ''}> Thay định mức đang có của các máy trên bằng định mức trong file</label>` : ''}
+        ${P.kits.length ? `<details class="more" open><summary>Xem định mức lọc, dầu của ${P.kits.length} máy</summary>${tbl('stack', ['Mã TB', 'Lấy theo', 'Vật tư cho một lần thay'], P.kits.slice(0, 200).map(k => `<tr><td>${esc(k.code)}</td><td>${esc(k.from)}</td><td>${k.rows.map(x => `${esc(x.part_name)}${x.part_code ? ` (${esc(x.part_code)})` : ''}: ${nf(x.qty, 1)} ${esc(x.unit)}, ${esc(lvTxt(x.levels))}`).join('<br>')}</td></tr>`))}</details>` : ''}
         ${P.repsSkip?.length ? `<p class="pill info">Đã nhận diện ${P.repsSkip.length} lần sửa chữa đã tồn tại trên hệ thống — sẽ tự động bỏ qua, chỉ nhập ${P.reps.length} lần sửa chữa mới.</p>` : ''}
         ${P.pmMv?.length ? `<details class="more" open><summary><b>${P.pmMv.length} lần thay dầu, lọc, mỡ MỚI</b> tách khỏi sửa chữa, ghi vào chi phí bảo dưỡng: ${vnd(sum(P.pmMv, x => x.cost))}${P.pmMvSkip?.length ? ` (đã bỏ qua ${P.pmMvSkip.length} lần đã có)` : ''}</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung sửa chữa', 'Dầu, lọc tách ra', 'Cấp', '#Chi phí BD'], P.pmMv.slice(0, 100).map(x => `<tr><td>${esc(x.code)}</td><td>${fd(x.done_date)}</td><td>${esc(x.note.replace('Tách từ sửa chữa: ', ''))}${x.all ? '' : ' <span class="note">(phần còn lại vẫn là sửa chữa)</span>'}</td><td>${esc(x.items)}</td><td>${x.eng ? x.cap : '<span class="note">chỉ chi phí</span>'}</td><td class="num">${vnd(x.cost)}</td></tr>`))}<p class="note">Dầu, nhớt, lọc, mỡ được tách sang chi phí bảo dưỡng. Chỉ khi có thay dầu động cơ mới tính là 1 lần bảo dưỡng định kỳ (C1 hoặc C2).</p></details>` : (P.pmMvSkip?.length ? `<p class="note">Đã bỏ qua ${P.pmMvSkip.length} lần thay dầu/lọc đã có trước đó.</p>` : '')}
         ${P.reps.length ? `<details class="more" open><summary>Xem ${P.reps.length} lần sửa chữa MỚI sẽ nhập (${vnd(sum(P.reps, ([, g]) => sum(g.items, i => i.qty * i.unit_price) + g.labor_cost))})</summary>${tbl('stack', ['Mã TB', 'Ngày', 'Nội dung', 'Dự án', '#Vật tư', '#Thành tiền'], P.reps.slice(0, 100).map(([, g]) => `<tr><td>${esc(g.code)}</td><td>${fd(g.repair_date)}</td><td>${esc(g.title)}</td><td>${esc(g.site || '')}</td><td class="num">${g.items.length}</td><td class="num">${vnd(sum(g.items, i => i.qty * i.unit_price) + (g.labor_cost || 0))}</td></tr>`))}</details>` : ''}
@@ -2735,6 +2875,7 @@ document.addEventListener('change', async ev => {
   if (t.dataset.pj !== undefined && t.tagName === 'SELECT') { const box = $('#' + t.id + '-new'); if (box) { box.hidden = t.value !== '__new__'; if (t.value === '__new__') $('#' + t.id + '-nn')?.focus(); } }
   if (t.id === 'sm-file' && t.files[0]) { SMF = t.files[0]; try { await smRead(SMF); } catch (e) { $('#sm-msg').innerHTML = `<span class="err">Không đọc được file: ${esc(msg(e))}</span>`; } }
   if (t.id === 'mf-site' && $('#sm')) drawSM();
+  if (t.id === 'kit-replace' && XP) { XP.kitReplace = t.checked; return; }
   if (t.id === 'xfile' && t.files[0]) { try { await parseImport(t.files[0]); render(false); } catch (e) { toast('Không đọc được file: ' + msg(e)); } }
 });
 function askDiscard() { return new Promise(res => { confirmBox('Các số giờ đang nhập chưa được lưu. Bỏ qua và chuyển kỳ?', async () => res(true)); $('#ov [data-act=close]').addEventListener('click', () => res(false), { once: true }); }); }
