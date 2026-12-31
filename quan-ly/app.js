@@ -3001,6 +3001,35 @@ async function render(full) {
 }
 async function refresh() { await render(true); }
 
+// ô ngày: trình duyệt máy để tiếng Anh hiện tháng/ngày/năm, gõ ngày lớn hơn 12 bị nhảy sang ô tháng.
+// Mọi ô ngày hiện thành ô gõ ngày/tháng/năm; ô ngày gốc ẩn bên dưới vẫn giữ giá trị yyyy-mm-dd cho mã web, nút lịch mở bảng chọn ngày của trình duyệt
+function dmyParse(s) {
+  s = String(s || '').trim(); if (!s) return '';
+  let m = s.match(/^(\d{1,2})[\/.\-\s](\d{1,2})[\/.\-\s](\d{2}|\d{4})$/) || s.match(/^(\d{2})(\d{2})(\d{4}|\d{2})$/);
+  if (!m) { const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (!iso) return null; m = [0, iso[3], iso[2], iso[1]]; }
+  let [, dd, mm, yy] = m; dd = +dd; mm = +mm; yy = +yy; if (yy < 100) yy += 2000;
+  const t = new Date(yy, mm - 1, dd); return t.getFullYear() === yy && t.getMonth() === mm - 1 && t.getDate() === dd ? ymd(t) : null;
+}
+function dateFix(root) {
+  for (const di of (root.querySelectorAll ? root.querySelectorAll('input[type=date]:not([data-dx])') : [])) {
+    di.dataset.dx = '1'; const w = document.createElement('span'), tx = document.createElement('input'), bt = document.createElement('button');
+    w.className = 'dwrap'; tx.type = 'text'; tx.className = 'dtx'; tx.placeholder = 'dd/mm/yyyy'; tx.inputMode = 'numeric'; tx.autocomplete = 'off'; tx.value = fd(di.value);
+    if (di.required) { tx.required = true; di.required = false; } if (di.disabled) tx.disabled = bt.disabled = true; if (di.style.cssText) tx.style.cssText = di.style.cssText;
+    bt.type = 'button'; bt.className = 'dbtn'; bt.tabIndex = -1; bt.title = 'Chọn ngày'; bt.setAttribute('aria-label', 'Chọn ngày'); bt.textContent = '📅';
+    di.before(w); w.append(tx, bt, di); di.classList.add('dhide'); di.tabIndex = -1;
+    const fire = () => { di.dispatchEvent(new Event('input', { bubbles: true })); di.dispatchEvent(new Event('change', { bubbles: true })); };
+    tx.addEventListener('input', () => { tx.setCustomValidity(''); const v = tx.value.replace(/\D/g, ''); if (/^\d+$/.test(tx.value) && v.length === 8) tx.value = v.slice(0, 2) + '/' + v.slice(2, 4) + '/' + v.slice(4); });
+    tx.addEventListener('change', () => { const v = dmyParse(tx.value);
+      if (v === null) { tx.setCustomValidity('Gõ ngày theo dạng ngày/tháng/năm, ví dụ 25/12/2026'); tx.reportValidity(); return; }
+      if (v && ((di.min && v < di.min) || (di.max && v > di.max))) { tx.setCustomValidity(di.max && v > di.max ? `Không được sau ngày ${fd(di.max)}` : `Không được trước ngày ${fd(di.min)}`); tx.reportValidity(); return; }
+      tx.setCustomValidity(''); tx.value = fd(v); if (di.value !== v) { di.value = v; fire(); } });
+    di.addEventListener('change', () => { if (fd(di.value) !== tx.value && dmyParse(tx.value) !== di.value) tx.value = fd(di.value); });
+    bt.addEventListener('click', () => { try { di.showPicker(); } catch { di.classList.remove('dhide'); di.focus(); } });
+  }
+}
+new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n.nodeType === 1) dateFix(n.matches?.('input[type=date]') ? n.parentNode : n); }).observe(document.documentElement, { childList: true, subtree: true });
+dateFix(document);
+
 document.addEventListener('input', ev => {
   const t = ev.target;
   if (t.dataset.f && !t.dataset.load) { F[t.dataset.f] = t.value; render(false); }

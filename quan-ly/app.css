@@ -370,3 +370,8 @@ body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],bo
 #net span{flex:1 1 220px}
 .card p b{display:inline;font-size:inherit;color:inherit}
 .card code{overflow-wrap:anywhere}
+/* ô ngày gõ ngày/tháng/năm (xem dateFix trong app.js) */
+.dwrap{position:relative;display:flex;align-items:center;min-width:0;width:100%}
+.dwrap .dtx{flex:1;min-width:0;padding-right:36px}
+.dwrap .dbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px;cursor:pointer;font-size:15px;line-height:1;min-height:0;width:auto}
+.dwrap .dhide{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;padding:0;border:0;min-height:0}
