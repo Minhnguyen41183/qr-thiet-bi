@@ -2658,6 +2658,9 @@ async function saveDay(only) { // only: lưu riêng một máy, các máy khác 
 // ghi Hoạt động khi phiếu còn Chờ sửa / Đang sửa thì hỏi lại, không tự đổi
 async function syncRep(rows) {
   const last = {}; rows.filter(h => h.state).forEach(h => { if (!last[h.equipment_id] || h.log_date > last[h.equipment_id].log_date) last[h.equipment_id] = h; });
+  // ghi bù ngày cũ (đã có ngày mới hơn) chỉ đổi lịch sử, không đổi phiếu báo hỏng
+  const ids = Object.keys(last), lt = ids.length ? await q(sb.from('tb_hour_logs').select('equipment_id,log_date').in('equipment_id', ids).not('state', 'is', null).lte('log_date', today()).order('log_date', { ascending: false }).gt('log_date', Object.values(last).reduce((a, h) => a < h.log_date ? a : h.log_date, '9999')).limit(1000)).catch(() => []) : [];
+  for (const x of lt) if (last[x.equipment_id] && x.log_date > last[x.equipment_id].log_date) delete last[x.equipment_id];
   const ask = [];
   for (const h of Object.values(last)) for (const r of (S.open || []).filter(r => r.equipment_id === h.equipment_id && r.repair_date <= h.log_date)) {
     if (h.state === 'H' && r.status === 'hd') { await q(sb.from('tb_repairs').update({ status: 'cho', stop_date: h.log_date }).eq('id', r.id)).catch(() => {}); toast(`${S.byId[r.equipment_id]?.code}: phiếu "${r.title}" chuyển sang Chờ sửa (máy dừng từ ${fd(h.log_date)})`); }
