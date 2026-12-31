@@ -3180,6 +3180,7 @@ document.addEventListener('click', async ev => {
       case 'cancel-import': XP = null; render(false); break;
       case 'do-import': { b.disabled = true; const say = t => { $('#imsg').textContent = t; }; try { const r = await runImport(say); XP = null; toast('Đã nhập xong'); await render(false); $('#main').insertAdjacentHTML('afterbegin', `<p class="pill ok" style="margin-top:16px">${esc(r)}</p>`); } catch (e) { say(''); $('#imsg').innerHTML = `<span class="err">Lỗi khi nhập: ${esc(msg(e))}. ${XP?.rs ? 'Chọn lại file để làm tiếp, web chỉ thêm phần còn thiếu.' : 'Phần đã nhập trước lỗi vẫn được giữ; sửa file rồi nhập lại.'}</span>`; b.disabled = false; } break; }
       case 'unseed': confirmBox('Xóa tất cả máy mẫu và dữ liệu đi kèm?', async () => { await q(sb.from('tb_equipment').delete().eq('is_sample', true)); await q(sb.from('tb_parts').delete().eq('note', 'Dữ liệu mẫu')); await loadCore(); }); break;
+      case 'reload-new': location.reload(); break;
       case 'acc-new': openAcc(); break;
       case 'acc-pass': openAccPass(id); break;
       case 'set-role': await q(sb.from('tb_members').update({ role: $('#role-' + id).value, companies: null }).eq('id', id)); toast('Đã cập nhật'); break;
@@ -3246,6 +3247,21 @@ async function boot() {
   if (!s) { const r = await sb.auth.getSession().catch(error => ({ error })); s = r.data?.session; err = r.error; if (!s && err && offline(err)) s = await saved(); }
   start(s);
 }
+// bản web mới: trang đang mở lâu (không tải lại) vẫn chạy mã cũ. Cứ 5 phút và mỗi lần quay lại tab thì hỏi máy chủ số phiên bản;
+// có bản mới thì tự tải lại khi không có gì đang nhập dở, còn đang nhập thì hiện nút Tải lại
+const APP_V = (document.querySelector('script[src*="app.js"]')?.getAttribute('src').match(/v=(\d+)/) || [])[1];
+let verAsk = 0;
+async function verCheck() {
+  if (!APP_V || !navigator.onLine || Date.now() - verAsk < 60e3) return; verAsk = Date.now();
+  try {
+    const h = await (await fetch('index.html?t=' + Date.now(), { cache: 'no-store' })).text(), v = (h.match(/app\.js\?v=(\d+)/) || [])[1];
+    if (!v || v === APP_V) return;
+    const busy = !$('#ov').hidden || Object.keys(D || {}).length || $$('input:focus, textarea:focus, select:focus').length;
+    if (!busy) { location.reload(); return; }
+    if (!$('#newver')) document.body.insertAdjacentHTML('beforeend', '<div id="newver" class="no-print">Web đã có bản mới. Lưu xong phần đang nhập rồi bấm <button type="button" class="btn sm" data-act="reload-new">Tải lại</button></div>');
+  } catch { }
+}
+setInterval(verCheck, 5 * 60e3); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verCheck(); }); addEventListener('focus', verCheck);
 if ('serviceWorker' in navigator) { const hadSw = !!navigator.serviceWorker.controller; navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(e => console.warn('Service worker', e)); if (hadSw) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true }); }
 sb.auth.onAuthStateChange((ev, s) => { if (ev === 'PASSWORD_RECOVERY') { recovering = true; S.prof = null; setTimeout(() => loginView('reset')); } else if (ev === 'SIGNED_OUT') { S.prof = null; snapDel(); drawNet(); loginView(); } });
 if (/type=recovery/.test(location.hash)) { recovering = true; loginView('reset'); }

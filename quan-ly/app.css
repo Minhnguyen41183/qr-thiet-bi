@@ -375,3 +375,5 @@ body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],bo
 .dwrap .dtx{flex:1;min-width:0;padding-right:36px}
 .dwrap .dbtn{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:4px;cursor:pointer;font-size:15px;line-height:1;min-height:0;width:auto}
 .dwrap .dhide{position:absolute;right:0;bottom:0;width:1px;height:1px;opacity:0;pointer-events:none;padding:0;border:0;min-height:0}
+#newver{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:60;background:var(--fecon);color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 16px #0003;display:flex;gap:12px;align-items:center;max-width:calc(100% - 24px)}
+#newver .btn{background:#fff;color:#C2410C}
