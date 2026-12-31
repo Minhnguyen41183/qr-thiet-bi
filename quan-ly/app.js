@@ -1646,6 +1646,7 @@ async function openSmart() {
 
 // kiểm định / bảo hiểm hết hạn nhưng chưa cần mua: tick 'Mua khi có dự án mới' thì không báo ở dashboard nữa; nhập giấy mới thì tự bỏ tick
 const waitBox = (e, k, x) => mgr() && !ro() && (x.lvl === 'red' || x.lvl === 'amb' || e[k + '_wait']) ? `<label class="chk note"><input type="checkbox" data-wait="${e.id}|${k}" ${e[k + '_wait'] ? 'checked' : ''}> Mua khi có dự án mới</label>` : '';
+const certBtn = (e, k) => mgr() && !ro() ? `<div><button type="button" class="btn sm ghost" data-act="add-cert" data-id="${e.id}" data-k="${k}">${k === 'KD' ? 'Nhập kiểm định' : 'Nhập bảo hiểm'}</button></div>` : '';
 VIEWS['giay-to'] = {
   async load() {
     const [ct, cfs] = await Promise.all([
@@ -1664,7 +1665,7 @@ VIEWS['giay-to'] = {
       <div class="cards"><div class="card ${kdRed ? 'red' : 'ok'}"><div class="note">Kiểm định quá hạn / thiếu</div><b>${kdRed}</b></div><div class="card ${kdAmb ? 'amb' : ''}"><div class="note">Kiểm định sắp hết hạn</div><b>${kdAmb}</b></div><div class="card ${bhRed ? 'red' : 'ok'}"><div class="note">Bảo hiểm quá hạn / thiếu</div><b>${bhRed}</b></div><div class="card ${bhAmb ? 'amb' : ''}"><div class="note">Bảo hiểm sắp hết hạn</div><b>${bhAmb}</b></div></div>
       <div class="bar"><label>Nhóm<select id="f-g" data-f="g">${grpOpts(F.g)}</select></label><label>Tìm<input id="f-q" data-f="q" value="${esc(F.q)}"></label>${mgr() ? '<button class="btn y" data-act="add-cert" data-k="KD">Thêm kiểm định</button><button class="btn y" data-act="add-cert" data-k="BH">Thêm bảo hiểm</button>' : ''}</div>
       <div class="bar"><label>Ngày báo cáo<input type="date" data-f="kbd" value="${esc(F.kbd || today())}"></label><button class="btn" data-act="kdbh-xls">Xuất Excel báo cáo KĐ, BH</button><span class="note">2 sheet KIỂM ĐỊNH và BẢO HIỂM theo mẫu "Báo cáo thời hạn kiểm tra an toàn / bảo hiểm MMTB".</span></div>
-      ${tbl('stack', ['Thiết bị', 'Dự án', 'Kiểm định', 'Bảo hiểm'], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${esc(e.site || '')}</td><td>${pill(f.kd.wait ? 'info' : f.kd.lvl, certTxt(f.kd))}${e.kd_note ? `<div class="note">${esc(e.kd_note)}</div>` : ''}${waitBox(e, 'kd', f.kd)}</td><td>${pill(f.bh.wait ? 'info' : f.bh.lvl, certTxt(f.bh))}${e.bh_note ? `<div class="note">${esc(e.bh_note)}</div>` : ''}${waitBox(e, 'bh', f.bh)}</td></tr>`))}
+      ${tbl('stack', ['Thiết bị', 'Dự án', 'Kiểm định', 'Bảo hiểm'], L.map(({ e, f }) => `<tr><td>${eqName(e.id)}</td><td>${esc(e.site || '')}</td><td>${pill(f.kd.wait ? 'info' : f.kd.lvl, certTxt(f.kd))}${e.kd_note ? `<div class="note">${esc(e.kd_note)}</div>` : ''}${waitBox(e, 'kd', f.kd)}${certBtn(e, 'KD')}</td><td>${pill(f.bh.wait ? 'info' : f.bh.lvl, certTxt(f.bh))}${e.bh_note ? `<div class="note">${esc(e.bh_note)}</div>` : ''}${waitBox(e, 'bh', f.bh)}${certBtn(e, 'BH')}</td></tr>`))}
       <h2>Lịch sử giấy tờ &amp; hồ sơ đính kèm</h2><div class="bar"><label>Thiết bị<select id="f-eq" data-f="eq">${eqOpts(F.eq)}</select></label></div>${certTable(ct, true, V.cFiles)}`;
   }
 };
@@ -2568,7 +2569,9 @@ async function openCert(eqId, kind, id) {
       let cid = id;
       if (id) await q(sb.from('tb_certificates').update(o).eq('id', id)); else cid = (await q(sb.from('tb_certificates').insert(o).select('id').single())).id;
       const fs = [...($('#cert-files')?.files || [])]; if (fs.length) await upload(fs, o.equipment_id, 'tb_certificates', cid, t => $('#merr').textContent = t);
-      if (o.expiry_date && o.expiry_date >= today()) await q(sb.from('tb_equipment').update({ [o.kind === 'BH' ? 'bh_wait' : 'kd_wait']: false }).eq('id', o.equipment_id)).catch(() => {});
+      // nhập giấy mới: máy đang 'Không áp dụng' thì chuyển sang phải có giấy để web theo dõi hạn; còn hạn thì bỏ ghi chờ dự án mới
+      const kk = o.kind === 'BH' ? 'bh' : 'kd', eu = {}; if (!S.byId[o.equipment_id]?.['need_' + kk]) eu['need_' + kk] = true; if (o.expiry_date && o.expiry_date >= today()) eu[kk + '_wait'] = false;
+      if (Object.keys(eu).length) await q(sb.from('tb_equipment').update(eu).eq('id', o.equipment_id)).catch(() => {});
       await loadCore(); });
   const yr = () => { const i = $('#mf-issue_date').value, x = $('#mf-expiry_date'); if (i && !x.dataset.touched) { const d = pd(i); d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); x.value = ymd(d); } };
   $('#mf-expiry_date').addEventListener('input', e => e.target.dataset.touched = 1); $('#mf-issue_date').addEventListener('change', yr); if (!id) yr();
