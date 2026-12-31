@@ -368,3 +368,5 @@ body.ro #quick,body.ro label:has(> input[type=file]),body.ro input[type=file],bo
 #net>div{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 14px;border-radius:10px;background:var(--ysoft);border:1px solid color-mix(in srgb,var(--fecon) 35%,transparent);font-size:13.5px}
 #net>div.bad{border-color:var(--red);background:light-dark(#FDEBEE,#3A181E)}
 #net span{flex:1 1 220px}
+.card p b{display:inline;font-size:inherit;color:inherit}
+.card code{overflow-wrap:anywhere}
